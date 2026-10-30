@@ -74,7 +74,7 @@ VALID_TASK_TRANSITIONS: dict[TaskStatus, set[TaskStatus]] = {
     },
     TaskStatus.WAITING_FOR_APPROVAL: {TaskStatus.RUNNING, TaskStatus.CANCELLED},
     TaskStatus.PAUSED: {TaskStatus.RUNNING, TaskStatus.CANCELLED},
-    TaskStatus.FAILED: {TaskStatus.RUNNING, TaskStatus.CANCELLED},  # Resumption on retry
+    TaskStatus.FAILED: set(),  # Terminal state (ADR-0016)
     TaskStatus.COMPLETED: set(),  # Terminal state
     TaskStatus.CANCELLED: set(),  # Terminal state
 }

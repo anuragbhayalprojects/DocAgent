@@ -100,6 +100,16 @@ def test_invalid_task_state_transitions() -> None:
         task.transition_to(TaskStatus.RUNNING)
 
 
+def test_failed_is_terminal_state() -> None:
+    """Verify TaskStatus.FAILED is terminal and cannot transition to RUNNING or CANCELLED."""
+    task = Task(objective=TaskObjective(description="Test failed terminal"))
+    task.status = TaskStatus.FAILED
+    with pytest.raises(InvalidStateTransitionError):
+        task.transition_to(TaskStatus.RUNNING)
+    with pytest.raises(InvalidStateTransitionError):
+        task.transition_to(TaskStatus.CANCELLED)
+
+
 def test_cancellation_from_multiple_states() -> None:
     """Verify tasks can be cancelled from intermediate active states."""
     for initial_state in [

@@ -96,7 +96,7 @@ class TestPhase0Foundation(unittest.TestCase):
         """Verify that all 15 ADRs specified in the architecture document exist."""
         decisions_dir = PROJECT_ROOT / "docs" / "decisions"
         adrs = list(decisions_dir.glob("ADR-*.md"))
-        self.assertEqual(len(adrs), 15, f"Expected 15 ADRs, found {len(adrs)}")
+        self.assertGreaterEqual(len(adrs), 15, f"Expected at least 15 ADRs, found {len(adrs)}")
 
     def test_configuration_yaml_files_structure(self) -> None:
         """Ensure all configuration files exist and have non-empty valid root keys."""

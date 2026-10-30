@@ -87,7 +87,7 @@ class AgentRuntime:
             task = self._plan_task(task)
 
         # 3. Transition to RUNNING
-        if task.status in (TaskStatus.READY, TaskStatus.PAUSED, TaskStatus.FAILED):
+        if task.status in (TaskStatus.READY, TaskStatus.PAUSED):
             task = self.task_manager.update_status(
                 task_id,
                 TaskStatus.RUNNING,
@@ -104,7 +104,7 @@ class AgentRuntime:
         """Safely resume an interrupted task after application restart or pause."""
         task = self.task_manager.get_task_or_raise(task_id)
 
-        if task.status in (TaskStatus.COMPLETED, TaskStatus.CANCELLED):
+        if task.status in (TaskStatus.COMPLETED, TaskStatus.CANCELLED, TaskStatus.FAILED):
             return task
 
         # Recover any steps that were left RUNNING when the process was interrupted

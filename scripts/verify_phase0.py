@@ -141,9 +141,9 @@ def verify_adrs() -> bool:
     decisions_dir = PROJECT_ROOT / "docs" / "decisions"
     adrs = sorted(decisions_dir.glob("ADR-*.md"))
     all_ok = check(
-        "All 15 ADRs present",
-        len(adrs) == 15,
-        f"Found {len(adrs)} ADRs, expected 15",
+        "All 15 Phase 0 ADRs present",
+        len(adrs) >= 15,
+        f"Found {len(adrs)} ADRs, expected at least 15",
     )
     for adr in adrs:
         print(f"       - {adr.name}")

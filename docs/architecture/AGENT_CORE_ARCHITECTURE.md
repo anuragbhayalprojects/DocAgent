@@ -81,9 +81,14 @@ Task transitions are enforced by `Task.transition_to(new_status)`:
                                               ├───┴─────────> [ WAITING_FOR_APPROVAL ]
                                               │
                                               ├─────────────> [ COMPLETED ] (terminal)
-                                              └─────────────> [ FAILED ]    (terminal)
+                                              └─────────────> [ FAILED ]    (terminal - ADR-0016)
                                                       
 * CANCELLED (terminal) can be reached from: CREATED, ACCEPTED, PLANNING, READY, RUNNING, PAUSED, WAITING_FOR_APPROVAL
+
+> **Lifecycle Governance (ADR-0016):**
+> - **Task-Level Failure (`TaskStatus.FAILED`):** Strictly terminal. No further transitions or resumptions are permitted once a task aggregate reaches `FAILED`. To retry a failed task, a new task instance must be initialized, preserving immutable compliance history.
+> - **Step-Level Retries (`StepStatus.FAILED`):** Transient. Individual plan steps may transition `RUNNING -> FAILED -> READY` for re-execution within the bounded loop until `max_retries` is exhausted.
+> - **Resumption:** Permitted exclusively for non-terminal states (`PAUSED`, `WAITING_FOR_APPROVAL`, or crash-interrupted `RUNNING` tasks). Terminal states (`COMPLETED`, `CANCELLED`, `FAILED`) refuse resumption.
 ```
 
 ### Step State Machine
