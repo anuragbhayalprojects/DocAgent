@@ -242,3 +242,22 @@ The identified findings do not invalidate the Phase 1A foundation and can be res
 Phase 1A has established a solid, decoupled, and testable foundation for DocAgent. The core execution engine is robust, crash recovery functions as intended, the Graphify knowledge graph confirms architectural decoupling with zero circular dependencies, and test coverage is exceptionally high (93%). 
 
 The working tree remains pristine, no code was altered during this audit, and the system is ready to proceed to Phase 1B upon user authorization.
+
+---
+
+## 11. Remediation Status (Phase 1A Remediation Patch)
+
+All findings identified during the technical acceptance audit have been remediated, verified against failing tests, and confirmed with 100% test pass rate and 94% code coverage:
+
+| Finding ID | Severity | Status | Remediation Description |
+|---|---|---|---|
+| **1A-H01** | HIGH | **CLOSED** | Added `@contextmanager def connection()` in `SQLiteTaskRepository` ensuring all SQLite connections are deterministically closed. Verified PRAGMAs (`WAL`, `foreign_keys=ON`, `busy_timeout=30000`) and added monotonic sequence with `UNIQUE(task_id, sequence)` constraint on `task_events`. |
+| **1A-H02** | HIGH | **CLOSED / PHASE 1B GATE** | Recorded [ADR-0017](file:///Users/anurag/Projects/DocAgent/docs/decisions/ADR-0017-subprocess-step-timeout-enforcement.md) specifying subprocess-based step execution with OS-level `SIGKILL` isolation as a mandatory gate before document ingestion tools. Added cooperative step deadline checking in Phase 1A. |
+| **1A-H03** | HIGH | **CLOSED** | Added atomic `TaskRepository.save_step_completion()` persisting StepExecution, PlanStep `COMPLETED`, and `STEP_COMPLETED` TaskEvent in a single SQLite transaction. Verified via crash injection test (`test_atomic_step_completion_crash_injection`) proving clean rollback and orphan-free resumption. |
+| **1A-M01** | MEDIUM | **CLOSED** | Implemented typed payload models per event type (Layer 1 allowlist) and recursive list/dictionary scrubbing (Layer 2 redaction) in `EventRecorder`. Tested with nested lists of secret dictionaries. |
+| **1A-M02** | MEDIUM | **CLOSED** | Added `EventTypes.TASK_STARTED = "TASK_STARTED"` and mapped `TaskStatus.RUNNING` to it in `TaskManager.update_status()`. Tested semantic event telemetry sequence. |
+| **1A-M03** | MEDIUM | **CLOSED** | Added automated unit tests in `test_execution_loop.py` verifying `task_timeout_seconds` triggers `TIMEOUT_EXCEEDED` and `consecutive_failures_before_pause` triggers task failure. |
+| **1A-L01** | LOW | **CLOSED** | Recorded [ADR-0016](file:///Users/anurag/Projects/DocAgent/docs/decisions/ADR-0016-task-failed-terminal-state.md) establishing `TaskStatus.FAILED` as an immutable terminal state. Aligned domain transition map, runtime resume logic, and architecture diagram. |
+| **1A-L02** | LOW | **CLOSED** | Added `RuntimeLimits.from_yaml()` loader and verified default equality against `config/runtime/runtime_limits.yaml`. |
+| **Arch Boundary** | N/A | **CLOSED** | Added AST-based test `test_architecture_boundaries.py` enforcing zero circular dependencies and strictly decoupling `agent_core` from `persistence.sqlite_repository`. |
+
