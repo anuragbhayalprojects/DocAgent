@@ -7,3 +7,7 @@ Responsibilities:
 - Strict privacy guardrail: Never logs private chain-of-thought,
   raw confidential documents, or secrets
 """
+
+from docagent.observability.events import EventRecorder, EventTypes
+
+__all__ = ["EventRecorder", "EventTypes"]

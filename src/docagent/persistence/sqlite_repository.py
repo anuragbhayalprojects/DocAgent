@@ -1,0 +1,593 @@
+"""SQLite Implementation of TaskRepository.
+
+Uses SQLite with Write-Ahead Logging (WAL) mode, explicit transactions,
+indexes, and UTC ISO-8601 timestamps for robust local persistence.
+"""
+
+import json
+import sqlite3
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import datetime
+from pathlib import Path
+
+from docagent.agent_core.domain import (
+    PlanStep,
+    StepExecution,
+    StepStatus,
+    Task,
+    TaskCheckpoint,
+    TaskContext,
+    TaskError,
+    TaskEvent,
+    TaskObjective,
+    TaskPlan,
+    TaskPriority,
+    TaskResult,
+    TaskStatus,
+)
+from docagent.persistence.repository import TaskRepository
+
+SCHEMA_SQL = """
+PRAGMA journal_mode=WAL;
+PRAGMA synchronous=NORMAL;
+PRAGMA busy_timeout=30000;
+PRAGMA foreign_keys=ON;
+
+CREATE TABLE IF NOT EXISTS tasks (
+    task_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL,
+    priority TEXT NOT NULL,
+    objective_json TEXT NOT NULL,
+    context_json TEXT NOT NULL,
+    progress_percent REAL NOT NULL DEFAULT 0.0,
+    result_json TEXT,
+    errors_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_tasks_status ON tasks(status);
+CREATE INDEX IF NOT EXISTS idx_tasks_created_at ON tasks(created_at);
+
+CREATE TABLE IF NOT EXISTS task_plans (
+    plan_id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
+    completion_criteria_json TEXT NOT NULL DEFAULT '[]',
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_plans_task_id ON task_plans(task_id);
+
+CREATE TABLE IF NOT EXISTS plan_steps (
+    step_id TEXT PRIMARY KEY,
+    plan_id TEXT NOT NULL REFERENCES task_plans(plan_id) ON DELETE CASCADE,
+    name TEXT NOT NULL,
+    operation TEXT NOT NULL,
+    parameters_json TEXT NOT NULL DEFAULT '{}',
+    dependencies_json TEXT NOT NULL DEFAULT '[]',
+    expected_output TEXT,
+    status TEXT NOT NULL,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    max_retries INTEGER NOT NULL DEFAULT 2
+);
+
+CREATE INDEX IF NOT EXISTS idx_plan_steps_plan_id ON plan_steps(plan_id);
+CREATE INDEX IF NOT EXISTS idx_plan_steps_status ON plan_steps(status);
+
+CREATE TABLE IF NOT EXISTS step_executions (
+    execution_id TEXT PRIMARY KEY,
+    step_id TEXT NOT NULL REFERENCES plan_steps(step_id) ON DELETE CASCADE,
+    attempt_number INTEGER NOT NULL DEFAULT 1,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    status TEXT NOT NULL,
+    output_json TEXT,
+    error_json TEXT,
+    duration_ms REAL
+);
+
+CREATE INDEX IF NOT EXISTS idx_step_executions_step_id ON step_executions(step_id);
+
+CREATE TABLE IF NOT EXISTS task_events (
+    event_id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
+    timestamp TEXT NOT NULL,
+    event_type TEXT NOT NULL,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    correlation_id TEXT
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_events_task_id ON task_events(task_id);
+CREATE INDEX IF NOT EXISTS idx_task_events_timestamp ON task_events(timestamp);
+
+CREATE TABLE IF NOT EXISTS task_checkpoints (
+    checkpoint_id TEXT PRIMARY KEY,
+    task_id TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
+    timestamp TEXT NOT NULL,
+    step_id TEXT,
+    state_snapshot_json TEXT NOT NULL,
+    description TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_task_checkpoints_task_id ON task_checkpoints(task_id);
+"""
+
+
+def format_dt(dt: datetime) -> str:
+    """Format datetime into ISO 8601 string."""
+    return dt.isoformat()
+
+
+def parse_dt(dt_str: str) -> datetime:
+    """Parse ISO 8601 string into datetime object."""
+    return datetime.fromisoformat(dt_str)
+
+
+class SQLiteTaskRepository(TaskRepository):
+    """SQLite implementation of the TaskRepository contract."""
+
+    def __init__(self, db_path: str | Path) -> None:
+        self.db_path = Path(db_path)
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        self._init_db()
+
+    def _get_connection(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path, timeout=30.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON;")
+        return conn
+
+    def _init_db(self) -> None:
+        with self._get_connection() as conn:
+            conn.executescript(SCHEMA_SQL)
+
+    @contextmanager
+    def transaction(self) -> Generator[sqlite3.Connection]:
+        """Provide a transactional scope with automatic commit/rollback."""
+        conn = self._get_connection()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            yield conn
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def save_task(self, task: Task) -> None:
+        with self.transaction() as conn:
+            errors_data = [err.model_dump(mode="json") for err in task.errors]
+            result_data = task.result.model_dump(mode="json") if task.result else None
+
+            conn.execute(
+                """
+                INSERT INTO tasks (
+                    task_id, status, priority, objective_json, context_json,
+                    progress_percent, result_json, errors_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(task_id) DO UPDATE SET
+                    status=excluded.status,
+                    priority=excluded.priority,
+                    objective_json=excluded.objective_json,
+                    context_json=excluded.context_json,
+                    progress_percent=excluded.progress_percent,
+                    result_json=excluded.result_json,
+                    errors_json=excluded.errors_json,
+                    updated_at=excluded.updated_at;
+                """,
+                (
+                    task.task_id,
+                    task.status.value,
+                    task.priority.value,
+                    json.dumps(task.objective.model_dump(mode="json")),
+                    json.dumps(task.context.model_dump(mode="json")),
+                    task.progress_percent,
+                    json.dumps(result_data) if result_data else None,
+                    json.dumps(errors_data),
+                    format_dt(task.created_at),
+                    format_dt(task.updated_at),
+                ),
+            )
+
+        if task.plan:
+            self.save_plan(task.plan)
+
+    def get_task(self, task_id: str) -> Task | None:
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM tasks WHERE task_id = ?", (task_id,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+
+            objective_data = json.loads(row["objective_json"])
+            context_data = json.loads(row["context_json"])
+            errors_data = json.loads(row["errors_json"])
+            result_data = json.loads(row["result_json"]) if row["result_json"] else None
+
+            plan = self.get_plan_by_task_id(task_id)
+
+            task = Task(
+                task_id=row["task_id"],
+                objective=TaskObjective.model_validate(objective_data),
+                context=TaskContext.model_validate(context_data),
+                status=TaskStatus(row["status"]),
+                priority=TaskPriority(row["priority"]),
+                created_at=parse_dt(row["created_at"]),
+                updated_at=parse_dt(row["updated_at"]),
+                plan=plan,
+                result=TaskResult.model_validate(result_data) if result_data else None,
+                errors=[TaskError.model_validate(e) for e in errors_data],
+                progress_percent=row["progress_percent"],
+            )
+            return task
+        finally:
+            conn.close()
+
+    def list_tasks(
+        self,
+        status: TaskStatus | None = None,
+        limit: int = 100,
+        offset: int = 0,
+    ) -> list[Task]:
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            if status:
+                query = (
+                    "SELECT task_id FROM tasks WHERE status = ? "
+                    "ORDER BY created_at DESC LIMIT ? OFFSET ?"
+                )
+                cursor.execute(query, (status.value, limit, offset))
+            else:
+                cursor.execute(
+                    "SELECT task_id FROM tasks ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                    (limit, offset),
+                )
+            rows = cursor.fetchall()
+            tasks: list[Task] = []
+            for r in rows:
+                t = self.get_task(r["task_id"])
+                if t:
+                    tasks.append(t)
+            return tasks
+        finally:
+            conn.close()
+
+    def save_plan(self, plan: TaskPlan) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO task_plans (
+                    plan_id, task_id, completion_criteria_json, metadata_json, created_at
+                ) VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(plan_id) DO UPDATE SET
+                    completion_criteria_json=excluded.completion_criteria_json,
+                    metadata_json=excluded.metadata_json;
+                """,
+                (
+                    plan.plan_id,
+                    plan.task_id,
+                    json.dumps(plan.completion_criteria),
+                    json.dumps(plan.metadata),
+                    format_dt(plan.created_at),
+                ),
+            )
+
+            for step in plan.steps:
+                conn.execute(
+                    """
+                    INSERT INTO plan_steps (
+                        step_id, plan_id, name, operation, parameters_json,
+                        dependencies_json, expected_output, status, retry_count, max_retries
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(step_id) DO UPDATE SET
+                        name=excluded.name,
+                        operation=excluded.operation,
+                        parameters_json=excluded.parameters_json,
+                        dependencies_json=excluded.dependencies_json,
+                        expected_output=excluded.expected_output,
+                        status=excluded.status,
+                        retry_count=excluded.retry_count,
+                        max_retries=excluded.max_retries;
+                    """,
+                    (
+                        step.step_id,
+                        plan.plan_id,
+                        step.name,
+                        step.operation,
+                        json.dumps(step.parameters),
+                        json.dumps(step.dependencies),
+                        step.expected_output,
+                        step.status.value,
+                        step.retry_count,
+                        step.max_retries,
+                    ),
+                )
+
+                for execution in step.execution_history:
+                    err_data = execution.error.model_dump(mode="json") if execution.error else None
+                    conn.execute(
+                        """
+                        INSERT INTO step_executions (
+                            execution_id, step_id, attempt_number, started_at,
+                            completed_at, status, output_json, error_json, duration_ms
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ON CONFLICT(execution_id) DO UPDATE SET
+                            completed_at=excluded.completed_at,
+                            status=excluded.status,
+                            output_json=excluded.output_json,
+                            error_json=excluded.error_json,
+                            duration_ms=excluded.duration_ms;
+                        """,
+                        (
+                            execution.execution_id,
+                            execution.step_id,
+                            execution.attempt_number,
+                            format_dt(execution.started_at),
+                            format_dt(execution.completed_at) if execution.completed_at else None,
+                            execution.status.value,
+                            json.dumps(execution.output) if execution.output else None,
+                            json.dumps(err_data) if err_data else None,
+                            execution.duration_ms,
+                        ),
+                    )
+
+    def get_plan_by_task_id(self, task_id: str) -> TaskPlan | None:
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM task_plans WHERE task_id = ?", (task_id,))
+            plan_row = cursor.fetchone()
+            if not plan_row:
+                return None
+
+            plan_id = plan_row["plan_id"]
+            cursor.execute(
+                "SELECT * FROM plan_steps WHERE plan_id = ? ORDER BY rowid ASC",
+                (plan_id,),
+            )
+            step_rows = cursor.fetchall()
+            steps: list[PlanStep] = []
+
+            for s_row in step_rows:
+                step_id = s_row["step_id"]
+                cursor.execute(
+                    "SELECT * FROM step_executions WHERE step_id = ? ORDER BY started_at ASC",
+                    (step_id,),
+                )
+                exec_rows = cursor.fetchall()
+                history: list[StepExecution] = []
+                for e_row in exec_rows:
+                    err_data = json.loads(e_row["error_json"]) if e_row["error_json"] else None
+                    history.append(
+                        StepExecution(
+                            execution_id=e_row["execution_id"],
+                            step_id=e_row["step_id"],
+                            attempt_number=e_row["attempt_number"],
+                            started_at=parse_dt(e_row["started_at"]),
+                            completed_at=parse_dt(e_row["completed_at"])
+                            if e_row["completed_at"]
+                            else None,
+                            status=StepStatus(e_row["status"]),
+                            output=json.loads(e_row["output_json"])
+                            if e_row["output_json"]
+                            else None,
+                            error=TaskError.model_validate(err_data) if err_data else None,
+                            duration_ms=e_row["duration_ms"],
+                        )
+                    )
+
+                steps.append(
+                    PlanStep(
+                        step_id=s_row["step_id"],
+                        name=s_row["name"],
+                        operation=s_row["operation"],
+                        parameters=json.loads(s_row["parameters_json"]),
+                        dependencies=json.loads(s_row["dependencies_json"]),
+                        expected_output=s_row["expected_output"],
+                        status=StepStatus(s_row["status"]),
+                        retry_count=s_row["retry_count"],
+                        max_retries=s_row["max_retries"],
+                        execution_history=history,
+                    )
+                )
+
+            return TaskPlan(
+                plan_id=plan_id,
+                task_id=task_id,
+                created_at=parse_dt(plan_row["created_at"]),
+                steps=steps,
+                completion_criteria=json.loads(plan_row["completion_criteria_json"]),
+                metadata=json.loads(plan_row["metadata_json"]),
+            )
+        finally:
+            conn.close()
+
+    def update_step_status(
+        self,
+        step_id: str,
+        status: StepStatus,
+        retry_count: int = 0,
+    ) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                "UPDATE plan_steps SET status = ?, retry_count = ? WHERE step_id = ?",
+                (status.value, retry_count, step_id),
+            )
+
+    def save_step_execution(self, execution: StepExecution) -> None:
+        with self.transaction() as conn:
+            err_data = execution.error.model_dump(mode="json") if execution.error else None
+            conn.execute(
+                """
+                INSERT INTO step_executions (
+                    execution_id, step_id, attempt_number, started_at,
+                    completed_at, status, output_json, error_json, duration_ms
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(execution_id) DO UPDATE SET
+                    completed_at=excluded.completed_at,
+                    status=excluded.status,
+                    output_json=excluded.output_json,
+                    error_json=excluded.error_json,
+                    duration_ms=excluded.duration_ms;
+                """,
+                (
+                    execution.execution_id,
+                    execution.step_id,
+                    execution.attempt_number,
+                    format_dt(execution.started_at),
+                    format_dt(execution.completed_at) if execution.completed_at else None,
+                    execution.status.value,
+                    json.dumps(execution.output) if execution.output else None,
+                    json.dumps(err_data) if err_data else None,
+                    execution.duration_ms,
+                ),
+            )
+
+    def get_step_executions(self, step_id: str) -> list[StepExecution]:
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM step_executions WHERE step_id = ? ORDER BY started_at ASC",
+                (step_id,),
+            )
+            rows = cursor.fetchall()
+            history: list[StepExecution] = []
+            for row in rows:
+                err_data = json.loads(row["error_json"]) if row["error_json"] else None
+                history.append(
+                    StepExecution(
+                        execution_id=row["execution_id"],
+                        step_id=row["step_id"],
+                        attempt_number=row["attempt_number"],
+                        started_at=parse_dt(row["started_at"]),
+                        completed_at=parse_dt(row["completed_at"]) if row["completed_at"] else None,
+                        status=StepStatus(row["status"]),
+                        output=json.loads(row["output_json"]) if row["output_json"] else None,
+                        error=TaskError.model_validate(err_data) if err_data else None,
+                        duration_ms=row["duration_ms"],
+                    )
+                )
+            return history
+        finally:
+            conn.close()
+
+    def save_event(self, event: TaskEvent) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO task_events (
+                    event_id, task_id, timestamp, event_type, payload_json, correlation_id
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(event_id) DO NOTHING;
+                """,
+                (
+                    event.event_id,
+                    event.task_id,
+                    format_dt(event.timestamp),
+                    event.event_type,
+                    json.dumps(event.payload),
+                    event.correlation_id,
+                ),
+            )
+
+    def get_events(self, task_id: str) -> list[TaskEvent]:
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM task_events WHERE task_id = ? ORDER BY timestamp ASC",
+                (task_id,),
+            )
+            rows = cursor.fetchall()
+            events: list[TaskEvent] = []
+            for row in rows:
+                events.append(
+                    TaskEvent(
+                        event_id=row["event_id"],
+                        task_id=row["task_id"],
+                        timestamp=parse_dt(row["timestamp"]),
+                        event_type=row["event_type"],
+                        payload=json.loads(row["payload_json"]),
+                        correlation_id=row["correlation_id"],
+                    )
+                )
+            return events
+        finally:
+            conn.close()
+
+    def save_checkpoint(self, checkpoint: TaskCheckpoint) -> None:
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO task_checkpoints (
+                    checkpoint_id, task_id, timestamp, step_id, state_snapshot_json, description
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT(checkpoint_id) DO UPDATE SET
+                    timestamp=excluded.timestamp,
+                    step_id=excluded.step_id,
+                    state_snapshot_json=excluded.state_snapshot_json,
+                    description=excluded.description;
+                """,
+                (
+                    checkpoint.checkpoint_id,
+                    checkpoint.task_id,
+                    format_dt(checkpoint.timestamp),
+                    checkpoint.step_id,
+                    json.dumps(checkpoint.state_snapshot),
+                    checkpoint.description,
+                ),
+            )
+
+    def get_checkpoints(self, task_id: str) -> list[TaskCheckpoint]:
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM task_checkpoints WHERE task_id = ? ORDER BY timestamp ASC",
+                (task_id,),
+            )
+            rows = cursor.fetchall()
+            checkpoints: list[TaskCheckpoint] = []
+            for row in rows:
+                checkpoints.append(
+                    TaskCheckpoint(
+                        checkpoint_id=row["checkpoint_id"],
+                        task_id=row["task_id"],
+                        timestamp=parse_dt(row["timestamp"]),
+                        step_id=row["step_id"],
+                        state_snapshot=json.loads(row["state_snapshot_json"]),
+                        description=row["description"],
+                    )
+                )
+            return checkpoints
+        finally:
+            conn.close()
+
+    def get_latest_checkpoint(self, task_id: str) -> TaskCheckpoint | None:
+        conn = self._get_connection()
+        try:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM task_checkpoints WHERE task_id = ? ORDER BY timestamp DESC LIMIT 1",
+                (task_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return TaskCheckpoint(
+                checkpoint_id=row["checkpoint_id"],
+                task_id=row["task_id"],
+                timestamp=parse_dt(row["timestamp"]),
+                step_id=row["step_id"],
+                state_snapshot=json.loads(row["state_snapshot_json"]),
+                description=row["description"],
+            )
+        finally:
+            conn.close()
