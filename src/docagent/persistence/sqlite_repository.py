@@ -93,13 +93,16 @@ CREATE INDEX IF NOT EXISTS idx_step_executions_step_id ON step_executions(step_i
 CREATE TABLE IF NOT EXISTS task_events (
     event_id TEXT PRIMARY KEY,
     task_id TEXT NOT NULL REFERENCES tasks(task_id) ON DELETE CASCADE,
+    sequence INTEGER NOT NULL,
     timestamp TEXT NOT NULL,
     event_type TEXT NOT NULL,
     payload_json TEXT NOT NULL DEFAULT '{}',
-    correlation_id TEXT
+    correlation_id TEXT,
+    UNIQUE(task_id, sequence)
 );
 
 CREATE INDEX IF NOT EXISTS idx_task_events_task_id ON task_events(task_id);
+CREATE INDEX IF NOT EXISTS idx_task_events_sequence ON task_events(task_id, sequence);
 CREATE INDEX IF NOT EXISTS idx_task_events_timestamp ON task_events(timestamp);
 
 CREATE TABLE IF NOT EXISTS task_checkpoints (
@@ -133,29 +136,33 @@ class SQLiteTaskRepository(TaskRepository):
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_db()
 
-    def _get_connection(self) -> sqlite3.Connection:
+    @contextmanager
+    def connection(self) -> Generator[sqlite3.Connection]:
+        """Provide an isolated SQLite connection that is always closed upon exit."""
         conn = sqlite3.connect(self.db_path, timeout=30.0)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys=ON;")
-        return conn
+        conn.execute("PRAGMA busy_timeout=30000;")
+        try:
+            yield conn
+        finally:
+            conn.close()
 
     def _init_db(self) -> None:
-        with self._get_connection() as conn:
+        with self.connection() as conn:
             conn.executescript(SCHEMA_SQL)
 
     @contextmanager
     def transaction(self) -> Generator[sqlite3.Connection]:
-        """Provide a transactional scope with automatic commit/rollback."""
-        conn = self._get_connection()
-        try:
+        """Provide a transactional scope with automatic commit/rollback and connection closure."""
+        with self.connection() as conn:
             conn.execute("BEGIN IMMEDIATE")
-            yield conn
-            conn.commit()
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
+            try:
+                yield conn
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
 
     def save_task(self, task: Task) -> None:
         with self.transaction() as conn:
@@ -196,8 +203,7 @@ class SQLiteTaskRepository(TaskRepository):
             self.save_plan(task.plan)
 
     def get_task(self, task_id: str) -> Task | None:
-        conn = self._get_connection()
-        try:
+        with self.connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM tasks WHERE task_id = ?", (task_id,))
             row = cursor.fetchone()
@@ -208,25 +214,28 @@ class SQLiteTaskRepository(TaskRepository):
             context_data = json.loads(row["context_json"])
             errors_data = json.loads(row["errors_json"])
             result_data = json.loads(row["result_json"]) if row["result_json"] else None
+            t_id = row["task_id"]
+            status = TaskStatus(row["status"])
+            priority = TaskPriority(row["priority"])
+            created_at = parse_dt(row["created_at"])
+            updated_at = parse_dt(row["updated_at"])
+            progress_percent = row["progress_percent"]
 
-            plan = self.get_plan_by_task_id(task_id)
+        plan = self.get_plan_by_task_id(task_id)
 
-            task = Task(
-                task_id=row["task_id"],
-                objective=TaskObjective.model_validate(objective_data),
-                context=TaskContext.model_validate(context_data),
-                status=TaskStatus(row["status"]),
-                priority=TaskPriority(row["priority"]),
-                created_at=parse_dt(row["created_at"]),
-                updated_at=parse_dt(row["updated_at"]),
-                plan=plan,
-                result=TaskResult.model_validate(result_data) if result_data else None,
-                errors=[TaskError.model_validate(e) for e in errors_data],
-                progress_percent=row["progress_percent"],
-            )
-            return task
-        finally:
-            conn.close()
+        return Task(
+            task_id=t_id,
+            objective=TaskObjective.model_validate(objective_data),
+            context=TaskContext.model_validate(context_data),
+            status=status,
+            priority=priority,
+            created_at=created_at,
+            updated_at=updated_at,
+            plan=plan,
+            result=TaskResult.model_validate(result_data) if result_data else None,
+            errors=[TaskError.model_validate(e) for e in errors_data],
+            progress_percent=progress_percent,
+        )
 
     def list_tasks(
         self,
@@ -234,8 +243,7 @@ class SQLiteTaskRepository(TaskRepository):
         limit: int = 100,
         offset: int = 0,
     ) -> list[Task]:
-        conn = self._get_connection()
-        try:
+        with self.connection() as conn:
             cursor = conn.cursor()
             if status:
                 query = (
@@ -249,14 +257,14 @@ class SQLiteTaskRepository(TaskRepository):
                     (limit, offset),
                 )
             rows = cursor.fetchall()
-            tasks: list[Task] = []
-            for r in rows:
-                t = self.get_task(r["task_id"])
-                if t:
-                    tasks.append(t)
-            return tasks
-        finally:
-            conn.close()
+            task_ids = [r["task_id"] for r in rows]
+
+        tasks: list[Task] = []
+        for tid in task_ids:
+            t = self.get_task(tid)
+            if t:
+                tasks.append(t)
+        return tasks
 
     def save_plan(self, plan: TaskPlan) -> None:
         with self.transaction() as conn:
@@ -338,8 +346,7 @@ class SQLiteTaskRepository(TaskRepository):
                     )
 
     def get_plan_by_task_id(self, task_id: str) -> TaskPlan | None:
-        conn = self._get_connection()
-        try:
+        with self.connection() as conn:
             cursor = conn.cursor()
             cursor.execute("SELECT * FROM task_plans WHERE task_id = ?", (task_id,))
             plan_row = cursor.fetchone()
@@ -405,8 +412,6 @@ class SQLiteTaskRepository(TaskRepository):
                 completion_criteria=json.loads(plan_row["completion_criteria_json"]),
                 metadata=json.loads(plan_row["metadata_json"]),
             )
-        finally:
-            conn.close()
 
     def update_step_status(
         self,
@@ -450,8 +455,7 @@ class SQLiteTaskRepository(TaskRepository):
             )
 
     def get_step_executions(self, step_id: str) -> list[StepExecution]:
-        conn = self._get_connection()
-        try:
+        with self.connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT * FROM step_executions WHERE step_id = ? ORDER BY started_at ASC",
@@ -475,21 +479,103 @@ class SQLiteTaskRepository(TaskRepository):
                     )
                 )
             return history
-        finally:
-            conn.close()
+
+    def save_step_completion(
+        self,
+        execution: StepExecution,
+        step: PlanStep,
+        event: TaskEvent | None = None,
+    ) -> None:
+        """Atomically persist step execution result, transition step to COMPLETED,
+
+        and append completion event.
+        """
+        with self.transaction() as conn:
+            err_data = execution.error.model_dump(mode="json") if execution.error else None
+            conn.execute(
+                """
+                INSERT INTO step_executions (
+                    execution_id, step_id, attempt_number, started_at, completed_at,
+                    status, output_json, error_json, duration_ms
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(execution_id) DO UPDATE SET
+                    completed_at=excluded.completed_at,
+                    status=excluded.status,
+                    output_json=excluded.output_json,
+                    error_json=excluded.error_json,
+                    duration_ms=excluded.duration_ms;
+                """,
+                (
+                    execution.execution_id,
+                    execution.step_id,
+                    execution.attempt_number,
+                    format_dt(execution.started_at),
+                    format_dt(execution.completed_at) if execution.completed_at else None,
+                    execution.status.value,
+                    json.dumps(execution.output) if execution.output else None,
+                    json.dumps(err_data) if err_data else None,
+                    execution.duration_ms,
+                ),
+            )
+
+            conn.execute(
+                "UPDATE plan_steps SET status = ?, retry_count = ? WHERE step_id = ?",
+                (step.status.value, step.retry_count, step.step_id),
+            )
+
+            if event:
+                cursor = conn.cursor()
+                cursor.execute(
+                    "SELECT COALESCE(MAX(sequence), 0) + 1 FROM task_events WHERE task_id = ?",
+                    (event.task_id,),
+                )
+                seq_row = cursor.fetchone()
+                next_seq = seq_row[0] if seq_row else 1
+                if event.sequence <= 1 and next_seq > 1:
+                    event.sequence = next_seq
+
+                conn.execute(
+                    """
+                    INSERT INTO task_events (
+                        event_id, task_id, sequence, timestamp,
+                        event_type, payload_json, correlation_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    ON CONFLICT(event_id) DO NOTHING;
+                    """,
+                    (
+                        event.event_id,
+                        event.task_id,
+                        event.sequence,
+                        format_dt(event.timestamp),
+                        event.event_type,
+                        json.dumps(event.payload),
+                        event.correlation_id,
+                    ),
+                )
 
     def save_event(self, event: TaskEvent) -> None:
         with self.transaction() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT COALESCE(MAX(sequence), 0) + 1 FROM task_events WHERE task_id = ?",
+                (event.task_id,),
+            )
+            seq_row = cursor.fetchone()
+            next_seq = seq_row[0] if seq_row else 1
+            if event.sequence <= 1 and next_seq > 1:
+                event.sequence = next_seq
+
             conn.execute(
                 """
                 INSERT INTO task_events (
-                    event_id, task_id, timestamp, event_type, payload_json, correlation_id
-                ) VALUES (?, ?, ?, ?, ?, ?)
+                    event_id, task_id, sequence, timestamp, event_type, payload_json, correlation_id
+                ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(event_id) DO NOTHING;
                 """,
                 (
                     event.event_id,
                     event.task_id,
+                    event.sequence,
                     format_dt(event.timestamp),
                     event.event_type,
                     json.dumps(event.payload),
@@ -498,11 +584,10 @@ class SQLiteTaskRepository(TaskRepository):
             )
 
     def get_events(self, task_id: str) -> list[TaskEvent]:
-        conn = self._get_connection()
-        try:
+        with self.connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
-                "SELECT * FROM task_events WHERE task_id = ? ORDER BY timestamp ASC",
+                "SELECT * FROM task_events WHERE task_id = ? ORDER BY sequence ASC, timestamp ASC",
                 (task_id,),
             )
             rows = cursor.fetchall()
@@ -512,6 +597,7 @@ class SQLiteTaskRepository(TaskRepository):
                     TaskEvent(
                         event_id=row["event_id"],
                         task_id=row["task_id"],
+                        sequence=row["sequence"],
                         timestamp=parse_dt(row["timestamp"]),
                         event_type=row["event_type"],
                         payload=json.loads(row["payload_json"]),
@@ -519,8 +605,6 @@ class SQLiteTaskRepository(TaskRepository):
                     )
                 )
             return events
-        finally:
-            conn.close()
 
     def save_checkpoint(self, checkpoint: TaskCheckpoint) -> None:
         with self.transaction() as conn:
@@ -546,8 +630,7 @@ class SQLiteTaskRepository(TaskRepository):
             )
 
     def get_checkpoints(self, task_id: str) -> list[TaskCheckpoint]:
-        conn = self._get_connection()
-        try:
+        with self.connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT * FROM task_checkpoints WHERE task_id = ? ORDER BY timestamp ASC",
@@ -567,12 +650,9 @@ class SQLiteTaskRepository(TaskRepository):
                     )
                 )
             return checkpoints
-        finally:
-            conn.close()
 
     def get_latest_checkpoint(self, task_id: str) -> TaskCheckpoint | None:
-        conn = self._get_connection()
-        try:
+        with self.connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 "SELECT * FROM task_checkpoints WHERE task_id = ? ORDER BY timestamp DESC LIMIT 1",
@@ -589,5 +669,3 @@ class SQLiteTaskRepository(TaskRepository):
                 state_snapshot=json.loads(row["state_snapshot_json"]),
                 description=row["description"],
             )
-        finally:
-            conn.close()

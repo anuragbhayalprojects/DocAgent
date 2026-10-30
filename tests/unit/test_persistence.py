@@ -181,3 +181,60 @@ def test_sqlite_state_survives_restart(repo_path: Path) -> None:
     assert restored is not None
     assert restored.task_id == "t-persist"
     assert restored.status == TaskStatus.READY
+
+
+def test_sqlite_pragmas_and_configuration(repo_path: Path) -> None:
+    """Verify WAL journal mode, foreign keys, and busy timeout pragmas are active."""
+    repo = SQLiteTaskRepository(repo_path)
+    with repo.connection() as conn:
+        journal_mode = conn.execute("PRAGMA journal_mode;").fetchone()[0]
+        assert journal_mode.lower() == "wal"
+
+        foreign_keys = conn.execute("PRAGMA foreign_keys;").fetchone()[0]
+        assert foreign_keys == 1
+
+        busy_timeout = conn.execute("PRAGMA busy_timeout;").fetchone()[0]
+        assert busy_timeout == 30000
+
+
+def test_sqlite_connection_context_manager_closed_on_error(repo_path: Path) -> None:
+    """Verify connection context manager closes connection even when exception is raised."""
+    repo = SQLiteTaskRepository(repo_path)
+    captured_conn = None
+    with pytest.raises(ValueError), repo.connection() as conn:
+        captured_conn = conn
+        raise ValueError("Forced error inside connection context")
+
+    assert captured_conn is not None
+    # Connection should be closed; executing on it raises ProgrammingError
+    import sqlite3
+
+    with pytest.raises(sqlite3.ProgrammingError):
+        captured_conn.execute("SELECT 1;")
+
+
+def test_task_events_sequence_and_unique_constraint(repo_path: Path) -> None:
+    """Verify event sequences are assigned and UNIQUE(task_id, sequence) is enforced."""
+    import sqlite3
+
+    repo = SQLiteTaskRepository(repo_path)
+    task = Task(task_id="t-seq", objective=TaskObjective(description="Sequence test"))
+    repo.save_task(task)
+
+    e1 = TaskEvent(task_id="t-seq", event_type="E1", payload={"step": 1})
+    e2 = TaskEvent(task_id="t-seq", event_type="E2", payload={"step": 2})
+    repo.save_event(e1)
+    repo.save_event(e2)
+
+    events = repo.get_events("t-seq")
+    assert len(events) == 2
+    assert events[0].sequence == 1
+    assert events[1].sequence == 2
+
+    # Directly attempt inserting duplicate (t-seq, 1) to test UNIQUE constraint
+    with pytest.raises(sqlite3.IntegrityError), repo.transaction() as conn:
+        conn.execute(
+            "INSERT INTO task_events (event_id, task_id, sequence, timestamp, "
+            "event_type, payload_json) "
+            "VALUES ('e-dup', 't-seq', 1, '2026-10-30T00:00:00Z', 'DUP', '{}');"
+        )

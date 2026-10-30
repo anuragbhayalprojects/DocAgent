@@ -7,6 +7,7 @@ step executions, checkpoints, and append-only task events.
 from abc import ABC, abstractmethod
 
 from docagent.agent_core.domain import (
+    PlanStep,
     StepExecution,
     StepStatus,
     Task,
@@ -63,6 +64,19 @@ class TaskRepository(ABC):
     @abstractmethod
     def save_step_execution(self, execution: StepExecution) -> None:
         """Record an individual step execution attempt."""
+        ...
+
+    @abstractmethod
+    def save_step_completion(
+        self,
+        execution: StepExecution,
+        step: PlanStep,
+        event: TaskEvent | None = None,
+    ) -> None:
+        """Atomically persist step execution result, transition step to COMPLETED,
+
+        and append completion event.
+        """
         ...
 
     @abstractmethod

@@ -5,6 +5,7 @@ dependency-aware step dispatch, bounded execution looping, error handling,
 retries, checkpointing, and safe resumption without duplicate executions.
 """
 
+import json
 import logging
 import time
 from datetime import UTC, datetime
@@ -20,6 +21,7 @@ from docagent.agent_core.domain import (
     StepStatus,
     Task,
     TaskError,
+    TaskEvent,
     TaskResult,
     TaskStatus,
 )
@@ -344,21 +346,26 @@ class AgentRuntime:
                 duration_ms=duration_ms,
             )
             step.execution_history.append(execution)
-            self.repository.save_step_execution(execution)
-
             step.transition_to(StepStatus.COMPLETED)
-            self.repository.update_step_status(
-                step.step_id, StepStatus.COMPLETED, retry_count=step.retry_count
-            )
 
-            # Accumulate step output into execution context
-            context.update(output)
-
-            self.events.record(
+            event = TaskEvent(
                 task_id=task.task_id,
                 event_type=EventTypes.STEP_COMPLETED,
                 payload={"step_id": step.step_id, "duration_ms": duration_ms},
             )
+            self.repository.save_step_completion(execution, step, event)
+
+            # Accumulate step output into execution context
+            context.update(output)
+
+            log_entry = {
+                "timestamp": event.timestamp.isoformat(),
+                "event_type": event.event_type,
+                "task_id": event.task_id,
+                "correlation_id": event.correlation_id,
+                "payload": event.payload,
+            }
+            logger.info("AUDIT_EVENT: %s", json.dumps(log_entry))
             return True
 
         except Exception as e:

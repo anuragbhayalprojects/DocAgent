@@ -225,6 +225,7 @@ class TaskEvent(BaseModel):
 
     event_id: str = Field(default_factory=generate_uuid)
     task_id: str
+    sequence: int = Field(default=1, ge=1)
     timestamp: datetime = Field(default_factory=utc_now)
     event_type: str = Field(..., min_length=1)
     payload: dict[str, Any] = Field(default_factory=dict)
