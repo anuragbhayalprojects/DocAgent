@@ -1,0 +1,62 @@
+# DocAgent Extensible Document Taxonomy Schema & Baseline Definitions
+# Allows multi-label, segment-level, and hierarchical classification.
+
+version: "1.0.0"
+
+modalities:
+  - id: "digital"
+    description: "Searchable text and vector elements natively present"
+  - id: "scanned"
+    description: "Pure raster image pages requiring layout parsing and OCR"
+  - id: "mixed"
+    description: "Combination of digital sections and scanned attachments/exhibits"
+
+domains:
+  financial_and_accounting:
+    name: "Financial & Accounting"
+    types:
+      annual_report:
+        subtypes: ["integrated_report", "statutory_annual_report", "form_10k"]
+        typical_segments:
+          - "management_discussion_and_analysis"
+          - "financial_statements"
+          - "notes_to_accounts"
+          - "corporate_governance_report"
+      audit_report:
+        subtypes: ["independent_auditors_report", "caro_report", "internal_audit_report"]
+        typical_segments:
+          - "audit_opinion"
+          - "basis_for_opinion"
+          - "key_audit_matters"
+          - "emphasis_of_matter"
+          - "other_legal_regulatory_requirements"
+      interim_financials:
+        subtypes: ["quarterly_results", "limited_review_report", "monthly_mis"]
+      tax_filings:
+        subtypes: ["corporate_tax_return", "tax_audit_report", "transfer_pricing_study"]
+
+  legal_and_corporate:
+    name: "Legal & Corporate"
+    types:
+      corporate_contracts:
+        subtypes: ["shareholders_agreement", "share_subscription_agreement", "employment_agreement", "nda"]
+      statutory_filings:
+        subtypes: ["mca_annual_return", "board_resolutions", "director_disclosures"]
+      regulatory_orders:
+        subtypes: ["sebi_order", "nclt_judgment", "cci_order"]
+
+  investment_and_due_diligence:
+    name: "Investment & Due Diligence"
+    types:
+      diligence_reports:
+        subtypes: ["financial_dd_report", "legal_dd_report", "tax_dd_report"]
+      pitch_and_valuation:
+        subtypes: ["information_memorandum", "valuation_report", "cap_table"]
+
+  general_business:
+    name: "General Business"
+    types:
+      unstructured_memo:
+        subtypes: ["internal_memo", "board_presentation", "vendor_invoice"]
+      unknown:
+        subtypes: ["unclassified_document", "corrupted_document"]

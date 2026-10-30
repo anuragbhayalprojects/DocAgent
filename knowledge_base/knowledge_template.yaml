@@ -1,0 +1,31 @@
+# Canonical Knowledge Resource Metadata Template
+# All curated domain resources in knowledge_base/ must conform to this schema.
+
+knowledge_resource:
+  id: "kb-resource-id-placeholder"
+  title: "Title of Knowledge Guidance or Standard"
+  version: "1.0.0"
+  status: "active"  # active | superseded | draft
+
+  governance:
+    authority: "Regulatory Body or Accounting Standards Board (e.g., ICAI, MCA, SEBI, IASB)"
+    jurisdiction: "IN"  # ISO 3166-1 alpha-2 code or 'GLOBAL'
+    effective_date: "2024-04-01"
+    superseded_by: null
+    reviewed_at: "2026-10-30"
+
+  domain: "accounting"  # core | financial | accounting | legal | corporate | regulatory | investment | organisation
+  applicable_document_types:
+    - "annual_report"
+    - "audit_report"
+
+  summary: >
+    Concise summary of the accounting rule, legal provision, or analytical principle.
+
+  key_rules:
+    - rule_id: "RULE-001"
+      name: "Recognition Criteria"
+      specification: "Precise operational rule for validation or extraction."
+
+  conflicts_and_precedence:
+    notes: "Guidance on how this rule interacts with or supersedes prior guidance."

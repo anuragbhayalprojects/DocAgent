@@ -1,0 +1,23 @@
+# DocAgent Bounded Runtime Execution Limits
+# Guards against runaway loops, excessive resource usage, or infinite replanning.
+
+loop_limits:
+  max_iterations_per_task: 25
+  max_replans_per_step: 3
+  task_timeout_seconds: 300
+  step_timeout_seconds: 60
+
+tool_limits:
+  max_tool_invocations_per_task: 50
+  max_parallel_tool_calls: 1
+  consecutive_tool_failures_before_pause: 3
+
+resource_limits:
+  max_resident_memory_mb: 4096
+  max_sqlite_busy_timeout_ms: 30000
+  max_document_file_size_mb: 50
+  max_pages_per_analysis_batch: 100
+
+retry_policy:
+  max_retries: 2
+  exponential_backoff_base_seconds: 2.0

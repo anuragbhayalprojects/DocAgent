@@ -1,0 +1,92 @@
+# DocAgent .gitignore
+# Operating System files
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# Python & Virtual Environments
+.venv/
+venv/
+env/
+ENV/
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.uv-cache/
+
+# Testing & Quality Tooling Caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+
+# Environment Variables & Secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Runtime & Confidential Data (Strict Exclusion)
+data/raw/*
+data/processed/*
+data/database/*
+data/memory/*
+data/artifacts/*
+data/cache/*
+data/temporary/*
+!data/**/.gitkeep
+
+# SQLite database files & WAL journals
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+
+# Model weights & binary files
+*.gguf
+*.bin
+*.safetensors
+*.onnx
+*.pt
+*.pth
+
+# Graphify & Automated analysis output
+graphify-out/
+
+# Frontend / Node
+frontend/**/node_modules/
+frontend/**/.npm/
+frontend/**/dist/
+frontend/**/build/
+
+# IDE / Editor local settings
+.idea/
+.vscode/
+*.sublime-project
+*.sublime-workspace

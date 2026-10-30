@@ -1,0 +1,46 @@
+# DocAgent Model Gateway & Capabilities Registry
+# Configures local model runtimes, capability requirements, and routing tiers.
+
+defaults:
+  provider: "ollama"
+  context_window_tokens: 8192
+  temperature: 0.1
+  timeout_seconds: 60
+
+capabilities:
+  reasoning_general:
+    description: "General planning, document understanding, and synthesis"
+    min_context_window: 8192
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+  fast_extraction:
+    description: "High-throughput tabular and entity extraction"
+    min_context_window: 4096
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct-q4_K_M"
+
+  vision_layout:
+    description: "Visual layout inspection and scanned document analysis (Deferred)"
+    min_context_window: 8192
+    required_features: ["image_input"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5-vl:3b-instruct-q4_K_M"
+
+providers:
+  ollama:
+    type: "local_http"
+    base_url: "http://127.0.0.1:11434"
+    health_endpoint: "/api/tags"
+
+  mlx:
+    type: "local_metal"
+    runtime_package: "mlx-lm"
+    device: "apple_silicon_gpu"

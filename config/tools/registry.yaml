@@ -1,0 +1,59 @@
+# DocAgent Tool Registry & Permissions Configuration
+# All agent tool executions pass through the Permission Broker.
+
+tools:
+  identify_file_format:
+    name: "identify_file_format"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Determines file MIME type, magic bytes, integrity hash, and modality (digital/scanned/mixed)."
+    timeout_seconds: 15
+    read_only: true
+
+  parse_digital_pdf:
+    name: "parse_digital_pdf"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Extracts text blocks, reading order, and vector graphics coordinates from digital PDF."
+    timeout_seconds: 60
+    read_only: true
+
+  extract_table_data:
+    name: "extract_table_data"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Extracts tabular structures, headers, and numeric cells into structured JSON."
+    timeout_seconds: 45
+    read_only: true
+
+  calculate_financial_ratios:
+    name: "calculate_financial_ratios"
+    category: "calculation_tools"
+    autonomy_level: "level_1"
+    description: "Executes deterministic financial ratio calculations (e.g., current ratio, debt-to-equity)."
+    timeout_seconds: 10
+    read_only: true
+
+  cross_check_consistency:
+    name: "cross_check_consistency"
+    category: "verification_tools"
+    autonomy_level: "level_1"
+    description: "Verifies cross-document figures, balance sheet balancing, and period-over-period totals."
+    timeout_seconds: 15
+    read_only: true
+
+  write_artifact_file:
+    name: "write_artifact_file"
+    category: "file_tools"
+    autonomy_level: "level_2"
+    description: "Writes validated output reports and artifacts to data/artifacts/ within the approved task scope."
+    timeout_seconds: 15
+    read_only: false
+    path_constraint: "^data/artifacts/[a-zA-Z0-9_-]+/[a-zA-Z0-9_.-]+$"
+
+  execute_shell_command:
+    name: "execute_shell_command"
+    category: "system_tools"
+    autonomy_level: "level_3"
+    description: "Executes arbitrary shell commands."
+    status: "PROHIBITED_IN_INITIAL_POC"

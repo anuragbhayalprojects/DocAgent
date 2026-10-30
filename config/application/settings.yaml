@@ -1,0 +1,37 @@
+# DocAgent Application Configuration
+# Environment-specific settings should override these via environment variables.
+
+application:
+  name: "DocAgent"
+  version: "0.1.0"
+  environment: "development"
+  debug: true
+
+server:
+  host: "127.0.0.1"
+  port: 8000
+  cors_allowed_origins:
+    - "http://127.0.0.1:3000"
+    - "http://localhost:3000"
+
+storage:
+  data_root: "data"
+  database_path: "data/database/docagent.db"
+  raw_documents_dir: "data/raw"
+  processed_dir: "data/processed"
+  artifacts_dir: "data/artifacts"
+  cache_dir: "data/cache"
+  temporary_dir: "data/temporary"
+
+limits:
+  max_document_size_bytes: 52428800  # 50 MB
+  max_document_pages: 500
+  allowed_file_extensions:
+    - ".pdf"
+    - ".docx"
+    - ".xlsx"
+    - ".csv"
+    - ".txt"
+    - ".png"
+    - ".jpg"
+    - ".jpeg"

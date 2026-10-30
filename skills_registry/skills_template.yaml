@@ -1,0 +1,53 @@
+# Canonical Skill Definition Template
+# All declarative skills in skills_registry/ must conform to this schema.
+
+skill:
+  id: "skill-id-placeholder"
+  name: "Human Readable Skill Name"
+  version: "1.0.0"
+  status: "draft"  # draft | active | deprecated
+
+  metadata:
+    domain: "financial_analysis"  # Matches domain from config/document_taxonomy/taxonomy.yaml
+    target_document_types:
+      - "annual_report"
+      - "audit_report"
+    author: "Domain Expert / Contributor"
+    reviewed_date: "2026-10-30"
+
+  purpose: >
+    Concise description of the objective this skill accomplishes, its inputs, and expected deliverables.
+
+  required_knowledge:
+    - "knowledge_base/financial/standards/as_7_revenue.yaml"
+
+  required_tools:
+    - "extract_table_data"
+    - "calculate_financial_ratios"
+    - "cross_check_consistency"
+
+  procedure_steps:
+    - step: 1
+      name: "Locate Key Financial Sections"
+      instruction: "Identify and extract balance sheet, statement of profit and loss, and auditor notes."
+      expected_output: "Canonical Document Object page references for target financial statements."
+
+    - step: 2
+      name: "Extract Tabular Disclosures"
+      instruction: "Extract current and preceding reporting period numbers for assets, liabilities, and revenue."
+      tool: "extract_table_data"
+
+    - step: 3
+      name: "Perform Mathematical Calculations"
+      instruction: "Calculate current ratio, debt-to-equity, and operating profit margin."
+      tool: "calculate_financial_ratios"
+
+    - step: 4
+      name: "Verify Source Grounding and Consistency"
+      instruction: "Ensure balance sheet balances and notes cross-reconcile with statements."
+      tool: "cross_check_consistency"
+
+  verification_criteria:
+    - "Every qualitative statement cites source page number and text coordinates."
+    - "Every calculated metric retains full arithmetic formula, inputs, units, and periods."
+    - "Uncertain or conflicting statements are explicitly flagged with confidence rating."
