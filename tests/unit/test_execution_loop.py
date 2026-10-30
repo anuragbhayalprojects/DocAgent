@@ -2,6 +2,7 @@
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -153,3 +154,146 @@ def test_runtime_cancellation_during_execution(temp_repo: SQLiteTaskRepository) 
     runtime = AgentRuntime(task_manager=task_manager)
     res = runtime.run_task(task.task_id)
     assert res.status == TaskStatus.CANCELLED
+
+
+def test_runtime_enforces_task_timeout(temp_repo: SQLiteTaskRepository) -> None:
+    """Verify task terminates with TIMEOUT_EXCEEDED when task_timeout_seconds is breached."""
+    task_manager = TaskManager(temp_repo)
+    # 2 steps with delays
+    steps: list[dict[str, Any]] = [
+        {
+            "step_id": "step-1",
+            "name": "Step 1 Delay",
+            "operation": "simulate_delay",
+            "parameters": {"delay_seconds": 0.05},
+        },
+        {
+            "step_id": "step-2",
+            "name": "Step 2 Should Not Run",
+            "operation": "return_predefined",
+            "dependencies": ["step-1"],
+        },
+    ]
+    planner = DeterministicPlanner(default_steps=steps)
+    executor = DeterministicStepExecutor()
+    # Very short task timeout
+    limits = RuntimeLimits(task_timeout_seconds=0.03, step_timeout_seconds=1.0)
+    runtime = AgentRuntime(
+        task_manager=task_manager, planner=planner, executor=executor, limits=limits
+    )
+
+    task = task_manager.create_task(objective=TaskObjective(description="Task timeout test"))
+    failed_task = runtime.run_task(task.task_id)
+
+    assert failed_task.status == TaskStatus.FAILED
+    assert any(err.code == "TIMEOUT_EXCEEDED" for err in failed_task.errors)
+
+    # Verify second step never ran and remains PENDING
+    assert failed_task.plan is not None
+    step2 = failed_task.plan.get_step("step-2")
+    assert step2 is not None
+    assert step2.status == StepStatus.PENDING
+
+    # Verify event recording
+    events = temp_repo.get_events(task.task_id)
+    event_types = [e.event_type for e in events]
+    assert "TASK_FAILED" in event_types
+
+
+def test_runtime_enforces_consecutive_failure_limit(temp_repo: SQLiteTaskRepository) -> None:
+    """Verify task terminates when consecutive failure threshold is breached."""
+    task_manager = TaskManager(temp_repo)
+    steps = [
+        {
+            "step_id": "failing-step",
+            "name": "Failing Step",
+            "operation": "simulate_failure",
+            "parameters": {"fail_times": 10, "retryable": True},
+            "max_retries": 5,
+        }
+    ]
+    planner = DeterministicPlanner(default_steps=steps)
+    executor = DeterministicStepExecutor()
+    limits = RuntimeLimits(consecutive_failures_before_pause=2, max_retries_per_step=5)
+    runtime = AgentRuntime(
+        task_manager=task_manager, planner=planner, executor=executor, limits=limits
+    )
+
+    task = task_manager.create_task(objective=TaskObjective(description="Consecutive failure test"))
+    failed_task = runtime.run_task(task.task_id)
+
+    assert failed_task.status == TaskStatus.FAILED
+    assert any(err.code == "CONSECUTIVE_FAILURES_EXCEEDED" for err in failed_task.errors)
+
+
+def test_runtime_enforces_step_deadline(temp_repo: SQLiteTaskRepository) -> None:
+    """Verify cooperative step execution aborts with STEP_TIMEOUT when step deadline is exceeded."""
+    task_manager = TaskManager(temp_repo)
+    steps = [
+        {
+            "step_id": "step-slow",
+            "name": "Slow Step",
+            "operation": "simulate_delay",
+            "parameters": {"delay_seconds": 0.1},
+            "max_retries": 0,
+        }
+    ]
+    planner = DeterministicPlanner(default_steps=steps)
+    executor = DeterministicStepExecutor()
+    # Step timeout is smaller than delay
+    limits = RuntimeLimits(
+        task_timeout_seconds=5.0, step_timeout_seconds=0.02, max_retries_per_step=0
+    )
+    runtime = AgentRuntime(
+        task_manager=task_manager, planner=planner, executor=executor, limits=limits
+    )
+
+    task = task_manager.create_task(objective=TaskObjective(description="Step deadline test"))
+    failed_task = runtime.run_task(task.task_id)
+
+    assert failed_task.status == TaskStatus.FAILED
+    assert failed_task.plan is not None
+    step = failed_task.plan.get_step("step-slow")
+    assert step is not None
+    assert step.status == StepStatus.FAILED
+    assert any(
+        exec_rec.error and exec_rec.error.code == "STEP_TIMEOUT"
+        for exec_rec in step.execution_history
+    )
+
+
+def test_runtime_timeout_recovery_behavior(temp_repo: SQLiteTaskRepository) -> None:
+    """Verify calling resume_task on a timed-out (FAILED) task does not re-execute steps."""
+    task_manager = TaskManager(temp_repo)
+    steps: list[dict[str, Any]] = [
+        {
+            "step_id": "step-1",
+            "name": "Step 1 Delay",
+            "operation": "simulate_delay",
+            "parameters": {"delay_seconds": 0.05},
+        },
+        {
+            "step_id": "step-2",
+            "name": "Step 2 Never Runs",
+            "operation": "return_predefined",
+            "dependencies": ["step-1"],
+        },
+    ]
+    planner = DeterministicPlanner(default_steps=steps)
+    executor = DeterministicStepExecutor()
+    limits = RuntimeLimits(task_timeout_seconds=0.03)
+    runtime = AgentRuntime(
+        task_manager=task_manager, planner=planner, executor=executor, limits=limits
+    )
+
+    task = task_manager.create_task(objective=TaskObjective(description="Timeout recovery test"))
+    failed_task = runtime.run_task(task.task_id)
+    assert failed_task.status == TaskStatus.FAILED
+
+    # Reset invocation count and try to resume
+    executor.invocation_counts.clear()
+    resumed_task = runtime.resume_task(task.task_id)
+
+    # Must remain FAILED and not re-execute step 2
+    assert resumed_task.status == TaskStatus.FAILED
+    assert "step-2" not in executor.invocation_counts

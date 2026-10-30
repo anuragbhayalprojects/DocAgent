@@ -41,8 +41,13 @@ class StepExecutor(ABC):
     """Abstract interface for executing individual plan steps."""
 
     @abstractmethod
-    def execute(self, step: PlanStep, context: dict[str, Any]) -> dict[str, Any]:
-        """Execute a plan step within the provided cumulative context dictionary."""
+    def execute(
+        self,
+        step: PlanStep,
+        context: dict[str, Any],
+        deadline: float | None = None,
+    ) -> dict[str, Any]:
+        """Execute a plan step within the provided cumulative context dictionary and deadline."""
         ...
 
 
@@ -53,8 +58,20 @@ class DeterministicStepExecutor(StepExecutor):
         # Tracks invocation count per step_id for simulated transient failure tests
         self.invocation_counts: dict[str, int] = {}
 
-    def execute(self, step: PlanStep, context: dict[str, Any]) -> dict[str, Any]:
-        """Execute step based on its operation type deterministically."""
+    def execute(
+        self,
+        step: PlanStep,
+        context: dict[str, Any],
+        deadline: float | None = None,
+    ) -> dict[str, Any]:
+        """Execute step based on its operation type deterministically with deadline awareness."""
+        if deadline is not None and time.time() >= deadline:
+            raise StepExecutionError(
+                f"Step '{step.step_id}' exceeded execution deadline before dispatch",
+                code="STEP_TIMEOUT",
+                retryable=False,
+            )
+
         start_time = time.perf_counter()
         count = self.invocation_counts.get(step.step_id, 0) + 1
         self.invocation_counts[step.step_id] = count
@@ -64,6 +81,20 @@ class DeterministicStepExecutor(StepExecutor):
         if op == "return_predefined":
             output = step.parameters.get("predefined_result", {"status": "ok"})
             return {"step_id": step.step_id, "result": output}
+
+        elif op == "simulate_delay":
+            delay = float(step.parameters.get("delay_seconds", 0.05))
+            if deadline is not None:
+                remaining = deadline - time.time()
+                if delay > remaining:
+                    time.sleep(max(0.0, remaining))
+                    raise StepExecutionError(
+                        f"Step '{step.step_id}' exceeded execution deadline of {deadline}",
+                        code="STEP_TIMEOUT",
+                        retryable=False,
+                    )
+            time.sleep(delay)
+            return {"step_id": step.step_id, "delayed_seconds": delay}
 
         elif op == "validate_input":
             required = step.parameters.get("required_keys", [])

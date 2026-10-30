@@ -264,7 +264,12 @@ class AgentRuntime:
             step = eligible_steps[0]
             step_iterations += 1
 
-            success = self._execute_step(task, step, context)
+            now = time.time()
+            step_deadline = now + self.limits.step_timeout_seconds
+            task_deadline = start_time + self.limits.task_timeout_seconds
+            effective_deadline = min(step_deadline, task_deadline)
+
+            success = self._execute_step(task, step, context, deadline=effective_deadline)
             if success:
                 consecutive_failures = 0
             else:
@@ -298,7 +303,13 @@ class AgentRuntime:
 
         return eligible
 
-    def _execute_step(self, task: Task, step: PlanStep, context: dict[str, Any]) -> bool:
+    def _execute_step(
+        self,
+        task: Task,
+        step: PlanStep,
+        context: dict[str, Any],
+        deadline: float | None = None,
+    ) -> bool:
         """Execute an individual plan step, recording executions, errors, and retries."""
         if step.status == StepStatus.PENDING:
             step.transition_to(StepStatus.READY)
@@ -319,7 +330,7 @@ class AgentRuntime:
         started_at = datetime.now(UTC)
 
         try:
-            output = self.executor.execute(step, context)
+            output = self.executor.execute(step, context, deadline=deadline)
             duration_ms = (time.perf_counter() - exec_start) * 1000.0
             completed_at = datetime.now(UTC)
 
