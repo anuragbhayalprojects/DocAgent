@@ -94,7 +94,7 @@ class TaskManager:
             TaskStatus.ACCEPTED: EventTypes.TASK_ACCEPTED,
             TaskStatus.RUNNING: EventTypes.TASK_RESUMED
             if old_status == TaskStatus.PAUSED
-            else EventTypes.STEP_STARTED,
+            else EventTypes.TASK_STARTED,
             TaskStatus.PAUSED: EventTypes.TASK_PAUSED,
             TaskStatus.CANCELLED: EventTypes.TASK_CANCELLED,
             TaskStatus.COMPLETED: EventTypes.TASK_COMPLETED,
