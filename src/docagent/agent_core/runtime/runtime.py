@@ -8,7 +8,11 @@ retries, checkpointing, and safe resumption without duplicate executions.
 import logging
 import time
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
+
+import yaml
+from pydantic import BaseModel, Field
 
 from docagent.agent_core.domain import (
     PlanStep,
@@ -39,22 +43,44 @@ class ExecutionLimitExceededError(RuntimeError):
         self.limit_type = limit_type
 
 
-class RuntimeLimits:
+class RuntimeLimits(BaseModel):
     """Configurable execution constraints for the bounded agent loop."""
 
-    def __init__(
-        self,
-        max_execution_steps: int = 25,
-        task_timeout_seconds: int = 300,
-        step_timeout_seconds: int = 60,
-        consecutive_failures_before_pause: int = 3,
-        max_retries_per_step: int = 2,
-    ) -> None:
-        self.max_execution_steps = max_execution_steps
-        self.task_timeout_seconds = task_timeout_seconds
-        self.step_timeout_seconds = step_timeout_seconds
-        self.consecutive_failures_before_pause = consecutive_failures_before_pause
-        self.max_retries_per_step = max_retries_per_step
+    max_execution_steps: int = Field(default=25, ge=1)
+    task_timeout_seconds: float = Field(default=300.0, gt=0.0)
+    step_timeout_seconds: float = Field(default=60.0, gt=0.0)
+    consecutive_failures_before_pause: int = Field(default=3, ge=1)
+    max_retries_per_step: int = Field(default=2, ge=0)
+
+    @classmethod
+    def from_yaml(cls, path: str | Path) -> "RuntimeLimits":
+        """Load and validate RuntimeLimits from a YAML configuration file."""
+        config_path = Path(path)
+        if not config_path.is_file():
+            raise FileNotFoundError(f"Runtime limits config not found: {config_path}")
+
+        with config_path.open("r", encoding="utf-8") as f:
+            raw = yaml.safe_load(f)
+
+        if not isinstance(raw, dict):
+            raise ValueError(f"Invalid YAML config format in {config_path}: expected dictionary")
+
+        loop = raw.get("loop_limits") or {}
+        tools = raw.get("tool_limits") or {}
+        retry = raw.get("retry_policy") or {}
+
+        if not isinstance(loop, dict) or not isinstance(tools, dict) or not isinstance(retry, dict):
+            raise ValueError(f"Invalid YAML schema in {config_path}: expected dictionary sections")
+
+        return cls(
+            max_execution_steps=loop.get("max_iterations_per_task", 25),
+            task_timeout_seconds=float(loop.get("task_timeout_seconds", 300.0)),
+            step_timeout_seconds=float(loop.get("step_timeout_seconds", 60.0)),
+            consecutive_failures_before_pause=tools.get(
+                "consecutive_tool_failures_before_pause", 3
+            ),
+            max_retries_per_step=retry.get("max_retries", 2),
+        )
 
 
 class AgentRuntime:
