@@ -29,9 +29,13 @@ class PageIdentificationResult(BaseModel):
     has_images: bool = Field(
         default=False, description="Whether raster image XObjects exist on page"
     )
-    modality: DocumentModality = Field(
-        default=DocumentModality.DIGITAL, description="Page-level modality"
+    has_unsupported_filters: bool = Field(
+        default=False, description="Whether page contents use unsupported stream filters"
     )
+    modality: DocumentModality = Field(
+        default=DocumentModality.UNKNOWN, description="Page-level modality"
+    )
+    inspection_notes: list[str] = Field(default_factory=list)
     raw_metadata: dict[str, Any] = Field(default_factory=dict)
 
 

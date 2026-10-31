@@ -148,10 +148,21 @@ class ToolExecutionEngine:
                     ]
                 )
 
+            allowed_inputs: list[Path] = [input_file]
+            allowed_outputs: list[Path] = [output_file]
+            for k, v in parameters.items():
+                if isinstance(v, (str, Path)):
+                    if k in {"source_path", "pdf_path", "file_path", "path", "db_path"}:
+                        allowed_inputs.append(Path(v))
+                    elif k in {"output_path", "output_dir", "storage_root"}:
+                        allowed_outputs.append(Path(v))
+
             request = SubprocessExecutionRequest(
                 command=cmd,
                 timeout_seconds=timeout_seconds,
                 working_dir=Path.cwd(),
+                allowed_input_paths=allowed_inputs,
+                allowed_output_paths=allowed_outputs,
             )
 
             result = self.subprocess_runner.run(request)

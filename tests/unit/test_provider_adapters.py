@@ -148,6 +148,43 @@ def test_ollama_provider_handles_timeout() -> None:
         adapter.generate(request, meta)
 
 
+def test_ollama_read_bounded_limits() -> None:
+    """Verify _read_bounded detects exact limits, below limit, and over limit without overflow."""
+    from docagent.models.providers.ollama import _read_bounded
+
+    # Below limit
+    resp_small = io.BytesIO(b"Hello World")
+    assert _read_bounded(resp_small, max_bytes=100) == b"Hello World"
+
+    # Exact limit
+    resp_exact = io.BytesIO(b"A" * 50)
+    assert _read_bounded(resp_exact, max_bytes=50) == b"A" * 50
+
+    # Over limit
+    resp_over = io.BytesIO(b"A" * 51)
+    with pytest.raises(ProviderUnavailableError, match="exceeded maximum allowable buffer size"):
+        _read_bounded(resp_over, max_bytes=50)
+
+    # Empty
+    resp_empty = io.BytesIO(b"")
+    assert _read_bounded(resp_empty, max_bytes=50) == b""
+
+
+def test_ollama_oversized_response_raises_provider_unavailable() -> None:
+    """Verify oversized Ollama response is rejected before full buffer parsing."""
+    oversized_data = b"X" * (10 * 1024 * 1024 + 100)
+
+    def mock_open(req: Any, timeout: float | None = None) -> Any:
+        return DummyHTTPResponse(oversized_data)
+
+    adapter = OllamaProviderAdapter(opener=DummyOpener(mock_open))
+    meta = ModelMetadata(model_id="qwen2.5:7b", provider="ollama")
+    request = ModelRequest(capability=ModelCapability.GENERAL_REASONING, prompt="Hello")
+
+    with pytest.raises(ProviderUnavailableError, match="exceeded maximum allowable buffer size"):
+        adapter.generate(request, meta)
+
+
 def test_mlx_provider_adapter_fallback_and_custom_handler() -> None:
     """Verify MLX provider graceful presence checking and custom generation hook."""
     # When mlx_lm is not present or custom handler provided

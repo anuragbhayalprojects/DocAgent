@@ -35,17 +35,20 @@ logger = logging.getLogger(__name__)
 MAX_RESPONSE_BYTES = 10 * 1024 * 1024  # 10MB safety boundary
 
 
-def _read_bounded(resp: Any) -> bytes:
+def _read_bounded(resp: Any, max_bytes: int = MAX_RESPONSE_BYTES) -> bytes:
     """Read from response stream with upper byte boundary."""
     try:
-        raw = resp.read(MAX_RESPONSE_BYTES)
+        raw = resp.read(max_bytes + 1)
     except TypeError:
         raw = resp.read()
     raw_bytes: bytes = (
         bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("utf-8")
     )
-    if len(raw_bytes) > MAX_RESPONSE_BYTES:
-        raise ProviderUnavailableError("Response exceeded maximum allowable buffer size (10MB)")
+    if len(raw_bytes) > max_bytes:
+        limit_mb = max(1, max_bytes // (1024 * 1024))
+        raise ProviderUnavailableError(
+            f"Response exceeded maximum allowable buffer size ({limit_mb}MB)"
+        )
     return raw_bytes
 
 

@@ -11,15 +11,18 @@ DocAgent requires an architectural strategy that guarantees legal safety, zero m
 ## Decision
 1. **AGPL-Free Foundation:**
    - DocAgent strictly forbids mandatory dependencies licensed under AGPL or proprietary commercial terms in its core package.
-   - All core metadata inspection, cryptographic hashing, and modality detection must operate with zero native C dependencies using pure-Python ISO 32000-1 binary parsing.
+   - Any dependency on `pymupdf` (GNU AGPL-3.0) is removed from `pyproject.toml` and lockfiles.
+   - All core metadata inspection, cryptographic hashing, and modality detection operate with zero native C dependencies using pure-Python ISO 32000-1 binary parsing.
 
 2. **Permissive Page Rendering Strategy:**
-   - Primary rendering adapter: Permissively licensed `pypdfium2` (Apache-2.0 / BSD-3-Clause), avoiding all AGPL copyleft entanglements.
+   - Primary rendering adapter: Permissively licensed `pypdfium2>=0.40.0` (dual-licensed under Apache-2.0 and BSD-3-Clause, with upstream Google PDFium under BSD-3-Clause), completely eliminating AGPL copyleft liability.
+   - Declared as optional extra dependencies `pdf = ["pypdfium2>=0.40.0"]` and `all = ["pypdfium2>=0.40.0"]` in `pyproject.toml`.
+   - Attribution compliance: DocAgent includes standard Apache-2.0 and BSD-3-Clause attribution notices for PDFium / pypdfium2 components.
    - Deterministic Fallback: When `pypdfium2` or other rendering backends are not present, `PDFRenderer` provides a deterministic binary PPM rasterizer fallback to ensure testability and continuous operation in resource-constrained environments.
 
 3. **Modality Detection Architecture:**
    - PDF structure detection (page count, encryption, font dictionaries, text rendering operators, image XObjects) is implemented in `PDFModalityDetector` using standard binary scanning.
-   - Modality classifies documents into `DIGITAL`, `SCANNED`, or `MIXED` with zero external library overhead.
+   - Modality classifies documents into `DIGITAL`, `SCANNED`, `MIXED`, or `UNKNOWN` with zero external library overhead and bounded stream decompression.
 
 ## Consequences
 - **Positive:** Full license compliance for commercial and enterprise deployments with zero AGPL risks.

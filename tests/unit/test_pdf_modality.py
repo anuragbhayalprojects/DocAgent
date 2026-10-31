@@ -3,10 +3,14 @@
 from pathlib import Path
 
 from tests.fixtures.pdf_builder import (
+    create_empty_content_page_pdf,
     create_encrypted_pdf,
+    create_flate_compressed_digital_pdf,
     create_minimal_digital_pdf,
     create_minimal_mixed_pdf,
     create_minimal_scanned_pdf,
+    create_page_with_text_and_image_pdf,
+    create_unsupported_filter_pdf,
 )
 
 from docagent.document_intelligence.identification.modality import PDFModalityDetector
@@ -130,3 +134,100 @@ def test_pdf_modality_detector_edge_cases(tmp_path: Path) -> None:
     assert res_fb.page_count == 3
     assert res_fb.modality == DocumentModality.DIGITAL
     assert len(res_fb.pages) == 3
+
+
+def test_detect_flate_compressed_digital_pdf(tmp_path: Path) -> None:
+    """Verify PDF with FlateDecode-compressed stream is decompressed and classified as DIGITAL."""
+    pdf_path = create_flate_compressed_digital_pdf(
+        tmp_path / "flate.pdf", text="Decompressed Content"
+    )
+    res = PDFModalityDetector.inspect_pdf(pdf_path)
+
+    assert res.is_valid_format is True
+    assert res.is_readable is True
+    assert res.page_count == 1
+    assert res.modality == DocumentModality.DIGITAL
+    assert res.pages[0].has_text is True
+    assert res.pages[0].modality == DocumentModality.DIGITAL
+
+
+def test_detect_text_and_image_on_same_page_is_mixed(tmp_path: Path) -> None:
+    """Verify single page with both native text and an image XObject is classified as MIXED."""
+    pdf_path = create_page_with_text_and_image_pdf(tmp_path / "page_mixed.pdf")
+    res = PDFModalityDetector.inspect_pdf(pdf_path)
+
+    assert res.is_valid_format is True
+    assert res.page_count == 1
+    assert res.modality == DocumentModality.MIXED
+    assert res.pages[0].has_text is True
+    assert res.pages[0].has_images is True
+    assert res.pages[0].modality == DocumentModality.MIXED
+
+
+def test_detect_unsupported_filter_is_unknown(tmp_path: Path) -> None:
+    """Verify PDF with unsupported stream filter is classified as UNKNOWN."""
+    pdf_path = create_unsupported_filter_pdf(tmp_path / "unsupported_filter.pdf")
+    res = PDFModalityDetector.inspect_pdf(pdf_path)
+
+    assert res.is_valid_format is True
+    assert res.page_count == 1
+    assert res.modality == DocumentModality.UNKNOWN
+    assert res.pages[0].modality == DocumentModality.UNKNOWN
+    assert res.pages[0].has_unsupported_filters is True
+
+
+def test_detect_empty_content_page_is_unknown(tmp_path: Path) -> None:
+    """Verify empty PDF page with no text or images is classified as UNKNOWN, never DIGITAL."""
+    pdf_path = create_empty_content_page_pdf(tmp_path / "empty_page.pdf")
+    res = PDFModalityDetector.inspect_pdf(pdf_path)
+
+    assert res.is_valid_format is True
+    assert res.page_count == 1
+    assert res.modality == DocumentModality.UNKNOWN
+    assert res.pages[0].modality == DocumentModality.UNKNOWN
+
+
+def test_bounded_file_size_exceeded_rejected(tmp_path: Path) -> None:
+    """Verify oversized PDF is rejected before whole-file loading per 2A-L03."""
+    pdf_path = create_minimal_digital_pdf(tmp_path / "large.pdf")
+    # Set limit to 10 bytes (smaller than the file)
+    res = PDFModalityDetector.inspect_pdf(pdf_path, max_file_size_bytes=10)
+
+    assert res.is_valid_format is False
+    assert res.is_readable is False
+    assert "exceeds maximum allowable limit" in (res.error_message or "")
+
+
+def test_empty_pdf_file_rejected(tmp_path: Path) -> None:
+    """Verify 0-byte file is cleanly rejected."""
+    empty_path = tmp_path / "empty.pdf"
+    empty_path.write_bytes(b"")
+    res = PDFModalityDetector.inspect_pdf(empty_path)
+
+    assert res.is_valid_format is False
+    assert "empty (0 bytes)" in (res.error_message or "")
+
+
+def test_pdf_nonexistent_or_directory_rejected(tmp_path: Path) -> None:
+    """Verify nonexistent path and directory path are handled cleanly."""
+    res1 = PDFModalityDetector.inspect_pdf(tmp_path / "does_not_exist.pdf")
+    assert res1.is_valid_format is False
+    assert "File not found" in (res1.error_message or "")
+
+    dir_path = tmp_path / "some_dir"
+    dir_path.mkdir()
+    res2 = PDFModalityDetector.inspect_pdf(dir_path)
+    assert res2.is_valid_format is False
+    assert "Path is not a regular file" in (res2.error_message or "")
+
+
+def test_decompressed_stream_limit_exceeded(tmp_path: Path) -> None:
+    """Verify stream decompression exceeding max_decompressed_stream_bytes is handled."""
+    pdf_path = create_flate_compressed_digital_pdf(tmp_path / "flate.pdf")
+    # Provide a very tiny decompression limit (e.g. 5 bytes)
+    res = PDFModalityDetector.inspect_pdf(pdf_path, max_decompressed_stream_bytes=5)
+    assert res.is_valid_format is True
+    # Stream decompression exceeded limit, so truncated note is recorded
+    assert any(
+        "exceeded decompression limit" in note for p in res.pages for note in p.inspection_notes
+    )

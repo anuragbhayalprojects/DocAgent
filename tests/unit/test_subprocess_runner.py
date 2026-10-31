@@ -11,6 +11,7 @@ Tests:
 8. Integration with ToolExecutionEngine.
 """
 
+import json
 import sys
 import time
 from pathlib import Path
@@ -342,3 +343,127 @@ def test_subprocess_runner_path_validation_and_cancellation_properties(tmp_path:
     token.cancel("Explicit stop")
     assert token.is_cancelled is True
     assert token.reason == "Explicit stop"
+
+
+def test_subprocess_runner_simultaneous_flooding_bounded(tmp_path: Path) -> None:
+    """Verify simultaneous high-volume output flood is bounded during consumption (2A-L01)."""
+    runner = SubprocessRunner(base_temp_dir=tmp_path / "temp")
+
+    # Child writes 500KB to stdout and 500KB to stderr
+    code = (
+        "import sys; "
+        "sys.stdout.write('A' * 500000); sys.stdout.flush(); "
+        "sys.stderr.write('B' * 500000); sys.stderr.flush()"
+    )
+    req = SubprocessExecutionRequest(
+        command=[sys.executable, "-c", code],
+        max_output_bytes=2048,  # Restrict buffer to 2KB
+        timeout_seconds=5.0,
+    )
+
+    res = runner.run(req)
+
+    assert res.exit_code == 0
+    assert res.truncated is True
+    assert len(res.stdout.encode("utf-8")) == 2048
+    assert len(res.stderr.encode("utf-8")) == 2048
+
+
+def test_subprocess_runner_flood_followed_by_timeout(tmp_path: Path) -> None:
+    """Verify child flooding output and then sleeping triggers hard timeout without deadlock."""
+    runner = SubprocessRunner(base_temp_dir=tmp_path / "temp")
+
+    code = "import sys, time; sys.stdout.write('X' * 200000); sys.stdout.flush(); time.sleep(10)"
+    req = SubprocessExecutionRequest(
+        command=[sys.executable, "-c", code],
+        max_output_bytes=1024,
+        timeout_seconds=0.6,
+    )
+
+    res = runner.run(req)
+
+    assert res.timed_out is True
+    assert res.truncated is True
+    assert len(res.stdout.encode("utf-8")) <= 1024
+
+
+def test_subprocess_runner_flood_followed_by_cancellation(tmp_path: Path) -> None:
+    """Verify child flooding output is preempted cleanly on external cancellation."""
+    runner = SubprocessRunner(base_temp_dir=tmp_path / "temp")
+    token = CancellationToken()
+
+    code = "import sys, time; sys.stdout.write('Y' * 200000); sys.stdout.flush(); time.sleep(10)"
+    req = SubprocessExecutionRequest(
+        command=[sys.executable, "-c", code],
+        max_output_bytes=1024,
+        timeout_seconds=10.0,
+    )
+
+    # Cancel immediately
+    token.cancel("User aborted")
+    res = runner.run(req, cancellation_token=token)
+
+    assert res.cancelled is True
+
+
+def test_worker_main_execution_paths(tmp_path: Path) -> None:
+    """Verify worker.main error codes and execution paths."""
+    from docagent.tools.isolation import worker
+
+    in_file = tmp_path / "input.json"
+    out_file = tmp_path / "output.json"
+
+    # 1. Missing files / bad args
+    assert (
+        worker.main(
+            [
+                "--tool",
+                "identify_file_format",
+                "--input",
+                str(tmp_path / "nonexistent.json"),
+                "--output",
+                str(out_file),
+            ]
+        )
+        == 1
+    )
+
+    # 2. Worker security violation (path parameter outside containment)
+    in_file.write_text(json.dumps({"file_path": "/etc/shadow"}))
+    assert (
+        worker.main(
+            [
+                "--tool",
+                "identify_file_format",
+                "--module",
+                "docagent.document_intelligence.tools.identify_tool",
+                "--class-name",
+                "IdentifyFileFormatTool",
+                "--input",
+                str(in_file),
+                "--output",
+                str(out_file),
+            ]
+        )
+        == 4
+    )
+
+    # 3. Worker execution error (tool throws)
+    in_file.write_text(json.dumps({}))
+    assert (
+        worker.main(
+            [
+                "--tool",
+                "identify_file_format",
+                "--module",
+                "docagent.document_intelligence.tools.identify_tool",
+                "--class-name",
+                "IdentifyFileFormatTool",
+                "--input",
+                str(in_file),
+                "--output",
+                str(out_file),
+            ]
+        )
+        == 3
+    )

@@ -16,14 +16,20 @@ We implement `SubprocessRunner` and the `SUBPROCESS_ISOLATED` execution model in
      - Phase 2: If the process group has not terminated within the grace period, deliver `SIGKILL` (`kill -9`) for unconditional termination.
      - Zombie processes are reaped via `proc.wait()`.
 
-3. **Buffer Deadlock Prevention & Output Bounds:**
+3. **Buffer Deadlock Prevention & Bounded Output Streaming:**
    - Standard OS pipes have a 64 KB buffer capacity. Polling `proc.poll()` without reading pipe streams causes child processes producing verbose output to deadlock indefinitely.
-   - `SubprocessRunner` utilizes non-blocking `proc.communicate(timeout=...)` intervals to continuously drain standard output and standard error.
-   - Maximum output payload is capped at 5 MB (`max_output_bytes`) to protect the agent orchestrator against memory exhaustion attacks.
+   - Accumulating output unbounded in memory before truncation risks memory exhaustion denial-of-service.
+   - `SubprocessRunner` utilizes non-blocking I/O multiplexing via `selectors.DefaultSelector` over `proc.stdout` and `proc.stderr`.
+   - Streaming chunks (64 KB) are read iteratively:
+     - Buffers accumulate chunks up to `max_output_bytes` (default 5 MB).
+     - Once `max_output_bytes` is reached, excess bytes are actively drained and discarded from pipes to avoid OS buffer deadlock while strictly capping orchestrator memory usage.
+     - Selectors gracefully monitor child process exit, cancellation token events, and timeouts.
 
-4. **Temporary Directory Lifecycle Isolation:**
+4. **Temporary Directory Lifecycle & Workspace Containment Isolation:**
    - Each isolated run is assigned an isolated ephemeral directory (`data/temporary/iso_<uuid>`).
    - The worker's `TMPDIR`, `TEMP`, and `TMP` environment variables are redirected to this directory.
+   - The parent execution engine inspects all tool input/output path arguments and conveys authorized workspace containment roots to the child process via `DOCAGENT_ALLOWED_INPUT_ROOTS` and `DOCAGENT_ALLOWED_OUTPUT_ROOTS`.
+   - The worker CLI (`worker.py`) performs pre-execution validation (`validate_workspace_path`) on all path arguments against these conveyed roots, ensuring containment even in isolated subprocess contexts.
    - A mandatory `finally` block purges the isolated directory regardless of execution outcome (success, timeout, crash, cancellation).
 
 5. **Tool Execution Engine Integration:**

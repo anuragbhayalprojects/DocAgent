@@ -5,6 +5,7 @@ and autonomy levels with strict precedence handling.
 """
 
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from docagent.agent_governance.autonomy import AutonomyLevel, validate_workspace_path
@@ -73,26 +74,33 @@ class PolicyEngine:
                 policy_version_or_hash=self.version_hash,
             )
 
-        # Workspace path validation for file path parameters
-        path_arg = (
-            parameters.get("path") or parameters.get("file_path") or parameters.get("output_path")
-        )
-        if (
-            path_arg
-            and (
-                autonomy_level >= AutonomyLevel.LEVEL_2
-                or action in ("workspace_write", "file_write", "create_file")
-            )
-            and not validate_workspace_path(str(path_arg))
-        ):
-            return PolicyDecision(
-                decision=PolicyDecisionType.DENY,
-                applicable_policies=["SYS-SEC-002-WORKSPACE-CONTAINMENT"],
-                reason_codes=["WORKSPACE_PATH_VIOLATION"],
-                explanation=(f"Target path '{path_arg}' violates designated workspace boundaries."),
-                evaluated_at=now,
-                policy_version_or_hash=self.version_hash,
-            )
+        # Workspace path validation for all file and directory path parameters (2A-M01)
+        path_param_keys = {
+            "path",
+            "file_path",
+            "source_path",
+            "pdf_path",
+            "output_path",
+            "output_dir",
+            "storage_root",
+            "db_path",
+        }
+        for pkey in path_param_keys:
+            pval = parameters.get(pkey)
+            if pval and isinstance(pval, (str, Path)):
+                is_out = pkey in {"output_path", "output_dir", "storage_root"}
+                if not validate_workspace_path(str(pval), is_output=is_out):
+                    return PolicyDecision(
+                        decision=PolicyDecisionType.DENY,
+                        applicable_policies=["SYS-SEC-002-WORKSPACE-CONTAINMENT"],
+                        reason_codes=["WORKSPACE_PATH_VIOLATION"],
+                        explanation=(
+                            f"Target path '{pval}' for parameter '{pkey}' violates "
+                            "designated workspace boundaries."
+                        ),
+                        evaluated_at=now,
+                        policy_version_or_hash=self.version_hash,
+                    )
 
         # -------------------------------------------------------------
         # Precedence 2: Organization Mandatory Policies

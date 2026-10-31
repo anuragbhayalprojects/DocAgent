@@ -2,11 +2,13 @@
 
 import hashlib
 import logging
-import shutil
+import os
 import time
+import uuid
 from pathlib import Path
 from typing import Any
 
+from docagent.agent_governance.autonomy import validate_workspace_path
 from docagent.document_intelligence.config import IngestionConfig, load_ingestion_config
 from docagent.document_intelligence.identification.detector import FileFormatDetector
 from docagent.document_intelligence.ingestion.models import (
@@ -21,6 +23,60 @@ logger = logging.getLogger(__name__)
 
 class IngestionError(Exception):
     """Raised when document ingestion fails validation or storage rules."""
+
+
+def _atomic_store_file(src: Path, dest_path: Path, expected_hash: str, expected_size: int) -> None:
+    """Store file atomically in content-addressed storage (2A-M02).
+
+    Verifies existing file integrity if present. If missing or corrupted,
+    copies to an ephemeral temporary file in the same directory, flushes,
+    verifies SHA-256 and size, and atomically promotes via os.replace.
+    """
+    # 1. If destination already exists, verify its integrity
+    if dest_path.exists():
+        try:
+            if dest_path.stat().st_size == expected_size:
+                hasher = hashlib.sha256()
+                with dest_path.open("rb") as f:
+                    while chunk := f.read(65536):
+                        hasher.update(chunk)
+                if hasher.hexdigest() == expected_hash:
+                    return
+        except OSError:
+            pass
+        # Corrupted or incomplete file detected; unlink it before re-promoting
+        dest_path.unlink(missing_ok=True)
+
+    bucket_dir = dest_path.parent
+    bucket_dir.mkdir(parents=True, exist_ok=True)
+    temp_dest = bucket_dir / f".tmp_{expected_hash[:8]}_{uuid.uuid4().hex[:8]}"
+
+    try:
+        copy_hasher = hashlib.sha256()
+        copied_bytes = 0
+        with src.open("rb") as f_in, temp_dest.open("wb") as f_out:
+            while chunk := f_in.read(65536):
+                f_out.write(chunk)
+                copy_hasher.update(chunk)
+                copied_bytes += len(chunk)
+            f_out.flush()
+            os.fsync(f_out.fileno())
+
+        if copied_bytes != expected_size:
+            raise IngestionError(
+                f"Atomic copy size mismatch: expected {expected_size} bytes, "
+                f"wrote {copied_bytes} bytes"
+            )
+        copied_hash = copy_hasher.hexdigest()
+        if copied_hash != expected_hash:
+            raise IngestionError(
+                f"Atomic copy hash mismatch: expected {expected_hash}, computed {copied_hash}"
+            )
+
+        os.replace(temp_dest, dest_path)
+    except Exception:
+        temp_dest.unlink(missing_ok=True)
+        raise
 
 
 class DocumentIngestionService:
@@ -49,6 +105,17 @@ class DocumentIngestionService:
 
         if not src.is_file():
             raise IngestionError(f"Source path is not a regular file: {src}")
+
+        # Validate workspace path containment (2A-M01)
+        if not validate_workspace_path(src, is_output=False):
+            raise IngestionError(
+                f"Source path '{src}' violates designated workspace containment boundaries"
+            )
+        if not validate_workspace_path(self.config.storage_root, is_output=True):
+            raise IngestionError(
+                f"Storage root '{self.config.storage_root}' "
+                "violates workspace containment boundaries"
+            )
 
         # Check file size against config
         file_size = src.stat().st_size
@@ -101,9 +168,8 @@ class DocumentIngestionService:
         bucket_dir.mkdir(parents=True, exist_ok=True)
         dest_path = bucket_dir / f"{file_hash}.{ext}"
 
-        # Safe copy without modifying source file
-        if not dest_path.exists():
-            shutil.copy2(src, dest_path)
+        # Atomic content-addressed storage promotion with integrity verification (2A-M02)
+        _atomic_store_file(src, dest_path, file_hash, file_size)
 
         doc_id = f"doc_{file_hash[:16]}"
         metadata = custom_metadata or {}

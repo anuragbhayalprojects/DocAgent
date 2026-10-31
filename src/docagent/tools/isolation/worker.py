@@ -12,14 +12,14 @@ from pathlib import Path
 from docagent.tools.registry import ToolRegistry
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="DocAgent Isolated Tool Worker")
     parser.add_argument("--tool", required=True, help="Tool ID to execute")
     parser.add_argument("--input", required=True, help="Path to input JSON parameters file")
     parser.add_argument("--output", required=True, help="Path to output JSON result file")
     parser.add_argument("--module", help="Optional Python module where tool class is defined")
     parser.add_argument("--class-name", help="Optional Python class name of tool")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     input_path = Path(args.input)
     output_path = Path(args.output)
@@ -58,6 +58,30 @@ def main() -> int:
     if not tool:
         sys.stderr.write(f"Worker error: Tool '{args.tool}' not found in registry\n")
         return 2
+
+    # Independent workspace containment validation inside child worker process (2A-M01)
+    from docagent.agent_governance.autonomy import validate_workspace_path
+
+    path_param_keys = {
+        "path",
+        "file_path",
+        "source_path",
+        "pdf_path",
+        "output_path",
+        "output_dir",
+        "storage_root",
+        "db_path",
+    }
+    for pkey in path_param_keys:
+        pval = parameters.get(pkey)
+        if pval and isinstance(pval, (str, Path)):
+            is_out = pkey in {"output_path", "output_dir", "storage_root"}
+            if not validate_workspace_path(str(pval), is_output=is_out):
+                sys.stderr.write(
+                    f"Worker security violation: Parameter '{pkey}' path '{pval}' "
+                    "violates workspace containment boundaries\n"
+                )
+                return 4
 
     try:
         result = tool.execute(parameters)

@@ -82,7 +82,7 @@ src/docagent/document_intelligence/
 
 ## 4. Ingestion & Storage Architecture
 
-### 4.1 Content-Addressed Storage (CAS)
+### 4.1 Content-Addressed Storage (CAS) & Atomic Write Protocol
 Files are placed in a two-character prefix directory structure under `data/processed/` or the configured storage root:
 ```
 data/processed/
@@ -93,6 +93,13 @@ This guarantees:
 1. Directory performance scaling on POSIX filesystems without directory lock bottlenecks.
 2. Immediate deduplication: Files with identical SHA-256 hashes share the same underlying storage artifact.
 3. Cryptographic tamper detection: Storage path is verified against hash content.
+4. **Atomic Write Protocol (`_atomic_store_file`):**
+   - Files are copied in 64 KB chunks to an adjacent temporary staging file (`.tmp_{sha256}_{uuid}`).
+   - Staging files are flushed and synced to disk via `os.fsync()` before promotion.
+   - Staged files are verified for exact byte length and SHA-256 hash match.
+   - Atomic replacement into destination CAS path via `os.replace()`, preventing partial or corrupted artifacts during crashes.
+   - Unconditional cleanup of staging files in error handling `finally` blocks.
+   - Self-healing CAS: If the destination file already exists, its integrity (size and SHA-256) is checked; corrupted or truncated files are unlinked and cleanly rewritten.
 
 ### 4.2 Extension Spoofing Detection
 `FileFormatDetector` validates magic byte headers regardless of incoming file extension:
@@ -100,6 +107,16 @@ This guarantees:
 - PNG: `\x89PNG\r\n\x1a\n` at offset 0.
 - JPEG: `\xff\xd8\xff` at offset 0.
 If an attacker renames `malicious.exe` to `invoice.pdf`, the detector marks `detected_format: "unknown"`, `is_extension_spoofed: True`, and rejects ingestion.
+
+### 4.3 Workspace Containment & Pre-Flight Validation
+- Path containment: All source paths, destination directories, and intermediate artifacts are checked against workspace boundaries via `validate_workspace_path` across tools and ingestion service.
+- Bounded file reading: Pre-flight file size checks via `os.path.getsize(path)` enforce `max_file_size_bytes` before file contents are read into memory.
+
+### 4.4 Bounded Modality Detection & Decompression Bomb Protection
+- `PDFModalityDetector` performs bounded decompression of compressed PDF content streams (`/Filter /FlateDecode`) using `zlib.decompressobj().decompress(stream_data, max_decompressed_bytes + 1)`.
+- Decompression is capped at `max_decompressed_stream_bytes` (5 MB per stream) to prevent decompression bomb denial-of-service.
+- Single pages containing both vector text operators (`BT`, `ET`, `Tj`, `TJ`) and raster image XObjects (`/Subtype /Image`) are classified as `MIXED`.
+- Pages with unsupported filters (e.g. `/LZWDecode`, `/Crypt`) or pages without definitive structural evidence default to `UNKNOWN` with detailed `inspection_notes`, avoiding manufactured false certainty.
 
 ---
 

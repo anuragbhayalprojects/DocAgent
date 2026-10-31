@@ -286,3 +286,108 @@ def create_minimal_jpeg(output_path: Path, width: int = 80, height: int = 60) ->
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(jpeg)
     return output_path
+
+
+def create_flate_compressed_digital_pdf(
+    output_path: Path, text: str = "DocAgent Flate Compressed"
+) -> Path:
+    """Generate a valid digital PDF with FlateDecode-compressed content stream."""
+    import zlib
+
+    raw_stream = f"BT\n/F1 14 Tf\n72 700 Td\n({text}) Tj\nET\n".encode("ascii")
+    compressed = zlib.compress(raw_stream)
+
+    buf = bytearray()
+    buf.extend(b"%PDF-1.4\n")
+    buf.extend(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+    buf.extend(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
+    buf.extend(
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 4 0 R /Resources 5 0 R >>\nendobj\n"
+    )
+    buf.extend(
+        f"4 0 obj\n<< /Length {len(compressed)} /Filter /FlateDecode >>\nstream\n".encode("ascii")
+    )
+    buf.extend(compressed)
+    buf.extend(b"\nendstream\nendobj\n")
+    buf.extend(
+        b"5 0 obj\n<< /Font << /F1 << /Type /Font /Subtype /Type1 "
+        b"/BaseFont /Helvetica >> >> >>\nendobj\n"
+    )
+    buf.extend(b"xref\n0 6\n0000000000 65535 f \n")
+    buf.extend(
+        b"0000000009 00000 n \n0000000058 00000 n \n0000000115 00000 n \n"
+        b"0000000216 00000 n \n0000000320 00000 n \n"
+    )
+    buf.extend(b"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n450\n%%EOF\n")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(bytes(buf))
+    return output_path
+
+
+def create_page_with_text_and_image_pdf(output_path: Path) -> Path:
+    """Generate a single-page PDF containing both digital text and a raster image XObject."""
+    img_data = b"\xff\x00\x00" * 25  # 5x5 red image
+    raw_stream = b"BT\n/F1 12 Tf\n50 700 Td\n(Composite Page Header) Tj\nET\n/Im1 Do\n"
+
+    buf = bytearray()
+    buf.extend(b"%PDF-1.4\n")
+    buf.extend(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+    buf.extend(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
+    buf.extend(
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Resources << /Font << /F1 4 0 R >> /XObject << /Im1 5 0 R >> >> "
+        b"/Contents 6 0 R >>\nendobj\n"
+    )
+    buf.extend(b"4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
+    buf.extend(
+        f"5 0 obj\n<< /Type /XObject /Subtype /Image /Width 5 /Height 5 "
+        f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Length {len(img_data)} >>\nstream\n".encode(
+            "ascii"
+        )
+    )
+    buf.extend(img_data)
+    buf.extend(b"\nendstream\nendobj\n")
+    buf.extend(f"6 0 obj\n<< /Length {len(raw_stream)} >>\nstream\n".encode("ascii"))
+    buf.extend(raw_stream)
+    buf.extend(b"\nendstream\nendobj\n")
+    buf.extend(b"xref\n0 7\n0000000000 65535 f \n")
+    buf.extend(b"trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n500\n%%EOF\n")
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(bytes(buf))
+    return output_path
+
+
+def create_unsupported_filter_pdf(output_path: Path) -> Path:
+    """Generate a PDF with an unsupported stream filter (/LZWDecode)."""
+    pdf = (
+        b"%PDF-1.4\n"
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 4 0 R >>\nendobj\n"
+        b"4 0 obj\n<< /Length 16 /Filter /LZWDecode >>\nstream\n"
+        b"\x80\x0b\x60\x50\x22\x05\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\nendstream\nendobj\n"
+        b"xref\n0 5\n0000000000 65535 f \n"
+        b"trailer\n<< /Size 5 /Root 1 0 R >>\nstartxref\n300\n%%EOF\n"
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(pdf)
+    return output_path
+
+
+def create_empty_content_page_pdf(output_path: Path) -> Path:
+    """Generate a valid PDF page with zero text and zero images."""
+    pdf = (
+        b"%PDF-1.4\n"
+        b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n"
+        b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n"
+        b"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] >>\nendobj\n"
+        b"xref\n0 4\n0000000000 65535 f \n"
+        b"trailer\n<< /Size 4 /Root 1 0 R >>\nstartxref\n200\n%%EOF\n"
+    )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(pdf)
+    return output_path

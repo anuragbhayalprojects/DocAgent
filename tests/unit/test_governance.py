@@ -41,18 +41,40 @@ def test_missing_or_corrupt_constitution_fails_safely() -> None:
             load_constitution(Path(tmp.name))
 
 
-def test_workspace_path_validation() -> None:
+def test_workspace_path_validation(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     """Verify Level 2 workspace path containment and path traversal rejection."""
     allowed = ["data/artifacts", "data/temporary"]
 
     assert validate_workspace_path("data/artifacts/task-1/report.md", allowed) is True
     assert validate_workspace_path("data/temporary/run-1/cache.json", allowed) is True
 
+    # Empty and whitespace paths
+    assert validate_workspace_path("", allowed) is False
+    assert validate_workspace_path("   ", allowed) is False
+    assert validate_workspace_path("~/secret.txt", allowed) is False
+
     # Traversal attempts
     assert validate_workspace_path("data/artifacts/../../etc/passwd", allowed) is False
     assert validate_workspace_path("../outside.txt", allowed) is False
     assert validate_workspace_path("/etc/hosts", allowed) is False
     assert validate_workspace_path("data/database/docagent.db", allowed) is False
+
+    # Default roots (without allowed_roots parameter)
+    assert validate_workspace_path("data/raw/sample.pdf", is_output=False) is True
+    assert validate_workspace_path("data/processed/doc.pdf", is_output=True) is True
+    assert validate_workspace_path("data/raw/sample.pdf", is_output=True) is False
+
+    # Conveyed environment roots (DOCAGENT_ALLOWED_INPUT_ROOTS / DOCAGENT_ALLOWED_OUTPUT_ROOTS)
+    custom_input_root = tmp_path / "custom_input"
+    custom_input_root.mkdir()
+    monkeypatch.setenv("DOCAGENT_ALLOWED_INPUT_ROOTS", str(custom_input_root))
+    assert validate_workspace_path(str(custom_input_root / "test.pdf"), is_output=False) is True
+    assert validate_workspace_path("/unauthorized/path.pdf", is_output=False) is False
+
+    custom_output_root = tmp_path / "custom_output"
+    custom_output_root.mkdir()
+    monkeypatch.setenv("DOCAGENT_ALLOWED_OUTPUT_ROOTS", str(custom_output_root))
+    assert validate_workspace_path(str(custom_output_root / "out.pdf"), is_output=True) is True
 
 
 def test_policy_engine_level_1_autonomous_allowed() -> None:

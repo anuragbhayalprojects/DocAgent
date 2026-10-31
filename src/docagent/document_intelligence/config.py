@@ -15,6 +15,9 @@ class IngestionConfig(BaseModel):
         default=52428800, gt=0, description="Maximum allowable file size in bytes (default: 50MB)"
     )
     max_pages: int = Field(default=500, gt=0, description="Maximum allowable page count per PDF")
+    max_decompressed_stream_bytes: int = Field(
+        default=5242880, gt=0, description="Maximum decompressed stream bytes (default: 5MB)"
+    )
     allowed_mime_types: list[str] = Field(
         default_factory=lambda: ["application/pdf", "image/png", "image/jpeg"]
     )

@@ -3,6 +3,7 @@
 import contextlib
 import logging
 import os
+import selectors
 import shutil
 import signal
 import subprocess
@@ -61,6 +62,16 @@ class SubprocessRunner:
             env["TMP"] = str(isolated_tmpdir.resolve())
         env.update(request.env_vars)
 
+        # Convey authorized input and output paths to child process (2A-M01)
+        if request.allowed_input_paths:
+            env["DOCAGENT_ALLOWED_INPUT_ROOTS"] = os.pathsep.join(
+                str(Path(p).resolve()) for p in request.allowed_input_paths
+            )
+        if request.allowed_output_paths:
+            env["DOCAGENT_ALLOWED_OUTPUT_ROOTS"] = os.pathsep.join(
+                str(Path(p).resolve()) for p in request.allowed_output_paths
+            )
+
         # Ensure PYTHONPATH includes project root and src
         project_root = Path.cwd().resolve()
         existing_pythonpath = env.get("PYTHONPATH", "")
@@ -100,52 +111,78 @@ class SubprocessRunner:
                 start_new_session=True,
             )
 
-            # Execution monitoring loop using communicate(timeout=...) to prevent pipe deadlocks
+            # Execution monitoring loop using selectors and non-blocking pipe reads (2A-L01)
+            # This prevents unbounded memory accumulation while draining pipes to prevent deadlocks.
+            assert proc.stdout is not None
+            assert proc.stderr is not None
+            os.set_blocking(proc.stdout.fileno(), False)
+            os.set_blocking(proc.stderr.fileno(), False)
+
+            sel = selectors.DefaultSelector()
+            sel.register(proc.stdout, selectors.EVENT_READ, data="stdout")
+            sel.register(proc.stderr, selectors.EVENT_READ, data="stderr")
+
+            stdout_buf = bytearray()
+            stderr_buf = bytearray()
             poll_interval = 0.05
-            while True:
-                now = time.perf_counter()
-                remaining = max(0.01, deadline - now)
-                step_timeout = min(poll_interval, remaining)
 
-                # Check external cancellation
-                if cancellation_token and cancellation_token.is_cancelled:
-                    cancelled = True
-                    term_signal = self._terminate_process_group(proc, grace_period_sec=0.5)
-                    try:
-                        raw_out, raw_err = proc.communicate(timeout=1.0)
-                        stdout_bytes = raw_out or b""
-                        stderr_bytes = raw_err or b""
-                    except Exception:
-                        pass
-                    break
+            try:
+                while sel.get_map():
+                    now = time.perf_counter()
+                    remaining = deadline - now
 
-                # Check timeout deadline
-                if now >= deadline:
-                    timed_out = True
-                    term_signal = self._terminate_process_group(proc, grace_period_sec=0.5)
-                    try:
-                        raw_out, raw_err = proc.communicate(timeout=1.0)
-                        stdout_bytes = raw_out or b""
-                        stderr_bytes = raw_err or b""
-                    except Exception:
-                        pass
-                    break
+                    # Check external cancellation
+                    if cancellation_token and cancellation_token.is_cancelled:
+                        cancelled = True
+                        term_signal = self._terminate_process_group(proc, grace_period_sec=0.5)
+                        break
 
-                try:
-                    raw_out, raw_err = proc.communicate(timeout=step_timeout)
-                    stdout_bytes = raw_out or b""
-                    stderr_bytes = raw_err or b""
-                    break
-                except subprocess.TimeoutExpired:
-                    continue
+                    # Check timeout deadline
+                    if remaining <= 0:
+                        timed_out = True
+                        term_signal = self._terminate_process_group(proc, grace_period_sec=0.5)
+                        break
 
-            # Enforce max output bytes
-            if len(stdout_bytes) > request.max_output_bytes:
-                stdout_bytes = stdout_bytes[: request.max_output_bytes]
-                truncated = True
-            if len(stderr_bytes) > request.max_output_bytes:
-                stderr_bytes = stderr_bytes[: request.max_output_bytes]
-                truncated = True
+                    step_timeout = min(poll_interval, max(0.01, remaining))
+                    events = sel.select(timeout=step_timeout)
+
+                    for key, _ in events:
+                        fd = key.fileobj.fileno()  # type: ignore[union-attr]
+                        try:
+                            chunk = os.read(fd, 65536)
+                        except (BlockingIOError, OSError):
+                            continue
+
+                        if not chunk:
+                            sel.unregister(key.fileobj)
+                            continue
+
+                        stream_type = key.data
+                        if stream_type == "stdout":
+                            if len(stdout_buf) < request.max_output_bytes:
+                                space = request.max_output_bytes - len(stdout_buf)
+                                stdout_buf.extend(chunk[:space])
+                                if len(chunk) > space:
+                                    truncated = True
+                            else:
+                                truncated = True
+                        elif stream_type == "stderr":
+                            if len(stderr_buf) < request.max_output_bytes:
+                                space = request.max_output_bytes - len(stderr_buf)
+                                stderr_buf.extend(chunk[:space])
+                                if len(chunk) > space:
+                                    truncated = True
+                            else:
+                                truncated = True
+
+                    # If child exited and all registered pipes are done or have no data
+                    if proc.poll() is not None and not events:
+                        break
+            finally:
+                sel.close()
+
+            stdout_bytes = bytes(stdout_buf)
+            stderr_bytes = bytes(stderr_buf)
 
             duration_ms = (time.perf_counter() - start_time) * 1000.0
             exit_code = proc.poll()

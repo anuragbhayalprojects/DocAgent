@@ -86,17 +86,25 @@ Termination is strictly enforced via a two-stage escalation:
    ```
    `SIGKILL` cannot be caught, ignored, or blocked by the child process, guaranteeing preemption even during hard infinite loops in C-extensions.
 
-### 3.3 Pipe Deadlock Prevention & Bounded Output
+### 3.3 Pipe Deadlock Prevention & Bounded Output Streaming
 Operating system pipes typically provide a 64 KB buffer. If a worker process outputs $>64\text{ KB}$ of text or logging, the child blocks on write while waiting for buffer clearance. If the parent waits passively using `proc.poll()`, both processes deadlock.
 
-`SubprocessRunner` avoids this by continuously draining pipes using `proc.communicate(timeout=...)` intervals. Furthermore, standard output and error buffers are bounded at 5 MB (`max_output_bytes`) to protect parent process memory against exhaustion attacks.
+`SubprocessRunner` utilizes asynchronous I/O multiplexing via Python's standard `selectors.DefaultSelector` over non-blocking pipes (`proc.stdout` and `proc.stderr`):
+- Non-blocking reads in 64 KB chunks allow concurrent draining of stdout and stderr while monitoring process exit, cancellation signals, and step deadlines.
+- Memory protection: Output accumulation in memory is capped strictly at `max_output_bytes` (5 MB).
+- Deadlock prevention under flooding: Once the memory limit is reached, `SubprocessRunner` continues actively draining and discarding subsequent bytes from the pipe buffers until the child exits or is terminated, preventing pipe buffer deadlock without unbounded memory allocation.
 
-### 3.4 Ephemeral Workspace Isolation
+### 3.4 Ephemeral Workspace Isolation & Path Containment
 Each execution is allocated a distinct ephemeral directory:
 ```
 data/temporary/iso_<uuid>/
 ```
 Child process environment variables (`TMPDIR`, `TEMP`, `TMP`) are pointed to this directory. The parent runner unconditionally purges this directory in a `finally` block, ensuring no leftover temporary artifacts persist.
+
+Furthermore, workspace containment is enforced across process boundaries:
+1. The execution engine identifies all path arguments (input and output) and passes authorized path roots to the child process via `DOCAGENT_ALLOWED_INPUT_ROOTS` and `DOCAGENT_ALLOWED_OUTPUT_ROOTS`.
+2. The isolated worker CLI (`worker.py`) executes `validate_workspace_path` on all path parameters before dispatching to the tool implementation.
+3. Path traversal attacks or unauthorized output paths trigger immediate termination with `StepExecutionError`.
 
 ---
 
