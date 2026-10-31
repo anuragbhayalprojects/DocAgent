@@ -115,7 +115,7 @@ class AgentRuntime:
             task = self._plan_task(task)
 
         # 3. Transition to RUNNING
-        if task.status in (TaskStatus.READY, TaskStatus.PAUSED):
+        if task.status in (TaskStatus.READY, TaskStatus.PAUSED, TaskStatus.WAITING_FOR_APPROVAL):
             task = self.task_manager.update_status(
                 task_id,
                 TaskStatus.RUNNING,
@@ -276,6 +276,12 @@ class AgentRuntime:
                 consecutive_failures = 0
             else:
                 consecutive_failures += 1
+                fresh_task = self.task_manager.get_task(task.task_id)
+                if fresh_task and fresh_task.status in (
+                    TaskStatus.WAITING_FOR_APPROVAL,
+                    TaskStatus.PAUSED,
+                ):
+                    return fresh_task
 
             # Update progress
             completed_count = sum(1 for s in plan.steps if s.status == StepStatus.COMPLETED)
@@ -392,6 +398,19 @@ class AgentRuntime:
             )
             step.execution_history.append(execution)
             self.repository.save_step_execution(execution)
+
+            if error_code == "APPROVAL_REQUIRED":
+                # Step requires human approval: do not increment step retry count or exhaust retries
+                step.transition_to(StepStatus.READY)
+                self.repository.update_step_status(
+                    step.step_id, StepStatus.READY, retry_count=step.retry_count
+                )
+                self.task_manager.update_status(
+                    task.task_id,
+                    TaskStatus.WAITING_FOR_APPROVAL,
+                    reason=f"Step '{step.step_id}' paused awaiting human approval",
+                )
+                return False
 
             step.retry_count += 1
 

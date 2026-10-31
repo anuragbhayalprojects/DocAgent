@@ -6,9 +6,12 @@ for test and foundation operations without external dependencies or shell access
 
 import time
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from docagent.agent_core.domain import PlanStep, TaskError
+
+if TYPE_CHECKING:
+    from docagent.agent_core.permissions.broker import PermissionBroker
 
 
 class StepExecutionError(Exception):
@@ -156,3 +159,98 @@ class DeterministicStepExecutor(StepExecutor):
                 code="UNKNOWN_OPERATION",
                 retryable=False,
             )
+
+
+class GovernedStepExecutor(StepExecutor):
+    """Step executor mediating tool operations through the central Permission Broker."""
+
+    def __init__(
+        self,
+        permission_broker: "PermissionBroker",
+        fallback_executor: StepExecutor | None = None,
+    ) -> None:
+        self.permission_broker = permission_broker
+        self.fallback_executor = fallback_executor or DeterministicStepExecutor()
+
+    def execute(
+        self,
+        step: PlanStep,
+        context: dict[str, Any],
+        deadline: float | None = None,
+    ) -> dict[str, Any]:
+        """Execute step via permission broker if it is a tool invocation,
+
+        or delegate to fallback.
+        """
+        from docagent.agent_core.permissions.models import (
+            PermissionCheckRequest,
+            PermissionDecision,
+        )
+
+        op = step.operation
+
+        # Check if operation is an explicit tool invocation or registered in tool registry
+        is_tool = op == "invoke_tool" or (
+            self.permission_broker.registry.get_metadata(op) is not None
+        )
+
+        if is_tool:
+            tool_id = step.parameters.get("tool_id", op) if op == "invoke_tool" else op
+            tool_params = (
+                step.parameters.get("parameters", {}) if op == "invoke_tool" else step.parameters
+            )
+            action_type = step.parameters.get("action_type", "tool_invocation")
+            task_id = str(context.get("task_id", ""))
+
+            req = PermissionCheckRequest(
+                tool_id=tool_id,
+                parameters=tool_params,
+                task_id=task_id,
+                step_id=step.step_id,
+                action_type=action_type,
+                task_context=context,
+            )
+
+            result = self.permission_broker.evaluate_and_execute(req, deadline=deadline)
+
+            if result.decision == PermissionDecision.DENY:
+                raise StepExecutionError(
+                    f"Tool invocation denied: {result.explanation}",
+                    code=result.reason_code,
+                    retryable=False,
+                    details={
+                        "policy_decision": (
+                            result.policy_decision.model_dump(mode="json")
+                            if result.policy_decision
+                            else {}
+                        )
+                    },
+                )
+
+            if result.decision == PermissionDecision.REQUIRE_APPROVAL:
+                raise StepExecutionError(
+                    f"Step requires human approval: {result.explanation}",
+                    code="APPROVAL_REQUIRED",
+                    retryable=True,
+                    details={
+                        "approval_request_id": (
+                            result.approval_request.request_id if result.approval_request else None
+                        )
+                    },
+                )
+
+            if result.decision == PermissionDecision.ALLOW:
+                if not result.executed:
+                    raise StepExecutionError(
+                        f"Tool execution failed: {result.error}",
+                        code=result.reason_code or "TOOL_EXECUTION_FAILED",
+                        retryable=False,
+                    )
+                return {
+                    "step_id": step.step_id,
+                    "tool_id": tool_id,
+                    "result": result.output or {},
+                }
+
+        # Otherwise fallback to standard deterministic executor
+        return self.fallback_executor.execute(step, context, deadline=deadline)
