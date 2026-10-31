@@ -209,7 +209,7 @@ In Phase 1A remediation, [ADR-0017](file:///Users/anurag/Projects/DocAgent/docs/
               "Refusing in-process execution per ADR-0017."
           )
   ```
-- This guarantees that when document ingestion tools (e.g. PyMuPDF, pdfium) are introduced in Phase 1C, they **cannot accidentally run in-process**. The engine acts as an unyielding architectural gate.
+- This guarantees that when document ingestion tools (e.g. PyMuPDF, pdfium) are introduced in Phase 2, they **cannot accidentally run in-process**. The engine acts as an unyielding architectural gate.
 
 ---
 
@@ -300,14 +300,23 @@ The findings identified in this audit do not represent fundamental architectural
 3. **Authentication Context Binding (Finding 1B-M02):**
    - Prior to exposing the approval API to external interfaces (HTTP API or Web UI), require an authenticated caller token / RBAC identity in `ApprovalManager.grant()`.
 
-### B. Recommended Actions for Phase 1C (Document Parsing & Ingestion)
+### B. Tracked Remediation Actions (Carried Forward Technical Debt)
 1. **Explicit Execution Mode Tagging (Finding 1B-L03):**
    - In `config/tools/registry.yaml`, explicitly set `execution_mode: SUBPROCESS_ISOLATED` for all PDF parsing, OCR, and table extraction tools.
-   - Implement the isolated subprocess runner mandated by ADR-0017 with OS-level `SIGKILL` timeout enforcement.
+   - Implement the isolated subprocess runner mandated by ADR-0017 with OS-level `SIGKILL` timeout enforcement when document ingestion tools are implemented in Phase 2.
 2. **Symlink Canonicalization (Finding 1B-L01):**
    - Update `validate_workspace_path` to call `Path(path).resolve().is_relative_to(Path(root).resolve())`.
 3. **Error String Scrubbing (Finding 1B-L02):**
    - Add regex pattern scrubbing in `EventRecorder.sanitize_value` for inline bearer tokens and connection URL credentials.
+
+> [!NOTE]
+> **Roadmap Realignment Note:** Prior provisional draft notes incorrectly referred to Phase 1C as "Document Ingestion / PDF Intelligence". The authoritative DocAgent milestone sequence is:
+> - **Phase 0:** Project Initialization & Environment Setup
+> - **Phase 0.1:** Foundation Audit & Graphify Activation
+> - **Phase 1A:** Agent Core & Task Lifecycle
+> - **Phase 1B:** Agent Governance & Tool Foundation
+> - **Phase 1C:** Model Gateway & Capability Registry
+> - **Phase 2:** Document Intelligence Engine (Ingestion, PDF Parsing & OCR)
 
 ---
 
@@ -321,6 +330,6 @@ The **Phase 1B: Agent Governance & Tool Foundation** milestone is formally **acc
 1. **Architecture & Security:** The central Permission Broker acts as an unyielding choke-point. Tool execution is strictly decoupled from LLMs and agent runtimes. ADR-0007, ADR-0012, and ADR-0017 requirements are fully satisfied.
 2. **Cryptographic Protection:** Canonical JSON SHA-256 parameter hash binding eliminates post-approval tampering.
 3. **Quality & Test Coverage:** 96/96 tests pass (100%), 94% code coverage, zero Ruff errors, zero Mypy issues, zero circular dependencies.
-4. **Non-Blocking Findings:** All 6 identified findings (3 MEDIUM, 3 LOW) have clear remediation paths and do not block commencing Phase 1C.
+4. **Non-Blocking Findings:** All 6 identified findings (3 MEDIUM, 3 LOW) have clear remediation paths, are carried forward as tracked technical debt and release gates, and do not block commencing Phase 1C.
 
-The DocAgent project is authorized to proceed to **Phase 1C: Document Ingestion, PDF Intelligence & Subprocess Isolation Runner** upon user direction.
+The DocAgent project is authorized to proceed to **Phase 1C: Model Gateway & Capability Registry** upon user direction.

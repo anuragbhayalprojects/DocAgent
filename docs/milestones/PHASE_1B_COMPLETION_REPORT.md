@@ -169,5 +169,5 @@ Graphify was regenerated to incorporate all Phase 1B modules:
 ## 11. Known Limitations & Deferred Work
 
 1. **Persistent Approval Store:** The approval manager currently uses `InMemoryApprovalStore` (thread-safe). Persistent SQLite storage for approval audit logs can be introduced in a future milestone if multi-session asynchronous approval durability is required.
-2. **Subprocess Worker Daemon:** Real document parsing tools (PyMuPDF, pdfium, OCR) will be connected in Phase 1C / Phase 2, activating the subprocess isolation runner mandated by ADR-0017.
+2. **Subprocess Worker Daemon:** Real document parsing tools (PyMuPDF, pdfium, OCR) will be connected in Phase 2 (Document Intelligence Engine), activating the subprocess isolation runner mandated by ADR-0017. Phase 1C focuses on the Model Gateway & Capability Registry.
 3. **No Document Ingestion / OCR in Phase 1B:** Intentionally omitted per the milestone scope boundary.
