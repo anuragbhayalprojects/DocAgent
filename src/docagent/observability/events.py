@@ -38,6 +38,19 @@ class EventTypes:
     TASK_COMPLETED = "TASK_COMPLETED"
     TASK_FAILED = "TASK_FAILED"
 
+    # Phase 1B: Governance, Approval & Tool Telemetry
+    POLICY_EVALUATED = "POLICY_EVALUATED"
+    TOOL_DISCOVERED = "TOOL_DISCOVERED"
+    TOOL_INVOCATION_REQUESTED = "TOOL_INVOCATION_REQUESTED"
+    TOOL_INVOCATION_ALLOWED = "TOOL_INVOCATION_ALLOWED"
+    TOOL_INVOCATION_DENIED = "TOOL_INVOCATION_DENIED"
+    APPROVAL_REQUESTED = "APPROVAL_REQUESTED"
+    APPROVAL_GRANTED = "APPROVAL_GRANTED"
+    APPROVAL_REJECTED = "APPROVAL_REJECTED"
+    TOOL_EXECUTION_STARTED = "TOOL_EXECUTION_STARTED"
+    TOOL_EXECUTION_COMPLETED = "TOOL_EXECUTION_COMPLETED"
+    TOOL_EXECUTION_FAILED = "TOOL_EXECUTION_FAILED"
+
 
 # --- Typed Event Payload Allowlist Models ---
 
@@ -107,6 +120,47 @@ class TaskLifecyclePayload(BaseEventPayload):
     action: str | None = None
 
 
+# --- Phase 1B: Governance & Tool Payload Models ---
+
+
+class PolicyEvaluatedPayload(BaseEventPayload):
+    decision: str
+    applicable_policies: list[str] = Field(default_factory=list)
+    reason_codes: list[str] = Field(default_factory=list)
+    tool_id: str | None = None
+    autonomy_level: str | None = None
+
+
+class ToolDiscoveredPayload(BaseEventPayload):
+    tool_id: str
+    category: str
+    autonomy_level: str
+    enabled: bool = True
+
+
+class ToolInvocationPayload(BaseEventPayload):
+    tool_id: str
+    step_id: str | None = None
+    decision: str | None = None
+    reason: str | None = None
+
+
+class ApprovalEventPayload(BaseEventPayload):
+    request_id: str
+    tool_id: str
+    action_type: str | None = None
+    approver_id: str | None = None
+    reason: str | None = None
+
+
+class ToolExecutionPayload(BaseEventPayload):
+    tool_id: str
+    step_id: str | None = None
+    duration_ms: float | None = None
+    success: bool | None = None
+    error: str | None = None
+
+
 # Allowlist mapping of EventType to typed payload model
 EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TASK_CREATED: TaskCreatedPayload,
@@ -125,6 +179,18 @@ EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TASK_CANCELLED: TaskLifecyclePayload,
     EventTypes.TASK_COMPLETED: TaskLifecyclePayload,
     EventTypes.TASK_FAILED: TaskLifecyclePayload,
+    # Phase 1B
+    EventTypes.POLICY_EVALUATED: PolicyEvaluatedPayload,
+    EventTypes.TOOL_DISCOVERED: ToolDiscoveredPayload,
+    EventTypes.TOOL_INVOCATION_REQUESTED: ToolInvocationPayload,
+    EventTypes.TOOL_INVOCATION_ALLOWED: ToolInvocationPayload,
+    EventTypes.TOOL_INVOCATION_DENIED: ToolInvocationPayload,
+    EventTypes.APPROVAL_REQUESTED: ApprovalEventPayload,
+    EventTypes.APPROVAL_GRANTED: ApprovalEventPayload,
+    EventTypes.APPROVAL_REJECTED: ApprovalEventPayload,
+    EventTypes.TOOL_EXECUTION_STARTED: ToolExecutionPayload,
+    EventTypes.TOOL_EXECUTION_COMPLETED: ToolExecutionPayload,
+    EventTypes.TOOL_EXECUTION_FAILED: ToolExecutionPayload,
 }
 
 PROHIBITED_KEY_PATTERNS = {

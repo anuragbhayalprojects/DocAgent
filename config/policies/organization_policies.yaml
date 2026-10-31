@@ -1,0 +1,23 @@
+# DocAgent Organization Mandatory Policies
+# Authoritative compliance and operational constraints for organizational deployment.
+
+policies:
+  - policy_id: "ORG-COMPLIANCE-001"
+    name: "PII and Sensitive Data Protection"
+    description: "Prohibits exfiltration or unredacted exposure of personally identifiable information."
+    precedence: 2
+    action_restrictions:
+      - "export_unredacted_pii"
+      - "broadcast_credentials"
+    is_mandatory: true
+    is_active: true
+
+  - policy_id: "ORG-SECURITY-002"
+    name: "Workspace Retention & Modification"
+    description: "Mandates approval for destructive file operations or permanent record deletion."
+    precedence: 2
+    action_restrictions:
+      - "permanent_delete_records"
+    requires_approval: true
+    is_mandatory: true
+    is_active: true
