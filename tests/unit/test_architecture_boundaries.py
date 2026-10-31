@@ -108,3 +108,53 @@ def test_no_circular_imports_in_docagent() -> None:
             dfs(mod, [])
 
     assert not cycles, f"Circular dependencies detected in docagent: {cycles}"
+
+
+def test_tools_module_does_not_import_agent_core() -> None:
+    """Enforce architectural decoupling: tools module must not import from agent_core."""
+    tools_dir = SRC_DIR / "tools"
+    violations: list[str] = []
+
+    for py_file in tools_dir.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if "docagent.agent_core" in alias.name:
+                        violations.append(f"{py_file.name}:{node.lineno} imports '{alias.name}'")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and "docagent.agent_core" in node.module
+            ):
+                violations.append(f"{py_file.name}:{node.lineno} imports from '{node.module}'")
+
+    assert not violations, (
+        "Architectural boundary violation: tools directly imports agent_core:\n"
+        + "\n".join(violations)
+    )
+
+
+def test_governance_module_does_not_import_agent_core() -> None:
+    """Enforce architectural decoupling: governance module must not import from agent_core."""
+    gov_dir = SRC_DIR / "agent_governance"
+    violations: list[str] = []
+
+    for py_file in gov_dir.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if "docagent.agent_core" in alias.name:
+                        violations.append(f"{py_file.name}:{node.lineno} imports '{alias.name}'")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and "docagent.agent_core" in node.module
+            ):
+                violations.append(f"{py_file.name}:{node.lineno} imports from '{node.module}'")
+
+    assert not violations, (
+        "Architectural boundary violation: agent_governance directly imports agent_core:\n"
+        + "\n".join(violations)
+    )

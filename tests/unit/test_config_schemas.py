@@ -258,6 +258,15 @@ def test_constitution_schema() -> None:
     assert parsed.constitution.autonomy_levels["level_3"].approval_required is True
 
 
+def test_organization_policies_schema() -> None:
+    from docagent.agent_governance.organization import OrganizationPoliciesConfig
+
+    data = load_yaml(PROJECT_ROOT / "config" / "policies" / "organization_policies.yaml")
+    parsed = OrganizationPoliciesConfig.model_validate(data)
+    assert len(parsed.policies) >= 2
+    assert any(p.policy_id == "ORG-COMPLIANCE-001" for p in parsed.policies)
+
+
 def test_settings_schema() -> None:
     data = load_yaml(PROJECT_ROOT / "config" / "application" / "settings.yaml")
     parsed = SettingsRoot.model_validate(data)

@@ -84,3 +84,60 @@ def test_event_recorder_persists_and_emits_event() -> None:
     events = repo.get_events("task-123")
     assert len(events) == 1
     assert events[0].payload["auth_token"] == "[REDACTED]"
+
+
+def test_governance_and_tool_event_telemetry() -> None:
+    """Verify Phase 1B governance, approval, and tool execution event types and payloads."""
+    with tempfile.NamedTemporaryFile(suffix=".db") as tmp:
+        db_path = Path(tmp.name)
+    repo = SQLiteTaskRepository(db_path)
+    recorder = EventRecorder(repo)
+
+    from docagent.agent_core.domain import Task, TaskObjective
+
+    task = Task(task_id="gov-task-1", objective=TaskObjective(description="Governance test"))
+    repo.save_task(task)
+
+    # 1. Policy Evaluated Event
+    e1 = recorder.record(
+        task_id="gov-task-1",
+        event_type=EventTypes.POLICY_EVALUATED,
+        payload={
+            "decision": "ALLOW",
+            "applicable_policies": ["SEC-001", "ORG-002"],
+            "reason_codes": ["POLICY_ALLOW"],
+            "tool_id": "calculate_ratios",
+            "secret_token": "leak-attempt",
+        },
+    )
+    assert e1.payload["decision"] == "ALLOW"
+    assert e1.payload["applicable_policies"] == ["SEC-001", "ORG-002"]
+    assert e1.payload["secret_token"] == "[REDACTED]"
+
+    # 2. Tool Invocation & Approval Events
+    e2 = recorder.record(
+        task_id="gov-task-1",
+        event_type=EventTypes.APPROVAL_REQUESTED,
+        payload={
+            "request_id": "req-999",
+            "tool_id": "write_artifact_file",
+            "action_type": "workspace_write",
+            "reason": "Level 2 file write outside default sandbox",
+        },
+    )
+    assert e2.payload["request_id"] == "req-999"
+    assert e2.payload["tool_id"] == "write_artifact_file"
+
+    # 3. Tool Execution Event
+    e3 = recorder.record(
+        task_id="gov-task-1",
+        event_type=EventTypes.TOOL_EXECUTION_COMPLETED,
+        payload={
+            "tool_id": "calculate_ratios",
+            "step_id": "step-calc",
+            "duration_ms": 12.5,
+            "success": True,
+        },
+    )
+    assert e3.payload["duration_ms"] == 12.5
+    assert e3.payload["success"] is True
