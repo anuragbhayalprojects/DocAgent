@@ -201,3 +201,51 @@ def test_function_tool_adapter_and_error_handling() -> None:
     # Unknown tool in execution engine
     with pytest.raises(ToolNotFoundError):
         engine.execute_tool("non_existent_tool_id", {})
+
+
+def test_document_tool_execution_mode_enforcement(tmp_path: Any) -> None:
+    """Verify ToolRegistry enforces SUBPROCESS_ISOLATED for document tools per ADR-0017."""
+    registry = ToolRegistry()
+
+    # YAML omitting execution_mode for document_tools must fail
+    bad_yaml_file = tmp_path / "bad_tools.yaml"
+    bad_yaml_file.write_text("""
+tools:
+  bad_pdf_parser:
+    name: "bad_pdf_parser"
+    category: "document_tools"
+    description: "Missing execution mode"
+""")
+    with pytest.raises(
+        ValueError, match="must explicitly declare 'execution_mode: SUBPROCESS_ISOLATED'"
+    ):
+        registry.load_from_yaml(bad_yaml_file)
+
+    # YAML setting COOPERATIVE for document_tools must fail
+    coop_pdf_file = tmp_path / "coop_pdf.yaml"
+    coop_pdf_file.write_text("""
+tools:
+  coop_pdf_parser:
+    name: "coop_pdf_parser"
+    category: "document_tools"
+    execution_mode: "COOPERATIVE"
+    description: "Illegal cooperative mode"
+""")
+    with pytest.raises(ValueError, match="cannot run in COOPERATIVE mode"):
+        registry.load_from_yaml(coop_pdf_file)
+
+    # Valid YAML with SUBPROCESS_ISOLATED succeeds
+    good_pdf_file = tmp_path / "good_pdf.yaml"
+    good_pdf_file.write_text("""
+tools:
+  good_pdf_parser:
+    name: "good_pdf_parser"
+    category: "document_tools"
+    execution_mode: "SUBPROCESS_ISOLATED"
+    description: "Valid isolated mode"
+""")
+    good_reg = ToolRegistry()
+    good_reg.load_from_yaml(good_pdf_file)
+    meta = good_reg.get_metadata("good_pdf_parser")
+    assert meta is not None
+    assert meta.execution_mode == ToolExecutionMode.SUBPROCESS_ISOLATED

@@ -6,7 +6,16 @@ Responsibilities:
 - Idempotency handling and safe task recovery/resumption
 """
 
-from docagent.persistence.repository import TaskRepository
+from docagent.persistence.repository import (
+    DocumentJobRecord,
+    DocumentRepository,
+    TaskRepository,
+)
 from docagent.persistence.sqlite_repository import SQLiteTaskRepository
 
-__all__ = ["SQLiteTaskRepository", "TaskRepository"]
+__all__ = [
+    "DocumentJobRecord",
+    "DocumentRepository",
+    "SQLiteTaskRepository",
+    "TaskRepository",
+]

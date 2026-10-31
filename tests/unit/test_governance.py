@@ -248,3 +248,30 @@ def test_policy_engine_user_preference_prohibitions() -> None:
     )
     assert decision.decision == PolicyDecisionType.DENY
     assert "USER_PREFERENCE_RESTRICTION" in decision.reason_codes
+
+
+def test_validate_workspace_path_symlink_protection(tmp_path: Path) -> None:
+    """Verify that validate_workspace_path detects and blocks symlink traversal escapes."""
+    allowed_root = tmp_path / "data" / "artifacts"
+    allowed_root.mkdir(parents=True)
+    outside_dir = tmp_path / "outside"
+    outside_dir.mkdir(parents=True)
+    target_secret = outside_dir / "secret.txt"
+    target_secret.write_text("confidential")
+
+    # Valid internal file
+    valid_file = allowed_root / "report.pdf"
+    assert validate_workspace_path(valid_file, allowed_roots=[allowed_root]) is True
+
+    # Symlink inside allowed root pointing outside
+    malicious_symlink = allowed_root / "symlink_escape"
+    try:
+        malicious_symlink.symlink_to(target_secret)
+        # Should be rejected because its resolved target is outside allowed_root
+        assert validate_workspace_path(malicious_symlink, allowed_roots=[allowed_root]) is False
+    except OSError:
+        pass  # In case OS restricts symlink creation in environment
+
+    # Path traversal with ..
+    traversal_path = allowed_root / ".." / "outside" / "secret.txt"
+    assert validate_workspace_path(traversal_path, allowed_roots=[allowed_root]) is False

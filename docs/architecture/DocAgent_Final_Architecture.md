@@ -240,6 +240,21 @@ Initial direction: Python, FastAPI, Pydantic, React, TypeScript, SQLite WAL, FTS
 13. Evidence grounding and correctness are separate.
 14. External resources have one authoritative source of truth.
 15. Incremental frontend; two-pane review in later milestone.
+16. Task FAILED is a terminal state (ADR-0016).
+17. Subprocess step timeout and hard-kill execution enforcement (ADR-0017).
+18. Capability-aware deterministic model routing (ADR-0018).
+19. Structured output validation and schema repair (ADR-0019).
+20. Cryptographic document ingestion and modality detection pipeline (ADR-0020).
+21. Isolated subprocess execution runner with process-group hard kill (ADR-0021).
+22. Permissive PDF inspection and licensing compliance strategy (ADR-0022).
+
+### Authoritative Architecture Specifications
+- [Agent Core Architecture](file:///Users/anurag/Projects/DocAgent/docs/architecture/AGENT_CORE_ARCHITECTURE.md)
+- [Agent Governance Architecture](file:///Users/anurag/Projects/DocAgent/docs/architecture/AGENT_GOVERNANCE_ARCHITECTURE.md)
+- [Tool Registry & Permission Architecture](file:///Users/anurag/Projects/DocAgent/docs/architecture/TOOL_REGISTRY_AND_PERMISSION_ARCHITECTURE.md)
+- [Model Gateway Architecture](file:///Users/anurag/Projects/DocAgent/docs/architecture/MODEL_GATEWAY_ARCHITECTURE.md)
+- [Document Ingestion Architecture](file:///Users/anurag/Projects/DocAgent/docs/architecture/DOCUMENT_INGESTION_ARCHITECTURE.md)
+- [Subprocess Isolation Architecture](file:///Users/anurag/Projects/DocAgent/docs/architecture/SUBPROCESS_ISOLATION_ARCHITECTURE.md)
 
 ## 14. Architecture freeze acceptance
 

@@ -1,0 +1,17 @@
+# DocAgent Document Ingestion Configuration
+# Local-first file limits, format rules, and rendering parameters
+
+ingestion:
+  max_file_size_bytes: 52428800  # 50 MB
+  max_pages: 500
+  allowed_mime_types:
+    - "application/pdf"
+    - "image/png"
+    - "image/jpeg"
+  default_rendering_dpi: 150
+  max_rendering_dpi: 300
+  max_dimension_pixels: 10000
+  storage_root: "data/processed"
+  staging_root: "data/temporary"
+  duplicate_strategy: "return_existing"
+  timeout_seconds: 30.0

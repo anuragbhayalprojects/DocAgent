@@ -171,3 +171,28 @@ def test_model_gateway_convenience_methods() -> None:
         prompt="Say hi",
     )
     assert text == "Hello from helper"
+
+
+def test_ollama_endpoint_restrictions_and_bounded_reads() -> None:
+    """Verify Ollama adapter enforces local-first loopback and bounded payloads."""
+    import pytest
+
+    from docagent.models.providers.ollama import OllamaProviderAdapter
+
+    # Remote host without allow_remote must raise ValueError
+    with pytest.raises(ValueError, match="points to remote host"):
+        OllamaProviderAdapter(base_url="http://remote-server.com:11434")
+
+    with pytest.raises(ValueError, match="points to remote host"):
+        OllamaProviderAdapter(base_url="http://192.168.1.100:11434")
+
+    # Local loopback addresses are allowed
+    adapter1 = OllamaProviderAdapter(base_url="http://127.0.0.1:11434")
+    assert adapter1.base_url == "http://127.0.0.1:11434"
+
+    adapter2 = OllamaProviderAdapter(base_url="http://localhost:11434")
+    assert adapter2.base_url == "http://localhost:11434"
+
+    # Explicit allow_remote=True allows custom remote endpoint
+    adapter3 = OllamaProviderAdapter(base_url="http://internal-cluster:11434", allow_remote=True)
+    assert adapter3.base_url == "http://internal-cluster:11434"

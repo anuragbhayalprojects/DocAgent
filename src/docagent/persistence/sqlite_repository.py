@@ -8,8 +8,9 @@ import json
 import sqlite3
 from collections.abc import Generator
 from contextlib import contextmanager
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from docagent.agent_core.domain import (
     PlanStep,
@@ -26,7 +27,11 @@ from docagent.agent_core.domain import (
     TaskResult,
     TaskStatus,
 )
-from docagent.persistence.repository import TaskRepository
+from docagent.persistence.repository import (
+    DocumentJobRecord,
+    DocumentRepository,
+    TaskRepository,
+)
 
 SCHEMA_SQL = """
 PRAGMA journal_mode=WAL;
@@ -115,6 +120,42 @@ CREATE TABLE IF NOT EXISTS task_checkpoints (
 );
 
 CREATE INDEX IF NOT EXISTS idx_task_checkpoints_task_id ON task_checkpoints(task_id);
+
+CREATE TABLE IF NOT EXISTS documents (
+    document_id TEXT PRIMARY KEY,
+    file_hash TEXT NOT NULL UNIQUE,
+    original_filename TEXT NOT NULL,
+    file_size_bytes INTEGER NOT NULL,
+    mime_type TEXT NOT NULL,
+    detected_format TEXT NOT NULL,
+    storage_path TEXT NOT NULL,
+    status TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_documents_hash ON documents(file_hash);
+CREATE INDEX IF NOT EXISTS idx_documents_status ON documents(status);
+
+CREATE TABLE IF NOT EXISTS document_jobs (
+    job_id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL REFERENCES documents(document_id) ON DELETE CASCADE,
+    task_id TEXT REFERENCES tasks(task_id) ON DELETE SET NULL,
+    stage TEXT NOT NULL,
+    status TEXT NOT NULL,
+    started_at TEXT NOT NULL,
+    completed_at TEXT,
+    error_json TEXT,
+    retry_count INTEGER NOT NULL DEFAULT 0,
+    config_version TEXT NOT NULL DEFAULT '1.0',
+    result_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_jobs_doc_id ON document_jobs(document_id);
+CREATE INDEX IF NOT EXISTS idx_document_jobs_status ON document_jobs(status);
 """
 
 
@@ -128,8 +169,8 @@ def parse_dt(dt_str: str) -> datetime:
     return datetime.fromisoformat(dt_str)
 
 
-class SQLiteTaskRepository(TaskRepository):
-    """SQLite implementation of the TaskRepository contract."""
+class SQLiteTaskRepository(TaskRepository, DocumentRepository):
+    """SQLite implementation of TaskRepository and DocumentRepository contracts."""
 
     def __init__(self, db_path: str | Path) -> None:
         self.db_path = Path(db_path)
@@ -668,4 +709,178 @@ class SQLiteTaskRepository(TaskRepository):
                 step_id=row["step_id"],
                 state_snapshot=json.loads(row["state_snapshot_json"]),
                 description=row["description"],
+            )
+
+    # =========================================================================
+    # DocumentRepository Implementation
+    # =========================================================================
+
+    def save_document(self, document: Any) -> None:
+        """Persist or update document registration metadata."""
+        status_val = (
+            document.status.value if hasattr(document.status, "value") else str(document.status)
+        )
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO documents (
+                    document_id, file_hash, original_filename, file_size_bytes,
+                    mime_type, detected_format, storage_path, status,
+                    metadata_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(document_id) DO UPDATE SET
+                    status=excluded.status,
+                    metadata_json=excluded.metadata_json,
+                    updated_at=excluded.updated_at;
+                """,
+                (
+                    document.document_id,
+                    document.file_hash,
+                    document.original_filename,
+                    document.file_size_bytes,
+                    document.mime_type,
+                    document.detected_format,
+                    str(document.storage_path),
+                    status_val,
+                    json.dumps(document.metadata),
+                    document.created_at,
+                    document.updated_at,
+                ),
+            )
+
+    def get_document(self, document_id: str) -> Any | None:
+        """Retrieve document metadata by document_id."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM documents WHERE document_id = ?", (document_id,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return self._row_to_document(row)
+
+    def get_document_by_hash(self, file_hash: str) -> Any | None:
+        """Retrieve document metadata by its SHA-256 file hash."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM documents WHERE file_hash = ?", (file_hash,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return self._row_to_document(row)
+
+    def list_documents(self, limit: int = 100, offset: int = 0) -> list[Any]:
+        """List documents with pagination."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM documents ORDER BY created_at DESC LIMIT ? OFFSET ?",
+                (limit, offset),
+            )
+            return [self._row_to_document(row) for row in cursor.fetchall()]
+
+    def _row_to_document(self, row: sqlite3.Row) -> Any:
+        from docagent.document_intelligence.ingestion.models import (
+            DocumentRecord,
+            DocumentStatus,
+        )
+
+        return DocumentRecord(
+            document_id=row["document_id"],
+            file_hash=row["file_hash"],
+            original_filename=row["original_filename"],
+            file_size_bytes=row["file_size_bytes"],
+            mime_type=row["mime_type"],
+            detected_format=row["detected_format"],
+            storage_path=Path(row["storage_path"]),
+            status=DocumentStatus(row["status"]),
+            metadata=json.loads(row["metadata_json"]),
+            created_at=row["created_at"],
+            updated_at=row["updated_at"],
+        )
+
+    def save_document_job(self, job: DocumentJobRecord) -> None:
+        """Record or update a document processing job."""
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO document_jobs (
+                    job_id, document_id, task_id, stage, status,
+                    started_at, completed_at, error_json, retry_count,
+                    config_version, result_json, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(job_id) DO UPDATE SET
+                    stage=excluded.stage,
+                    status=excluded.status,
+                    completed_at=excluded.completed_at,
+                    error_json=excluded.error_json,
+                    retry_count=excluded.retry_count,
+                    result_json=excluded.result_json,
+                    updated_at=excluded.updated_at;
+                """,
+                (
+                    job.job_id,
+                    job.document_id,
+                    job.task_id,
+                    job.stage,
+                    job.status,
+                    job.started_at,
+                    job.completed_at,
+                    job.error_json,
+                    job.retry_count,
+                    job.config_version,
+                    job.result_json,
+                    job.created_at,
+                    job.updated_at,
+                ),
+            )
+
+    def get_document_job(self, job_id: str) -> DocumentJobRecord | None:
+        """Retrieve a document processing job by job_id."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute("SELECT * FROM document_jobs WHERE job_id = ?", (job_id,))
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return DocumentJobRecord(
+                job_id=row["job_id"],
+                document_id=row["document_id"],
+                task_id=row["task_id"],
+                stage=row["stage"],
+                status=row["status"],
+                started_at=row["started_at"],
+                completed_at=row["completed_at"],
+                error_json=row["error_json"],
+                retry_count=row["retry_count"],
+                config_version=row["config_version"],
+                result_json=row["result_json"],
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+            )
+
+    def update_document_job_status(
+        self,
+        job_id: str,
+        status: str,
+        stage: str | None = None,
+        error_json: str | None = None,
+        result_json: str | None = None,
+    ) -> None:
+        """Update status and stage of a document processing job."""
+        with self.transaction() as conn:
+            updates = ["status = ?", "updated_at = ?"]
+            params: list[Any] = [status, datetime.now(UTC).isoformat()]
+            if stage is not None:
+                updates.append("stage = ?")
+                params.append(stage)
+            if error_json is not None:
+                updates.append("error_json = ?")
+                params.append(error_json)
+            if result_json is not None:
+                updates.append("result_json = ?")
+                params.append(result_json)
+            params.append(job_id)
+            conn.execute(
+                f"UPDATE document_jobs SET {', '.join(updates)} WHERE job_id = ?",
+                params,
             )

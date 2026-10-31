@@ -11,6 +11,7 @@ import logging
 import socket
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from typing import Any
 
@@ -31,6 +32,23 @@ from docagent.models.registry.models import ModelMetadata
 logger = logging.getLogger(__name__)
 
 
+MAX_RESPONSE_BYTES = 10 * 1024 * 1024  # 10MB safety boundary
+
+
+def _read_bounded(resp: Any) -> bytes:
+    """Read from response stream with upper byte boundary."""
+    try:
+        raw = resp.read(MAX_RESPONSE_BYTES)
+    except TypeError:
+        raw = resp.read()
+    raw_bytes: bytes = (
+        bytes(raw) if isinstance(raw, (bytes, bytearray)) else str(raw).encode("utf-8")
+    )
+    if len(raw_bytes) > MAX_RESPONSE_BYTES:
+        raise ProviderUnavailableError("Response exceeded maximum allowable buffer size (10MB)")
+    return raw_bytes
+
+
 class OllamaProviderAdapter(BaseProviderAdapter):
     """Adapter for local Ollama instances over HTTP."""
 
@@ -39,11 +57,22 @@ class OllamaProviderAdapter(BaseProviderAdapter):
         base_url: str = "http://127.0.0.1:11434",
         timeout_seconds: float = 60.0,
         opener: urllib.request.OpenerDirector | None = None,
+        allow_remote: bool = False,
     ) -> None:
         super().__init__(provider_name="ollama")
         self.base_url = base_url.rstrip("/")
         self.default_timeout = timeout_seconds
         self._opener = opener or urllib.request.build_opener()
+
+        # Enforce local-first network boundary (1C-L03)
+        parsed = urllib.parse.urlparse(self.base_url)
+        hostname = (parsed.hostname or "").lower()
+        if not allow_remote and hostname not in {"127.0.0.1", "localhost", "::1"}:
+            raise ValueError(
+                f"Ollama base_url '{base_url}' points to remote host '{hostname}'. "
+                "Local-first architecture requires loopback address (127.0.0.1 / localhost) "
+                "unless allow_remote=True is explicitly granted."
+            )
 
     def check_health(self) -> ProviderHealth:
         """Query /api/tags to verify daemon responsiveness and enumerate local models."""
@@ -55,7 +84,8 @@ class OllamaProviderAdapter(BaseProviderAdapter):
             with self._opener.open(req, timeout=5.0) as resp:
                 latency_ms = (time.perf_counter() - start_time) * 1000.0
                 if resp.status == 200:
-                    payload = json.loads(resp.read().decode("utf-8"))
+                    raw_bytes = _read_bounded(resp)
+                    payload = json.loads(raw_bytes.decode("utf-8"))
                     models = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
                     return ProviderHealth(
                         provider_name=self.provider_name,
@@ -139,7 +169,7 @@ class OllamaProviderAdapter(BaseProviderAdapter):
         try:
             with self._opener.open(req, timeout=timeout) as resp:
                 latency_ms = (time.perf_counter() - start_time) * 1000.0
-                resp_bytes = resp.read()
+                resp_bytes = _read_bounded(resp)
                 data = json.loads(resp_bytes.decode("utf-8"))
 
                 msg = data.get("message", {})

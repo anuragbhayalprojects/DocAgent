@@ -61,6 +61,16 @@ class EventTypes:
     MODEL_RETRY_TRIGGERED = "MODEL_RETRY_TRIGGERED"
     MODEL_EXECUTION_FAILED = "MODEL_EXECUTION_FAILED"
 
+    # Phase 2A: Document Ingestion, Identification & Isolation Telemetry
+    DOCUMENT_REGISTERED = "DOCUMENT_REGISTERED"
+    DOCUMENT_INGESTED = "DOCUMENT_INGESTED"
+    DOCUMENT_INGESTION_FAILED = "DOCUMENT_INGESTION_FAILED"
+    DOCUMENT_IDENTIFIED = "DOCUMENT_IDENTIFIED"
+    PDF_INSPECTED = "PDF_INSPECTED"
+    PAGE_RENDERED = "PAGE_RENDERED"
+    SUBPROCESS_STEP_STARTED = "SUBPROCESS_STEP_STARTED"
+    SUBPROCESS_STEP_TERMINATED = "SUBPROCESS_STEP_TERMINATED"
+
 
 # --- Typed Event Payload Allowlist Models ---
 
@@ -224,6 +234,51 @@ class ModelExecutionFailedPayload(BaseEventPayload):
     error_message: str
 
 
+# Phase 2A: Document Ingestion, Identification & Isolation Payload Models
+
+
+class DocumentRegisteredPayload(BaseEventPayload):
+    document_id: str
+    file_hash: str
+    mime_type: str
+    file_size_bytes: int
+    detected_format: str
+    is_duplicate: bool = False
+
+
+class DocumentIdentifiedPayload(BaseEventPayload):
+    document_id: str
+    detected_format: str
+    page_count: int
+    modality: str
+    is_encrypted: bool = False
+    is_readable: bool = True
+
+
+class PDFInspectedPayload(BaseEventPayload):
+    document_id: str
+    page_count: int
+    modality: str
+    has_encryption: bool = False
+
+
+class PageRenderedPayload(BaseEventPayload):
+    document_id: str
+    page_number: int
+    dpi: int
+    width_px: int
+    height_px: int
+    duration_ms: float
+
+
+class SubprocessStepTerminatedPayload(BaseEventPayload):
+    tool_id: str
+    exit_code: int | None
+    timed_out: bool = False
+    cancelled: bool = False
+    duration_ms: float
+
+
 # Allowlist mapping of EventType to typed payload model
 EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TASK_CREATED: TaskCreatedPayload,
@@ -262,6 +317,15 @@ EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.RESPONSE_VALIDATION_COMPLETED: ResponseValidationPayload,
     EventTypes.MODEL_RETRY_TRIGGERED: ModelRetryTriggeredPayload,
     EventTypes.MODEL_EXECUTION_FAILED: ModelExecutionFailedPayload,
+    # Phase 2A
+    EventTypes.DOCUMENT_REGISTERED: DocumentRegisteredPayload,
+    EventTypes.DOCUMENT_INGESTED: DocumentRegisteredPayload,
+    EventTypes.DOCUMENT_INGESTION_FAILED: DocumentRegisteredPayload,
+    EventTypes.DOCUMENT_IDENTIFIED: DocumentIdentifiedPayload,
+    EventTypes.PDF_INSPECTED: PDFInspectedPayload,
+    EventTypes.PAGE_RENDERED: PageRenderedPayload,
+    EventTypes.SUBPROCESS_STEP_STARTED: SubprocessStepTerminatedPayload,
+    EventTypes.SUBPROCESS_STEP_TERMINATED: SubprocessStepTerminatedPayload,
 }
 
 PROHIBITED_KEY_PATTERNS = {

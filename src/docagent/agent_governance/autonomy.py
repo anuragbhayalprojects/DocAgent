@@ -29,27 +29,37 @@ def validate_workspace_path(
 ) -> bool:
     """Validate that a target path is strictly contained within designated workspace boundaries.
 
-    Rejects directory traversal (e.g. '..'), home expansion ('~'), and paths outside
-    the authorized workspace roots.
+    Rejects directory traversal (e.g. '..'), home expansion ('~'), symlink escapes,
+    and paths outside the authorized workspace roots.
     """
     raw_str = str(path).strip()
     if not raw_str:
         return False
 
-    # Block path traversal sequences
-    if ".." in Path(raw_str).parts:
+    target_path = Path(raw_str)
+
+    # Block explicit path traversal sequences and home expansion
+    if ".." in target_path.parts:
         return False
 
     if raw_str.startswith("~"):
         return False
 
     roots = allowed_roots or DEFAULT_ALLOWED_WORKSPACE_ROOTS
-    norm_target = Path(raw_str).as_posix()
 
-    # Reject absolute root access (e.g. /etc, /var) unless matching an allowed root
+    try:
+        # Resolve target canonical path (resolves symlinks even if target leaf does not exist yet)
+        resolved_target = target_path.resolve()
+    except (OSError, RuntimeError):
+        return False
+
+    # Check whether the canonical target is contained within any canonical allowed root
     for root in roots:
-        norm_root = Path(root).as_posix().rstrip("/")
-        if norm_target == norm_root or norm_target.startswith(norm_root + "/"):
-            return True
+        try:
+            resolved_root = Path(root).resolve()
+            if resolved_target == resolved_root or resolved_target.is_relative_to(resolved_root):
+                return True
+        except (OSError, RuntimeError, ValueError):
+            continue
 
     return False

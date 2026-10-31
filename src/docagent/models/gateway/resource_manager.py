@@ -25,7 +25,7 @@ class ResourceManager:
 
     def __init__(
         self,
-        max_concurrent_requests: int = 2,
+        max_concurrent_requests: int = 1,
         max_memory_threshold_mb: int = 12288,  # 12GB max out of 16GB unified memory
         health_cache_ttl_seconds: float = 15.0,
     ) -> None:

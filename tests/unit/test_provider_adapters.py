@@ -28,7 +28,9 @@ class DummyHTTPResponse:
         self.data = data
         self.status = status
 
-    def read(self) -> bytes:
+    def read(self, amt: int | None = None) -> bytes:
+        if amt is not None:
+            return self.data[:amt]
         return self.data
 
     def __enter__(self) -> "DummyHTTPResponse":

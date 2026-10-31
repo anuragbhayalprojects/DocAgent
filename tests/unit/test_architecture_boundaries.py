@@ -245,3 +245,53 @@ def test_agent_core_does_not_import_concrete_providers() -> None:
         "Architectural boundary violation: agent_core directly imports concrete providers:\n"
         + "\n".join(violations)
     )
+
+
+def test_agent_core_does_not_import_document_intelligence() -> None:
+    """Enforce decoupling: agent_core must not import document_intelligence directly."""
+    agent_core_dir = SRC_DIR / "agent_core"
+    violations: list[str] = []
+
+    for py_file in agent_core_dir.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if "docagent.document_intelligence" in alias.name:
+                        violations.append(f"{py_file.name}:{node.lineno} imports '{alias.name}'")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and "docagent.document_intelligence" in node.module
+            ):
+                violations.append(f"{py_file.name}:{node.lineno} imports from '{node.module}'")
+
+    assert not violations, (
+        "Architectural boundary violation: agent_core directly imports document_intelligence:\n"
+        + "\n".join(violations)
+    )
+
+
+def test_document_intelligence_does_not_import_agent_core() -> None:
+    """Enforce decoupling: document_intelligence must not depend on agent_core."""
+    doc_dir = SRC_DIR / "document_intelligence"
+    violations: list[str] = []
+
+    for py_file in doc_dir.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if "docagent.agent_core" in alias.name:
+                        violations.append(f"{py_file.name}:{node.lineno} imports '{alias.name}'")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and "docagent.agent_core" in node.module
+            ):
+                violations.append(f"{py_file.name}:{node.lineno} imports from '{node.module}'")
+
+    assert not violations, (
+        "Architectural boundary violation: document_intelligence directly imports agent_core:\n"
+        + "\n".join(violations)
+    )

@@ -5,6 +5,7 @@ step executions, checkpoints, and append-only task events.
 """
 
 from abc import ABC, abstractmethod
+from typing import Any
 
 from docagent.agent_core.domain import (
     PlanStep,
@@ -107,4 +108,84 @@ class TaskRepository(ABC):
     @abstractmethod
     def get_latest_checkpoint(self, task_id: str) -> TaskCheckpoint | None:
         """Retrieve the most recent checkpoint for a task."""
+        ...
+
+
+class DocumentJobRecord:
+    """Tracking record for an asynchronous or multi-stage document processing job."""
+
+    def __init__(
+        self,
+        job_id: str,
+        document_id: str,
+        stage: str,
+        status: str,
+        started_at: str,
+        task_id: str | None = None,
+        completed_at: str | None = None,
+        error_json: str | None = None,
+        retry_count: int = 0,
+        config_version: str = "1.0",
+        result_json: str | None = None,
+        created_at: str | None = None,
+        updated_at: str | None = None,
+    ) -> None:
+        self.job_id = job_id
+        self.document_id = document_id
+        self.stage = stage
+        self.status = status
+        self.started_at = started_at
+        self.task_id = task_id
+        self.completed_at = completed_at
+        self.error_json = error_json
+        self.retry_count = retry_count
+        self.config_version = config_version
+        self.result_json = result_json
+        self.created_at = created_at or started_at
+        self.updated_at = updated_at or started_at
+
+
+class DocumentRepository(ABC):
+    """Abstract repository contract for document metadata and job lifecycle persistence."""
+
+    @abstractmethod
+    def save_document(self, document: Any) -> None:
+        """Persist or update document registration metadata."""
+        ...
+
+    @abstractmethod
+    def get_document(self, document_id: str) -> Any | None:
+        """Retrieve document metadata by document_id."""
+        ...
+
+    @abstractmethod
+    def get_document_by_hash(self, file_hash: str) -> Any | None:
+        """Retrieve document metadata by its SHA-256 file hash."""
+        ...
+
+    @abstractmethod
+    def list_documents(self, limit: int = 100, offset: int = 0) -> list[Any]:
+        """List documents with pagination."""
+        ...
+
+    @abstractmethod
+    def save_document_job(self, job: DocumentJobRecord) -> None:
+        """Record or update a document processing job."""
+        ...
+
+    @abstractmethod
+    def get_document_job(self, job_id: str) -> DocumentJobRecord | None:
+        """Retrieve a document processing job by job_id."""
+        ...
+
+    @abstractmethod
+    def update_document_job_status(
+        self,
+        job_id: str,
+        status: str,
+        stage: str | None = None,
+        error_json: str | None = None,
+        result_json: str | None = None,
+    ) -> None:
+        """Update status and stage of a document processing job."""
         ...

@@ -137,20 +137,37 @@ class ToolRegistry:
             else:
                 autonomy = AutonomyLevel.LEVEL_1
 
+            category = ToolCategory(tool_data.get("category", ToolCategory.DOCUMENT_TOOLS.value))
+
             # Map status / mode
             status = tool_data.get("status")
+            raw_mode = tool_data.get("execution_mode")
             if status == "PROHIBITED_IN_INITIAL_POC":
                 mode = ToolExecutionMode.PROHIBITED
                 enabled = False
+            elif raw_mode:
+                mode = ToolExecutionMode(raw_mode)
+                enabled = bool(tool_data.get("enabled", True))
+            elif category == ToolCategory.DOCUMENT_TOOLS:
+                raise ValueError(
+                    f"Document processing tool '{tool_id}' must explicitly declare "
+                    "'execution_mode: SUBPROCESS_ISOLATED' per ADR-0017."
+                )
             else:
                 mode = ToolExecutionMode.COOPERATIVE
                 enabled = True
+
+            if category == ToolCategory.DOCUMENT_TOOLS and mode == ToolExecutionMode.COOPERATIVE:
+                raise ValueError(
+                    f"Document processing tool '{tool_id}' cannot run in COOPERATIVE mode. "
+                    "Must declare SUBPROCESS_ISOLATED per ADR-0017."
+                )
 
             meta = ToolMetadata(
                 tool_id=tool_id,
                 name=tool_data.get("name", tool_id),
                 description=tool_data.get("description", ""),
-                category=ToolCategory(tool_data.get("category", ToolCategory.DOCUMENT_TOOLS.value)),
+                category=category,
                 autonomy_level=autonomy,
                 timeout_seconds=float(tool_data.get("timeout_seconds", 30.0)),
                 read_only=bool(tool_data.get("read_only", True)),
