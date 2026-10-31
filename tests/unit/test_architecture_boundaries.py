@@ -158,3 +158,90 @@ def test_governance_module_does_not_import_agent_core() -> None:
         "Architectural boundary violation: agent_governance directly imports agent_core:\n"
         + "\n".join(violations)
     )
+
+
+def test_models_module_does_not_import_agent_core() -> None:
+    """Enforce architectural decoupling: models module must not import from agent_core."""
+    models_dir = SRC_DIR / "models"
+    violations: list[str] = []
+
+    for py_file in models_dir.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if "docagent.agent_core" in alias.name:
+                        violations.append(f"{py_file.name}:{node.lineno} imports '{alias.name}'")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and "docagent.agent_core" in node.module
+            ):
+                violations.append(f"{py_file.name}:{node.lineno} imports from '{node.module}'")
+
+    assert not violations, (
+        "Architectural boundary violation: models directly imports agent_core:\n"
+        + "\n".join(violations)
+    )
+
+
+def test_models_module_does_not_import_persistence() -> None:
+    """Enforce architectural decoupling: models module must not import from persistence."""
+    models_dir = SRC_DIR / "models"
+    violations: list[str] = []
+
+    for py_file in models_dir.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if "docagent.persistence" in alias.name:
+                        violations.append(f"{py_file.name}:{node.lineno} imports '{alias.name}'")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and "docagent.persistence" in node.module
+            ):
+                violations.append(f"{py_file.name}:{node.lineno} imports from '{node.module}'")
+
+    assert not violations, (
+        "Architectural boundary violation: models directly imports persistence:\n"
+        + "\n".join(violations)
+    )
+
+
+def test_agent_core_does_not_import_concrete_providers() -> None:
+    """Enforce architectural decoupling: agent_core must not import concrete provider adapters."""
+    agent_core_dir = SRC_DIR / "agent_core"
+    violations: list[str] = []
+
+    for py_file in agent_core_dir.rglob("*.py"):
+        tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if any(
+                        p in alias.name
+                        for p in [
+                            "docagent.models.providers.ollama",
+                            "docagent.models.providers.mlx",
+                        ]
+                    ):
+                        violations.append(f"{py_file.name}:{node.lineno} imports '{alias.name}'")
+            elif (
+                isinstance(node, ast.ImportFrom)
+                and node.module
+                and any(
+                    p in node.module
+                    for p in [
+                        "docagent.models.providers.ollama",
+                        "docagent.models.providers.mlx",
+                    ]
+                )
+            ):
+                violations.append(f"{py_file.name}:{node.lineno} imports from '{node.module}'")
+
+    assert not violations, (
+        "Architectural boundary violation: agent_core directly imports concrete providers:\n"
+        + "\n".join(violations)
+    )
