@@ -1,7 +1,39 @@
-"""DocAgent Tools & Permission Broker.
+"""DocAgent Tool Framework and Registry."""
 
-Responsibilities:
-- Typed tool interface definitions and tool contracts
-- Tool registry loading and schema validation
-- Permission broker ensuring all tool executions undergo permission checks
-"""
+from docagent.tools.base import BaseTool, FunctionTool, ToolError
+from docagent.tools.executor import (
+    IsolationRequirementError,
+    ProhibitedToolError,
+    ToolExecutionEngine,
+)
+from docagent.tools.models import (
+    ToolCategory,
+    ToolExecutionMode,
+    ToolInvocation,
+    ToolMetadata,
+    ToolResult,
+)
+from docagent.tools.registry import (
+    DuplicateToolError,
+    InvalidToolInputError,
+    ToolNotFoundError,
+    ToolRegistry,
+)
+
+__all__ = [
+    "BaseTool",
+    "DuplicateToolError",
+    "FunctionTool",
+    "InvalidToolInputError",
+    "IsolationRequirementError",
+    "ProhibitedToolError",
+    "ToolCategory",
+    "ToolError",
+    "ToolExecutionEngine",
+    "ToolExecutionMode",
+    "ToolInvocation",
+    "ToolMetadata",
+    "ToolNotFoundError",
+    "ToolRegistry",
+    "ToolResult",
+]
