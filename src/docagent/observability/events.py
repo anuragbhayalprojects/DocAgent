@@ -6,6 +6,7 @@ document contents, raw payloads, secrets, or private chain-of-thought.
 
 import json
 import logging
+import re
 import uuid
 from datetime import UTC, datetime
 from typing import Any
@@ -50,6 +51,15 @@ class EventTypes:
     TOOL_EXECUTION_STARTED = "TOOL_EXECUTION_STARTED"
     TOOL_EXECUTION_COMPLETED = "TOOL_EXECUTION_COMPLETED"
     TOOL_EXECUTION_FAILED = "TOOL_EXECUTION_FAILED"
+
+    # Phase 1C: Model Gateway & Capability Telemetry
+    MODEL_REQUEST_INITIATED = "MODEL_REQUEST_INITIATED"
+    MODEL_SELECTED = "MODEL_SELECTED"
+    PROVIDER_INVOCATION_STARTED = "PROVIDER_INVOCATION_STARTED"
+    PROVIDER_INVOCATION_COMPLETED = "PROVIDER_INVOCATION_COMPLETED"
+    RESPONSE_VALIDATION_COMPLETED = "RESPONSE_VALIDATION_COMPLETED"
+    MODEL_RETRY_TRIGGERED = "MODEL_RETRY_TRIGGERED"
+    MODEL_EXECUTION_FAILED = "MODEL_EXECUTION_FAILED"
 
 
 # --- Typed Event Payload Allowlist Models ---
@@ -161,6 +171,59 @@ class ToolExecutionPayload(BaseEventPayload):
     error: str | None = None
 
 
+# Phase 1C: Model Gateway & Capability Telemetry Payloads
+
+
+class ModelRequestInitiatedPayload(BaseEventPayload):
+    request_id: str
+    capability: str
+    has_schema: bool = False
+    max_tokens: int | None = None
+    temperature: float = 0.1
+
+
+class ModelSelectedPayload(BaseEventPayload):
+    request_id: str
+    capability: str
+    selected_model: str
+    selected_provider: str
+    fallback_occurred: bool = False
+    reason: str
+
+
+class ProviderInvocationPayload(BaseEventPayload):
+    request_id: str
+    model_id: str
+    provider: str
+    duration_ms: float | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    total_tokens: int | None = None
+
+
+class ResponseValidationPayload(BaseEventPayload):
+    request_id: str
+    schema_name: str
+    is_valid: bool
+    error: str | None = None
+
+
+class ModelRetryTriggeredPayload(BaseEventPayload):
+    request_id: str
+    attempt: int
+    max_retries: int
+    reason: str
+
+
+class ModelExecutionFailedPayload(BaseEventPayload):
+    request_id: str
+    capability: str
+    model_id: str | None = None
+    provider: str | None = None
+    error_code: str
+    error_message: str
+
+
 # Allowlist mapping of EventType to typed payload model
 EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TASK_CREATED: TaskCreatedPayload,
@@ -191,6 +254,14 @@ EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TOOL_EXECUTION_STARTED: ToolExecutionPayload,
     EventTypes.TOOL_EXECUTION_COMPLETED: ToolExecutionPayload,
     EventTypes.TOOL_EXECUTION_FAILED: ToolExecutionPayload,
+    # Phase 1C
+    EventTypes.MODEL_REQUEST_INITIATED: ModelRequestInitiatedPayload,
+    EventTypes.MODEL_SELECTED: ModelSelectedPayload,
+    EventTypes.PROVIDER_INVOCATION_STARTED: ProviderInvocationPayload,
+    EventTypes.PROVIDER_INVOCATION_COMPLETED: ProviderInvocationPayload,
+    EventTypes.RESPONSE_VALIDATION_COMPLETED: ResponseValidationPayload,
+    EventTypes.MODEL_RETRY_TRIGGERED: ModelRetryTriggeredPayload,
+    EventTypes.MODEL_EXECUTION_FAILED: ModelExecutionFailedPayload,
 }
 
 PROHIBITED_KEY_PATTERNS = {
@@ -205,7 +276,7 @@ PROHIBITED_KEY_PATTERNS = {
 
 
 def sanitize_value(val: Any) -> Any:
-    """Recursively scrub sensitive keys and credentials in dictionaries and lists."""
+    """Recursively scrub sensitive keys and credentials in dictionaries, lists, and strings."""
     if isinstance(val, dict):
         sanitized: dict[str, Any] = {}
         for k, v in val.items():
@@ -216,6 +287,11 @@ def sanitize_value(val: Any) -> Any:
         return sanitized
     elif isinstance(val, list):
         return [sanitize_value(item) for item in val]
+    elif isinstance(val, str):
+        # Scrub embedded authorization tokens and credentials from error strings (Finding 1B-L02)
+        scrubbed = re.sub(r"(?i)bearer\s+[a-z0-9_.-]+", "Bearer [REDACTED]", val)
+        scrubbed = re.sub(r"(https?://)([^:]+):([^@]+)@", r"\1[USER]:[REDACTED]@", scrubbed)
+        return scrubbed
     return val
 
 

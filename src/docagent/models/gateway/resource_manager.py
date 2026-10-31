@@ -1,0 +1,120 @@
+"""DocAgent Model Resource Manager.
+
+Controls concurrency, memory resource heuristics, and timeouts tailored for
+Apple Silicon hardware (e.g. MacBook Air M5 with 16GB unified memory).
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from collections.abc import Generator
+from contextlib import contextmanager
+from threading import BoundedSemaphore, Lock
+from typing import Any
+
+from docagent.models.gateway.exceptions import ModelRateLimitError, ResourceExhaustionError
+from docagent.models.providers.base import BaseProviderAdapter, ProviderHealth
+from docagent.models.registry.models import ModelMetadata
+
+logger = logging.getLogger(__name__)
+
+
+class ResourceManager:
+    """Manages concurrency limits, resource heuristics, and health caching for model execution."""
+
+    def __init__(
+        self,
+        max_concurrent_requests: int = 2,
+        max_memory_threshold_mb: int = 12288,  # 12GB max out of 16GB unified memory
+        health_cache_ttl_seconds: float = 15.0,
+    ) -> None:
+        self.max_concurrent_requests = max_concurrent_requests
+        self.max_memory_threshold_mb = max_memory_threshold_mb
+        self.health_cache_ttl_seconds = health_cache_ttl_seconds
+
+        self._semaphore = BoundedSemaphore(value=max_concurrent_requests)
+        self._active_requests = 0
+        self._total_requests_served = 0
+        self._lock = Lock()
+
+        self._health_cache: dict[
+            str, tuple[float, ProviderHealth]
+        ] = {}  # provider -> (timestamp, health)
+
+    @property
+    def active_requests(self) -> int:
+        with self._lock:
+            return self._active_requests
+
+    @property
+    def total_requests_served(self) -> int:
+        with self._lock:
+            return self._total_requests_served
+
+    def get_cached_health(
+        self, provider_name: str, adapter: BaseProviderAdapter, force_refresh: bool = False
+    ) -> ProviderHealth:
+        """Return cached provider health if valid, or query adapter and update cache."""
+        now = time.perf_counter()
+        with self._lock:
+            cached = self._health_cache.get(provider_name.lower())
+            if cached and not force_refresh:
+                cached_time, health = cached
+                if (now - cached_time) < self.health_cache_ttl_seconds:
+                    return health
+
+        # Fetch fresh health outside lock to avoid blocking other threads
+        fresh_health = adapter.check_health()
+        with self._lock:
+            self._health_cache[provider_name.lower()] = (now, fresh_health)
+        return fresh_health
+
+    def clear_health_cache(self) -> None:
+        """Clear cached provider health entries."""
+        with self._lock:
+            self._health_cache.clear()
+
+    def check_resource_feasibility(self, model: ModelMetadata) -> None:
+        """Verify that executing this model does not violate system memory heuristics."""
+        req_vram = model.resource_requirements.estimated_vram_mb
+        if req_vram > self.max_memory_threshold_mb:
+            raise ResourceExhaustionError(
+                f"Model '{model.model_id}' requires ~{req_vram}MB VRAM, exceeding "
+                f"the configured Apple Silicon safety budget ({self.max_memory_threshold_mb}MB)."
+            )
+
+    @contextmanager
+    def acquire_execution_slot(
+        self, model: ModelMetadata, timeout_seconds: float = 5.0
+    ) -> Generator[None]:
+        """Context manager acquiring a bounded concurrency slot for model execution."""
+        self.check_resource_feasibility(model)
+
+        acquired = self._semaphore.acquire(timeout=timeout_seconds)
+        if not acquired:
+            raise ModelRateLimitError(
+                f"Maximum concurrent model executions ({self.max_concurrent_requests}) reached. "
+                "Request rejected to prevent Apple Silicon unified memory thrashing."
+            )
+
+        with self._lock:
+            self._active_requests += 1
+
+        try:
+            yield
+        finally:
+            self._semaphore.release()
+            with self._lock:
+                self._active_requests -= 1
+                self._total_requests_served += 1
+
+    def get_metrics(self) -> dict[str, Any]:
+        """Return operational resource utilization metrics."""
+        with self._lock:
+            return {
+                "max_concurrent_requests": self.max_concurrent_requests,
+                "active_concurrent_requests": self._active_requests,
+                "total_requests_served": self._total_requests_served,
+                "max_memory_budget_mb": self.max_memory_threshold_mb,
+            }

@@ -7,11 +7,56 @@ defaults:
   temperature: 0.1
   timeout_seconds: 60
 
+providers:
+  ollama:
+    type: "local_http"
+    base_url: "http://127.0.0.1:11434"
+    health_endpoint: "/api/tags"
+
+  mlx:
+    type: "local_metal"
+    runtime_package: "mlx-lm"
+    device: "apple_silicon_gpu"
+
+  mock:
+    type: "synthetic_test"
+    device: "cpu"
+
 capabilities:
   reasoning_general:
-    description: "General planning, document understanding, and synthesis"
+    description: "General planning, complex document reasoning, and synthesis"
     min_context_window: 8192
     required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+  general_reasoning:
+    description: "Multi-step reasoning, plan validation, and logic checking"
+    min_context_window: 8192
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+  classification:
+    description: "Document taxonomy classification, sentiment, and routing"
+    min_context_window: 4096
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-3B-Instruct-4bit"
+
+  summarisation:
+    description: "Executive summaries, key takeaways, and section reduction"
+    min_context_window: 8192
+    required_features: []
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:7b-instruct-q4_K_M"
@@ -25,22 +70,194 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:3b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-3B-Instruct-4bit"
+
+  structured_extraction:
+    description: "Strict schema extraction for financial ratios, entities, and tables"
+    min_context_window: 8192
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+  question_answering:
+    description: "Evidence-grounded question answering over document chunks"
+    min_context_window: 8192
+    required_features: []
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+  text_generation:
+    description: "Narrative drafting, report writing, and document compilation"
+    min_context_window: 8192
+    required_features: []
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
+
+  code_generation:
+    description: "Python transformation script generation and data verification code"
+    min_context_window: 8192
+    required_features: []
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5-coder:7b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-Coder-7B-Instruct-4bit"
 
   vision_layout:
-    description: "Visual layout inspection and scanned document analysis (Deferred)"
+    description: "Visual layout inspection and scanned document analysis"
     min_context_window: 8192
     required_features: ["image_input"]
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5-vl:3b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
 
-providers:
-  ollama:
-    type: "local_http"
-    base_url: "http://127.0.0.1:11434"
-    health_endpoint: "/api/tags"
+  vision:
+    description: "Multimodal image and page rendering analysis"
+    min_context_window: 8192
+    required_features: ["image_input"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5-vl:3b-instruct-q4_K_M"
+      - provider: "mlx"
+        model: "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
 
-  mlx:
-    type: "local_metal"
-    runtime_package: "mlx-lm"
-    device: "apple_silicon_gpu"
+  embeddings:
+    description: "Dense semantic vector representations for similarity search"
+    min_context_window: 2048
+    required_features: []
+    preferred_models:
+      - provider: "ollama"
+        model: "nomic-embed-text:v1.5"
+      - provider: "mlx"
+        model: "mlx-community/nomic-embed-text-v1.5"
+
+models:
+  - model_id: "qwen2.5:7b-instruct-q4_K_M"
+    provider: "ollama"
+    model_version: "q4_K_M"
+    is_local: true
+    capabilities:
+      - "general_reasoning"
+      - "reasoning_general"
+      - "structured_extraction"
+      - "summarisation"
+      - "question_answering"
+      - "text_generation"
+    context_window_tokens: 8192
+    supports_structured_output: true
+    supports_vision: false
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 4600
+      min_ram_mb: 8192
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 1
+      default_timeout_seconds: 60.0
+      max_output_tokens: 4096
+    priority_rank: 10
+    description: "Primary 7B general reasoning and structured extraction model"
+
+  - model_id: "qwen2.5:3b-instruct-q4_K_M"
+    provider: "ollama"
+    model_version: "q4_K_M"
+    is_local: true
+    capabilities:
+      - "classification"
+      - "fast_extraction"
+      - "structured_extraction"
+    context_window_tokens: 4096
+    supports_structured_output: true
+    supports_vision: false
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 2200
+      min_ram_mb: 4096
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 2
+      default_timeout_seconds: 30.0
+      max_output_tokens: 2048
+    priority_rank: 20
+    description: "Fast 3B model for classification and lightweight extraction"
+
+  - model_id: "qwen2.5-coder:7b-instruct-q4_K_M"
+    provider: "ollama"
+    model_version: "q4_K_M"
+    is_local: true
+    capabilities:
+      - "code_generation"
+    context_window_tokens: 8192
+    supports_structured_output: true
+    supports_vision: false
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 4600
+      min_ram_mb: 8192
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 1
+      default_timeout_seconds: 60.0
+      max_output_tokens: 4096
+    priority_rank: 10
+    description: "Specialized coding and script generation model"
+
+  - model_id: "qwen2.5-vl:3b-instruct-q4_K_M"
+    provider: "ollama"
+    model_version: "q4_K_M"
+    is_local: true
+    capabilities:
+      - "vision_layout"
+      - "vision"
+    context_window_tokens: 8192
+    supports_structured_output: true
+    supports_vision: true
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 2600
+      min_ram_mb: 8192
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 1
+      default_timeout_seconds: 90.0
+      max_output_tokens: 4096
+    priority_rank: 30
+    description: "Vision-language model for multimodal page inspection"
+
+  - model_id: "nomic-embed-text:v1.5"
+    provider: "ollama"
+    model_version: "v1.5"
+    is_local: true
+    capabilities:
+      - "embeddings"
+    context_window_tokens: 2048
+    supports_structured_output: false
+    supports_vision: false
+    supports_streaming: false
+    resource_requirements:
+      estimated_vram_mb: 600
+      min_ram_mb: 2048
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 4
+      default_timeout_seconds: 15.0
+      max_output_tokens: 768
+    priority_rank: 10
+    description: "Local embedding model for semantic retrieval"
