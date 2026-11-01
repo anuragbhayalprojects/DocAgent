@@ -68,7 +68,9 @@ class DocumentExtractionService:
         self.layout_analyzer = layout_analyzer or LayoutAnalyzer()
         self.table_extractor = table_extractor or RuleBasedTableExtractor()
         self.figure_extractor = figure_extractor or FigureExtractor(
-            artifacts_dir=Path(self.config.figures_dir)
+            artifacts_dir=Path(self.config.figures_dir),
+            max_dimension_pixels=self.config.max_figure_dimension_pixels,
+            max_figure_bytes=self.config.max_figure_bytes,
         )
 
         self.modality_detector = PDFModalityDetector()
@@ -193,7 +195,8 @@ class DocumentExtractionService:
         total_figures = sum(len(p.figures) for p in refined_pages)
 
         status = ExtractionStatus.SUCCESS
-        if has_partial_failures:
+        has_page_errors = any(len(p.errors) > 0 for p in refined_pages)
+        if has_partial_failures or has_page_errors:
             status = ExtractionStatus.PARTIAL if total_blocks > 0 else ExtractionStatus.FAILED
 
         result = DocumentExtractionResult(

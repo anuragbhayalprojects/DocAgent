@@ -96,3 +96,31 @@ def test_fallback_pure_python_parser(tmp_path: Path) -> None:
     assert len(page.blocks) >= 1
     assert "Fallback Extracted Text" in page.blocks[0].text
     assert page.blocks[0].extraction_method == ExtractionMethod.FALLBACK
+
+
+def test_fallback_stream_count_limit(tmp_path: Path) -> None:
+    """Verify fallback parser halts stream inspection when max_inspected_streams is reached."""
+    from docagent.document_intelligence.config import IngestionConfig
+
+    pdf_path = tmp_path / "stream_count.pdf"
+    create_structured_digital_pdf(pdf_path)
+
+    cfg = IngestionConfig(max_inspected_streams=1)
+    parser = NativePDFParser(force_fallback=True, config=cfg)
+    pages = parser.parse_document(pdf_path)
+    assert len(pages) == 2
+    assert any("Maximum stream inspection limit reached" in w for w in pages[0].warnings)
+
+
+def test_fallback_time_limit_reached(tmp_path: Path) -> None:
+    """Verify fallback parser halts stream inspection when time limit is exceeded."""
+    from docagent.document_intelligence.config import IngestionConfig
+
+    pdf_path = tmp_path / "time_limit.pdf"
+    create_structured_digital_pdf(pdf_path)
+
+    cfg = IngestionConfig(max_inspection_time_seconds=0.000001)
+    parser = NativePDFParser(force_fallback=True, config=cfg)
+    pages = parser.parse_document(pdf_path)
+    assert len(pages) == 2
+    assert any("Parsing inspection time limit reached" in w for w in pages[0].warnings)

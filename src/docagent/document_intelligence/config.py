@@ -63,6 +63,12 @@ class ExtractionConfig(BaseModel):
     )
     output_artifacts_dir: Path = Field(default=Path("data/artifacts/extractions"))
     figures_artifacts_dir: Path = Field(default=Path("data/artifacts/figures"))
+    max_figure_dimension_pixels: int = Field(
+        default=10000, gt=0, description="Maximum image width or height in pixels"
+    )
+    max_figure_bytes: int = Field(
+        default=26214400, gt=0, description="Maximum extracted figure file size in bytes (25MB)"
+    )
     tesseract_cmd: str | None = Field(default=None, description="Optional custom tesseract path")
     timeout_seconds: float = Field(default=60.0, gt=0.0)
 

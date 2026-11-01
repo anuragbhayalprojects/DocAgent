@@ -176,7 +176,24 @@ class OCRRouter:
             logger.warning(
                 "OCR failed for mixed page %d, returning native blocks only: %s", page_number, e
             )
-            return native_page
+            return ExtractedPage(
+                page_number=native_page.page_number,
+                width_pts=native_page.width_pts,
+                height_pts=native_page.height_pts,
+                rotation=native_page.rotation,
+                modality=DocumentModality.MIXED,
+                extraction_method=ExtractionMethod.HYBRID,
+                engine_name=f"{native_page.engine_name}+ocr_failed",
+                engine_version=native_page.engine_version,
+                blocks=native_page.blocks,
+                tables=native_page.tables,
+                figures=native_page.figures,
+                header_candidates=native_page.header_candidates,
+                footer_candidates=native_page.footer_candidates,
+                duration_ms=native_page.duration_ms,
+                warnings=list(native_page.warnings) + ["Hybrid OCR failed for raster regions"],
+                errors=list(native_page.errors) + [f"Hybrid OCR failed on page {page_number}: {e}"],
+            )
 
         # Merge blocks: keep all native blocks; append OCR blocks only if non-overlapping
         merged_blocks = list(native_page.blocks)

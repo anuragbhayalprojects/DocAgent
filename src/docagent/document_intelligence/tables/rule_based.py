@@ -19,6 +19,34 @@ from docagent.document_intelligence.extraction.models import (
 )
 from docagent.document_intelligence.tables.base import BaseTableExtractor
 
+_NUMERIC_PATTERN = re.compile(
+    r"^[+-]?\s*[\$€£¥₹]?\s*(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?\s*%?$"
+)
+
+
+def sanitize_csv_cell(value: str) -> str:
+    """Sanitize untrusted cell values to prevent CSV formula injection (DDE).
+
+    If the value begins with formula-triggering characters ('=', '@', '|', '+', '-')
+    and is not a legitimate numeric or currency literal, it is prefixed with a single
+    apostrophe (') to neutralize formula execution in spreadsheet software.
+
+    Legitimate negative numbers (e.g., -100, -$1,234.56, -5.2%) are preserved as-is.
+    """
+    if not value:
+        return value
+    stripped = value.lstrip()
+    if not stripped:
+        return value
+    first_char = stripped[0]
+    if first_char in ("=", "@", "|"):
+        return f"'{value}"
+    if first_char in ("+", "-"):
+        if _NUMERIC_PATTERN.match(stripped):
+            return value
+        return f"'{value}"
+    return value
+
 
 class RuleBasedTableExtractor(BaseTableExtractor):
     """Rule-based tabular layout detector and cell grid builder."""
@@ -133,7 +161,7 @@ class RuleBasedTableExtractor(BaseTableExtractor):
 
             for c_idx in range(max_cols):
                 cell_text = row_parts[c_idx] if c_idx < len(row_parts) else ""
-                row_cells.append(cell_text)
+                row_cells.append(sanitize_csv_cell(cell_text))
 
                 cell_x_left = block.bbox.l + (c_idx * col_width_pts)
                 cell_x_right = cell_x_left + col_width_pts
@@ -264,7 +292,7 @@ class RuleBasedTableExtractor(BaseTableExtractor):
                 csv_line: list[str] = []
                 for c_idx, cell_block in enumerate(row_blocks):
                     cell_text = cell_block.text.strip()
-                    csv_line.append(cell_text)
+                    csv_line.append(sanitize_csv_cell(cell_text))
                     cells.append(
                         TableCell(
                             cell_id=f"{table_id}_r{r_idx}_c{c_idx}",
@@ -384,7 +412,7 @@ class RuleBasedTableExtractor(BaseTableExtractor):
 
                 for c_idx in range(max_cols):
                     cell_text = tokens[c_idx] if c_idx < len(tokens) else ""
-                    csv_line.append(cell_text)
+                    csv_line.append(sanitize_csv_cell(cell_text))
 
                     c_bbox = BoundingBox(
                         l=b.bbox.l + (c_idx * col_w),

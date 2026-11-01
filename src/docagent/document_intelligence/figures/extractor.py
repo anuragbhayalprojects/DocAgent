@@ -26,9 +26,16 @@ except ImportError:  # pragma: no cover
 class FigureExtractor:
     """Extracts embedded images and persists them to content-addressed storage."""
 
-    def __init__(self, artifacts_dir: Path | str = "data/artifacts/figures") -> None:
-        """Initialize figure extractor with target artifacts directory."""
+    def __init__(
+        self,
+        artifacts_dir: Path | str = "data/artifacts/figures",
+        max_dimension_pixels: int = 10000,
+        max_figure_bytes: int = 26214400,
+    ) -> None:
+        """Initialize figure extractor with target artifacts directory and bounds."""
         self.artifacts_dir = Path(artifacts_dir)
+        self.max_dimension_pixels = max_dimension_pixels
+        self.max_figure_bytes = max_figure_bytes
 
     def extract_figures_from_pdf_page(
         self,
@@ -106,7 +113,59 @@ class FigureExtractor:
 
                 try:
                     width_px, height_px = obj.get_px_size()
+                    # Validate dimension bounds before reading full stream
+                    if (width_px and width_px > self.max_dimension_pixels) or (
+                        height_px and height_px > self.max_dimension_pixels
+                    ):
+                        logger.warning(
+                            "Figure %d on page %d dimensions (%sx%s) exceed limit of %d px",
+                            obj_idx,
+                            page_number,
+                            width_px,
+                            height_px,
+                            self.max_dimension_pixels,
+                        )
+                        figures.append(
+                            ExtractedFigure(
+                                figure_id=f"fig_{page_number}_{obj_idx}_{uuid.uuid4().hex[:6]}",
+                                page_number=page_number,
+                                figure_type=FigureType.IMAGE,
+                                bbox=bbox,
+                                artifact_path=None,
+                                width_px=width_px,
+                                height_px=height_px,
+                                is_embedded_image=True,
+                                extraction_method="dimension_limit_exceeded",
+                                confidence=0.0,
+                            )
+                        )
+                        continue
+
                     raw_data = obj.get_data()
+                    if len(raw_data) > self.max_figure_bytes:
+                        logger.warning(
+                            "Figure %d on page %d size (%d bytes) exceeds limit of %d bytes",
+                            obj_idx,
+                            page_number,
+                            len(raw_data),
+                            self.max_figure_bytes,
+                        )
+                        figures.append(
+                            ExtractedFigure(
+                                figure_id=f"fig_{page_number}_{obj_idx}_{uuid.uuid4().hex[:6]}",
+                                page_number=page_number,
+                                figure_type=FigureType.IMAGE,
+                                bbox=bbox,
+                                artifact_path=None,
+                                width_px=width_px,
+                                height_px=height_px,
+                                is_embedded_image=True,
+                                extraction_method="size_limit_exceeded",
+                                confidence=0.0,
+                            )
+                        )
+                        continue
+
                     filters = obj.get_filters()
 
                     if any("DCTDecode" in str(f) for f in filters) or raw_data.startswith(
@@ -179,6 +238,12 @@ class FigureExtractor:
         Returns:
             ExtractedFigure referencing the stored content-addressed artifact.
         """
+        if len(image_bytes) > self.max_figure_bytes:
+            raise ValueError(
+                f"Image bytes size ({len(image_bytes)} bytes) exceeds maximum allowable limit of "
+                f"{self.max_figure_bytes} bytes"
+            )
+
         sha256_hex = hashlib.sha256(image_bytes).hexdigest()
         rel_path = self._store_artifact(image_bytes, sha256_hex, image_format)
 

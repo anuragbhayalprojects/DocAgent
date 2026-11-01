@@ -7,6 +7,8 @@ import time
 import uuid
 from pathlib import Path
 
+from docagent.agent_governance.autonomy import validate_workspace_path
+from docagent.document_intelligence.config import IngestionConfig, load_ingestion_config
 from docagent.document_intelligence.extraction.models import (
     BlockType,
     BoundingBox,
@@ -17,6 +19,7 @@ from docagent.document_intelligence.extraction.models import (
     ExtractionMethod,
     FigureType,
 )
+from docagent.document_intelligence.identification.modality import _decompress_bounded
 from docagent.document_intelligence.identification.models import DocumentModality
 from docagent.document_intelligence.parsing.base import BaseDocumentParser
 
@@ -26,8 +29,13 @@ logger = logging.getLogger(__name__)
 class NativePDFParser(BaseDocumentParser):
     """Parses digital vector PDFs into structured blocks, spans, bboxes, and figures."""
 
-    def __init__(self, force_fallback: bool = False) -> None:
+    def __init__(
+        self,
+        force_fallback: bool = False,
+        config: IngestionConfig | None = None,
+    ) -> None:
         self.force_fallback = force_fallback
+        self.config = config or load_ingestion_config()
 
     def parse_document(self, path: Path | str, **kwargs: object) -> list[ExtractedPage]:
         """Parse all pages of the target PDF."""
@@ -170,11 +178,25 @@ class NativePDFParser(BaseDocumentParser):
         return extracted_pages
 
     def _parse_with_pure_python(self, pdf_path: Path) -> list[ExtractedPage]:
-        """Deterministic pure-Python ISO 32000-1 content-stream parser fallback."""
-        import zlib
-
+        """Pure-Python ISO 32000-1 content-stream parser fallback with bounded resources."""
         start_time = time.perf_counter()
-        raw_bytes = pdf_path.read_bytes()
+
+        # Enforce workspace path containment
+        if not validate_workspace_path(str(pdf_path)):
+            raise PermissionError(f"PDF path violates workspace containment boundaries: {pdf_path}")
+
+        # Bounded single-pass file reading
+        max_file_size = self.config.max_file_size_bytes
+        try:
+            with pdf_path.open("rb") as f:
+                raw_bytes = f.read(max_file_size + 1)
+        except OSError as e:
+            raise FileNotFoundError(f"Cannot read PDF file: {e}") from e
+
+        if len(raw_bytes) > max_file_size:
+            raise ValueError(
+                f"PDF file size ({len(raw_bytes)} bytes) exceeds limit of {max_file_size} bytes"
+            )
 
         # Find page bodies
         page_chunks = [
@@ -186,16 +208,45 @@ class NativePDFParser(BaseDocumentParser):
         if not page_chunks:
             page_chunks = [raw_bytes]
 
-        # Extract and decompress all content streams in the PDF
+        # Extract and decompress content streams with cumulative budget & per-stream bounds
+        max_stream_bytes = self.config.max_decompressed_stream_bytes
+        max_cumulative_bytes = self.config.max_cumulative_decompressed_bytes
+        max_streams = self.config.max_inspected_streams
+        max_time = self.config.max_inspection_time_seconds
+
         stream_chunks: list[bytes] = []
+        cumulative_decompressed = 0
+        streams_inspected = 0
+        warnings: list[str] = []
+
         for sm in re.finditer(rb"stream[\r\n]+(.*?)[\r\n]+endstream", raw_bytes, re.DOTALL):
+            if streams_inspected >= max_streams:
+                warnings.append("Maximum stream inspection limit reached")
+                break
+            if (time.perf_counter() - start_time) > max_time:
+                warnings.append("Parsing inspection time limit reached")
+                break
+
             data = sm.group(1)
-            # Try decompressing in case of FlateDecode
-            try:
-                decompressed = zlib.decompress(data)
+            remaining_budget = max(0, max_cumulative_bytes - cumulative_decompressed)
+            if remaining_budget <= 0:
+                warnings.append("Cumulative decompression budget exhausted")
+                break
+
+            effective_limit = min(max_stream_bytes, remaining_budget)
+            decompressed, was_truncated, err = _decompress_bounded(
+                data, max_decompressed_bytes=effective_limit
+            )
+            if decompressed is not None:
                 stream_chunks.append(decompressed)
-            except Exception:
-                stream_chunks.append(data)
+                cumulative_decompressed += len(decompressed)
+                streams_inspected += 1
+                if was_truncated:
+                    warnings.append("Stream exceeded decompression limit (truncated)")
+            else:
+                # Raw/uncompressed stream fallback up to effective_limit
+                stream_chunks.append(data[:effective_limit])
+                streams_inspected += 1
 
         # Also search raw bytes if stream extraction yields nothing
         all_content = b"\n".join(stream_chunks) if stream_chunks else raw_bytes
@@ -293,6 +344,7 @@ class NativePDFParser(BaseDocumentParser):
                     header_candidates=header_candidates,
                     footer_candidates=footer_candidates,
                     duration_ms=duration_ms,
+                    warnings=list(warnings),
                 )
             )
 

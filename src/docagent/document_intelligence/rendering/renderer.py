@@ -1,5 +1,6 @@
 """PDF Page Rendering Engine with Streaming and Configurable DPI Controls."""
 
+import contextlib
 import logging
 import time
 from collections.abc import Generator
@@ -79,40 +80,58 @@ class PDFRenderer:
         img_filename = f"{src.stem}_p{page_number}_{effective_dpi}dpi.ppm"
         img_path = out_dir / img_filename
 
-        # Render page
-        # Attempt pypdfium2 if available in environment
-        rendered_via_adapter = False
+        # Render page via pypdfium2 raw bitmap buffer directly to binary PPM
+        doc = None
+        bitmap = None
+        actual_w = width_px
+        actual_h = height_px
         try:
             import pypdfium2 as pdfium
 
-            pdf = pdfium.PdfDocument(str(src))
-            page = pdf.get_page(page_idx)
+            doc = pdfium.PdfDocument(str(src))
+            page = doc.get_page(page_idx)
             scale = effective_dpi / 72.0
-            image = page.render(scale=scale).to_pil()
-            img_png = out_dir / f"{src.stem}_p{page_number}_{effective_dpi}dpi.png"
-            image.save(str(img_png))
-            img_path = img_png
-            rendered_via_adapter = True
-        except ImportError:
-            pass
-        except Exception as e:
-            logger.debug("pypdfium2 render failed, using deterministic binary fallback: %s", e)
+            # rev_byteorder=True switches default BGR to standard RGB order
+            bitmap = page.render(scale=scale, rev_byteorder=True)
+            actual_w = bitmap.width
+            actual_h = bitmap.height
+            stride = bitmap.stride
+            raw_bytes = bytes(bitmap.buffer)
+            row_len = actual_w * 3
 
-        if not rendered_via_adapter:
-            # Deterministic pure binary PPM raster generation (P6 binary PPM format)
-            # Portable PixMap (PPM) is a zero-dependency standard binary image format
-            # Supported natively by macOS Preview, ImageMagick, OpenCV, Pillow, web converters
-            self._write_binary_ppm(img_path, width_px, height_px, page_info.modality.value)
+            if stride == row_len:
+                rgb_data = raw_bytes
+            else:
+                rgb_data = b"".join(
+                    raw_bytes[y * stride : y * stride + row_len] for y in range(actual_h)
+                )
+
+            header = f"P6\n{actual_w} {actual_h}\n255\n".encode("ascii")
+            tmp_img_path = out_dir / f".tmp_{img_filename}"
+            tmp_img_path.write_bytes(header + rgb_data)
+            tmp_img_path.replace(img_path)
+        except ImportError as e:
+            raise PDFRenderingError("pypdfium2 is required for PDF page rendering") from e
+        except Exception as e:
+            logger.error("PDF page rendering failed for %s p%d: %s", src.name, page_number, e)
+            raise PDFRenderingError(f"PDF rendering failed for page {page_number}: {e}") from e
+        finally:
+            if bitmap is not None:
+                with contextlib.suppress(Exception):
+                    bitmap.close()
+            if doc is not None:
+                with contextlib.suppress(Exception):
+                    doc.close()
 
         duration_ms = (time.perf_counter() - start_time) * 1000.0
         file_size = img_path.stat().st_size
 
         return RenderedPage(
             page_number=page_number,
-            width_px=width_px,
-            height_px=height_px,
+            width_px=actual_w,
+            height_px=actual_h,
             dpi=effective_dpi,
-            image_format=img_path.suffix.lstrip("."),
+            image_format="ppm",
             image_path=img_path,
             file_size_bytes=file_size,
             render_duration_ms=duration_ms,
@@ -134,15 +153,3 @@ class PDFRenderer:
 
         for p in range(start_page, effective_end + 1):
             yield self.render_page(pdf_path, page_number=p, dpi=dpi, output_dir=output_dir)
-
-    def _write_binary_ppm(self, target_path: Path, width: int, height: int, label: str) -> None:
-        """Write a valid binary PPM (P6) raster image to target_path."""
-        # P6 header: "P6\n<width> <height>\n255\n"
-        # Background: white (255, 255, 255)
-        header = f"P6\n{width} {height}\n255\n".encode("ascii")
-        with target_path.open("wb") as f:
-            f.write(header)
-            # Write raster scanlines in chunks (white background with slight margin tint)
-            row_bytes = b"\xff\xff\xff" * width
-            for _ in range(height):
-                f.write(row_bytes)

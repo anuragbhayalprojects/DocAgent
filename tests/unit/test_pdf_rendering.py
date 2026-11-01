@@ -83,9 +83,10 @@ def test_render_pages_stream(tmp_path: Path) -> None:
     assert p1.width_px == 612
     assert p1.height_px == 792
 
+    # Page 2 has /Rotate 90, so actual rendered dimensions are 842x595
     assert p2.page_number == 2
-    assert p2.width_px == 595
-    assert p2.height_px == 842
+    assert p2.width_px == 842
+    assert p2.height_px == 595
 
 
 def test_render_pdf_page_tool(tmp_path: Path) -> None:

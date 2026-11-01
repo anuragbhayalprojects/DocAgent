@@ -471,3 +471,66 @@ def create_structured_digital_pdf(output_path: Path) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(pdf_bytes)
     return output_path
+
+
+def create_scanned_pdf_with_text(
+    output_path: Path, text: str = "DOCAGENT OCR ACCEPTANCE TEST 2026"
+) -> Path:
+    """Generate a pure SCANNED PDF with rasterized text and no native fonts/text operators."""
+    import tempfile
+
+    import pypdfium2 as pdfium
+
+    with tempfile.TemporaryDirectory() as td:
+        dig_pdf = Path(td) / "temp_digital.pdf"
+        create_minimal_digital_pdf(dig_pdf, text=text)
+        doc = pdfium.PdfDocument(dig_pdf)
+        p0 = doc.get_page(0)
+        bm = p0.render(scale=1.0, rev_byteorder=True)
+        w, h, stride = bm.width, bm.height, bm.stride
+        raw_b = bytes(bm.buffer)
+        row_l = w * 3
+        rgb = (
+            raw_b
+            if stride == row_l
+            else b"".join(raw_b[y * stride : y * stride + row_l] for y in range(h))
+        )
+        bm.close()
+        doc.close()
+
+    pdf_bytes = bytearray()
+    pdf_bytes.extend(b"%PDF-1.4\n")
+    o1 = len(pdf_bytes)
+    pdf_bytes.extend(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+    o2 = len(pdf_bytes)
+    pdf_bytes.extend(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n")
+    o3 = len(pdf_bytes)
+    pdf_bytes.extend(
+        f"3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {w} {h}] "
+        f"/Resources << /XObject << /Im1 4 0 R >> >> /Contents 5 0 R >>\nendobj\n".encode("ascii")
+    )
+    o4 = len(pdf_bytes)
+    pdf_bytes.extend(
+        f"4 0 obj\n<< /Type /XObject /Subtype /Image /Width {w} /Height {h} "
+        f"/ColorSpace /DeviceRGB /BitsPerComponent 8 /Length {len(rgb)} >>\nstream\n".encode(
+            "ascii"
+        )
+    )
+    pdf_bytes.extend(rgb)
+    pdf_bytes.extend(b"\nendstream\nendobj\n")
+    stream_content = f"q {w} 0 0 {h} 0 0 cm /Im1 Do Q\n".encode("ascii")
+    o5 = len(pdf_bytes)
+    pdf_bytes.extend(f"5 0 obj\n<< /Length {len(stream_content)} >>\nstream\n".encode("ascii"))
+    pdf_bytes.extend(stream_content)
+    pdf_bytes.extend(b"endstream\nendobj\n")
+    xref = len(pdf_bytes)
+    pdf_bytes.extend(b"xref\n0 6\n0000000000 65535 f \n")
+    for off in (o1, o2, o3, o4, o5):
+        pdf_bytes.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    pdf_bytes.extend(
+        f"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode("ascii")
+    )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(pdf_bytes)
+    return output_path
