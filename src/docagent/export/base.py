@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
+import re
 import tempfile
 import uuid
 from abc import ABC, abstractmethod
@@ -35,6 +35,23 @@ class ExportFormat(StrEnum):
     PDF = "pdf"
 
 
+class ExportOptions(BaseModel):
+    """Configuration options for report deliverable export."""
+
+    model_config = ConfigDict(frozen=True)
+
+    overwrite: bool = Field(
+        default=False, description="Whether to overwrite existing destination file"
+    )
+    include_tables: bool = Field(default=True, description="Whether to include tabular data")
+    include_findings: bool = Field(default=True, description="Whether to include findings")
+    include_citations: bool = Field(default=True, description="Whether to include citations")
+    table_id: str | None = Field(default=None, description="Optional single table ID to filter")
+    extra: dict[str, Any] = Field(
+        default_factory=dict, description="Format-specific adapter options"
+    )
+
+
 class ExportResult(BaseModel):
     """Result artifact metadata returned after successful export."""
 
@@ -50,12 +67,71 @@ class ExportResult(BaseModel):
     metadata: dict[str, Any] = Field(default_factory=dict, description="Additional export details")
 
 
-def sanitize_for_spreadsheet(val: Any) -> Any:
-    """Sanitize strings against CSV/XLSX formula injection (CSV Injection / DDE).
+_STRICT_NUMERIC_RE = re.compile(
+    r"""
+    ^
+    # Optional leading accounting opening parenthesis
+    (?P<open_paren>\()?
+    \s*
+    # Optional sign 1
+    (?P<sign1>[+-])?
+    \s*
+    # Optional currency prefix (symbol or 3-letter ISO code / abbreviation)
+    (?P<curr_pre>(?:[\$€£¥₹]|(?:Rs\.?|INR|USD|EUR|GBP)\b))?
+    \s*
+    # Optional sign 2 (e.g. $ -100 or - $100)
+    (?P<sign2>[+-])?
+    \s*
+    # Numeric portion
+    (?P<number>
+        \d+(?:\.\d+)?                            # Plain integer/decimal
+        |
+        \d{1,3}(?:,\d{3})+(?:\.\d+)?             # Western 3-digit comma grouping
+        |
+        \d{1,3}(?:,\d{2})*(?:,\d{3})+(?:\.\d+)?  # South Asian / Indian 2-digit comma grouping
+    )
+    \s*
+    # Optional currency suffix
+    (?P<curr_suf>(?:[\$€£¥₹]|(?:Rs\.?|INR|USD|EUR|GBP)\b))?
+    \s*
+    # Optional percentage sign
+    (?P<percent>%)?
+    \s*
+    # Matching accounting closing parenthesis if open paren present
+    (?(open_paren)\))
+    $
+    """,
+    re.VERBOSE | re.IGNORECASE,
+)
 
-    Prepends an apostrophe (') to any text value that begins with characters
-    that trigger formula interpretation in Excel, LibreOffice, or Google Sheets
-    (=, +, -, @, \\t, \\r).
+
+def is_strictly_numeric_string(val: str) -> bool:
+    """Validate whether an input string is strictly a recognized numeric or financial figure.
+
+    Distinguishes legitimate numbers (including negative numbers and accounting parentheses)
+    from untrusted text or executable formula triggers.
+    """
+    s = val.strip()
+    if not s:
+        return False
+    m = _STRICT_NUMERIC_RE.match(s)
+    if not m:
+        return False
+    # Prohibit conflicting dual signs (e.g. "+-100" or "--100")
+    if m.group("sign1") and m.group("sign2"):
+        return False
+    # Prohibit dual prefix and suffix currencies
+    return not (m.group("curr_pre") and m.group("curr_suf"))
+
+
+def sanitize_for_spreadsheet(val: Any) -> Any:
+    """Sanitize values against CSV/XLSX formula injection (CSV Injection / CWE-1236 / DDE).
+
+    Neutralizes untrusted strings that begin with formula execution triggers
+    (=, +, -, @, \\t, \\r, \\n) even when preceded by leading whitespace.
+    Distinguishes strictly recognized legitimate numbers, negative values,
+    percentages, and currency strings, preserving their numeric representation
+    without prepending escaping single quotes.
     """
     if val is None:
         return ""
@@ -66,9 +142,21 @@ def sanitize_for_spreadsheet(val: Any) -> Any:
     if not s:
         return ""
 
-    # Formula trigger characters
-    if s[0] in ("=", "+", "-", "@", "\t", "\r"):
-        # Prepend single quote escape
+    # Control characters at the beginning of cell are unsafe formula/layout triggers
+    if s[0] in ("\t", "\r", "\n"):
+        return f"'{s}"
+
+    # Inspect the first non-space character to prevent leading-whitespace formula bypasses
+    s_lstrip = s.lstrip(" ")
+    if not s_lstrip:
+        return s
+
+    # Formula trigger characters in Excel, LibreOffice, and Google Sheets
+    if s_lstrip[0] in ("=", "+", "-", "@", "\t", "\r"):
+        # For negative numbers, distinguish strictly legitimate numeric/financial representations
+        if s_lstrip[0] == "-" and is_strictly_numeric_string(s_lstrip):
+            return s
+        # Prepend single quote escape to untrusted formula triggers
         return f"'{s}"
 
     return s
@@ -86,8 +174,19 @@ def compute_file_sha256(path: Path) -> str:
 def atomic_export_write(
     target_path: Path,
     write_fn: Callable[[Path], None],
+    *,
+    overwrite: bool = False,
 ) -> tuple[int, str]:
-    """Execute write operation atomically using a temporary file and atomic rename.
+    """Execute write operation atomically using a temporary file and safe promotion.
+
+    Implements a strict, cross-platform no-clobber guarantee when overwrite=False,
+    preventing concurrent exports or pre-existing files from being silently replaced.
+
+    Parameters:
+        target_path: Intended final destination path within the workspace.
+        write_fn: Callback taking temporary Path and performing write operations.
+        overwrite: When False, raises FileExistsError if target_path already exists.
+            When True, atomically replaces target_path.
 
     Returns:
         tuple[file_size_bytes, content_hash_sha256]
@@ -98,6 +197,12 @@ def atomic_export_write(
             f"Export target path '{target_path}' violates workspace boundary constraints"
         )
 
+    # 1. Pre-write existence check (and symlink check)
+    if not overwrite and (target_path.exists() or target_path.is_symlink()):
+        raise FileExistsError(
+            f"Export target path '{target_path}' already exists and overwrite is False"
+        )
+
     target_path.parent.mkdir(parents=True, exist_ok=True)
     tmp_fd, tmp_path_str = tempfile.mkstemp(prefix="export_atomic_", dir=str(target_path.parent))
     os.close(tmp_fd)
@@ -105,12 +210,29 @@ def atomic_export_write(
 
     try:
         write_fn(tmp_path)
-        # Flush and sync
         file_size = tmp_path.stat().st_size
         content_hash = compute_file_sha256(tmp_path)
 
-        # Atomic rename/replace
-        shutil.move(str(tmp_path), str(target_path))
+        if not overwrite:
+            # Atomic no-clobber promotion to avoid TOCTOU race condition
+            try:
+                os.link(str(tmp_path), str(target_path))
+                tmp_path.unlink()
+            except FileExistsError:
+                raise FileExistsError(
+                    f"Export target path '{target_path}' already exists and overwrite is False"
+                ) from None
+            except OSError:
+                # Fallback for filesystems that do not support hardlinks
+                if target_path.exists() or target_path.is_symlink():
+                    raise FileExistsError(
+                        f"Export target path '{target_path}' already exists and overwrite is False"
+                    ) from None
+                os.replace(str(tmp_path), str(target_path))
+        else:
+            # Atomic replace
+            os.replace(str(tmp_path), str(target_path))
+
         return file_size, content_hash
     except Exception:
         if tmp_path.exists():
@@ -132,7 +254,7 @@ class BaseExportAdapter(ABC):
         self,
         report: GeneratedReport,
         output_path: Path,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
         """Export the generated report to the designated output path."""
         ...

@@ -11,6 +11,7 @@ from typing import Any
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
     atomic_export_write,
 )
@@ -28,10 +29,16 @@ class MarkdownExportAdapter(BaseExportAdapter):
         self,
         report: GeneratedReport,
         output_path: Path,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
-        options = options or {}
-        include_toc = options.get("include_toc", True)
+        overwrite = False
+        include_toc = True
+        if isinstance(options, ExportOptions):
+            overwrite = options.overwrite
+            include_toc = bool(options.extra.get("include_toc", True))
+        elif isinstance(options, dict):
+            overwrite = bool(options.get("overwrite", False))
+            include_toc = options.get("include_toc", True)
 
         lines: list[str] = []
 
@@ -142,7 +149,7 @@ class MarkdownExportAdapter(BaseExportAdapter):
         def write_file(dest: Path) -> None:
             dest.write_text(md_content, encoding="utf-8")
 
-        file_size, content_hash = atomic_export_write(output_path, write_file)
+        file_size, content_hash = atomic_export_write(output_path, write_file, overwrite=overwrite)
 
         return ExportResult(
             export_id=self._generate_export_id(),

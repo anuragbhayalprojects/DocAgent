@@ -13,6 +13,7 @@ from typing import Any
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
 )
 from docagent.reporting.models import GeneratedReport
@@ -31,7 +32,7 @@ class PDFExportAdapter(BaseExportAdapter):
         self,
         report: GeneratedReport,
         output_path: Path,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
         raise NotImplementedError(
             "Direct PDF export adapter is scheduled for follow-on implementation (ADR-0025). "

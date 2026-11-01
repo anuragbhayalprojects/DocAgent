@@ -39,6 +39,9 @@ class TransformDocumentInput(BaseModel):
     output_path: str | None = Field(
         default=None, description="Optional path to write transformed deliverable"
     )
+    overwrite: bool = Field(
+        default=False, description="Whether to overwrite existing output_path if it exists"
+    )
 
 
 class TransformDocumentTool(BaseTool):
@@ -91,7 +94,9 @@ class TransformDocumentTool(BaseTool):
                         encoding="utf-8",
                     )
 
-            atomic_export_write(out_p, write_transformed)
+            atomic_export_write(
+                out_p, write_transformed, overwrite=bool(parameters.get("overwrite", False))
+            )
             written_path = str(out_p)
 
         return {

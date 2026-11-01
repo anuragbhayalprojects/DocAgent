@@ -12,6 +12,7 @@ from typing import Any
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
     atomic_export_write,
 )
@@ -29,11 +30,19 @@ class JSONExportAdapter(BaseExportAdapter):
         self,
         report: GeneratedReport,
         output_path: Path,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
-        options = options or {}
-        indent = options.get("indent", 2)
-        ensure_ascii = options.get("ensure_ascii", False)
+        overwrite = False
+        indent = 2
+        ensure_ascii = False
+        if isinstance(options, ExportOptions):
+            overwrite = options.overwrite
+            indent = int(options.extra.get("indent", 2))
+            ensure_ascii = bool(options.extra.get("ensure_ascii", False))
+        elif isinstance(options, dict):
+            overwrite = bool(options.get("overwrite", False))
+            indent = options.get("indent", 2)
+            ensure_ascii = options.get("ensure_ascii", False)
 
         def write_file(dest: Path) -> None:
             data = report.model_dump(mode="json")
@@ -42,7 +51,7 @@ class JSONExportAdapter(BaseExportAdapter):
                 encoding="utf-8",
             )
 
-        file_size, content_hash = atomic_export_write(output_path, write_file)
+        file_size, content_hash = atomic_export_write(output_path, write_file, overwrite=overwrite)
 
         return ExportResult(
             export_id=self._generate_export_id(),

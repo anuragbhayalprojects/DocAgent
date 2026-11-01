@@ -7,8 +7,10 @@ and unified ExportManager for generating JSON, Markdown, CSV, XLSX, and DOCX rep
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
     atomic_export_write,
+    is_strictly_numeric_string,
     sanitize_for_spreadsheet,
 )
 from docagent.export.csv_adapter import CSVExportAdapter
@@ -26,11 +28,13 @@ __all__ = [
     "ExportError",
     "ExportFormat",
     "ExportManager",
+    "ExportOptions",
     "ExportResult",
     "JSONExportAdapter",
     "MarkdownExportAdapter",
     "PDFExportAdapter",
     "XLSXExportAdapter",
     "atomic_export_write",
+    "is_strictly_numeric_string",
     "sanitize_for_spreadsheet",
 ]

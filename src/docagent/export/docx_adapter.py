@@ -12,6 +12,7 @@ from typing import Any
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
     atomic_export_write,
 )
@@ -31,7 +32,7 @@ class DOCXExportAdapter(BaseExportAdapter):
         self,
         report: GeneratedReport,
         output_path: Path,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
         try:
             import docx
@@ -189,7 +190,13 @@ class DOCXExportAdapter(BaseExportAdapter):
 
             doc.save(str(dest))
 
-        file_size, content_hash = atomic_export_write(output_path, write_file)
+        overwrite = False
+        if isinstance(options, ExportOptions):
+            overwrite = options.overwrite
+        elif isinstance(options, dict):
+            overwrite = bool(options.get("overwrite", False))
+
+        file_size, content_hash = atomic_export_write(output_path, write_file, overwrite=overwrite)
 
         return ExportResult(
             export_id=self._generate_export_id(),

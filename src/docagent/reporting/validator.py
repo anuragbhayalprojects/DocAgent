@@ -1,7 +1,21 @@
 """Report Deliverable Validator for DocAgent (Phase 2D).
 
 Validates generated report deliverables against template specifications,
-structural integrity rules, citation grounding, and tabular constraints.
+structural integrity rules, citation field presence, and tabular constraints.
+
+Validation Scope & Boundaries:
+    ReportValidator operates on GeneratedReport deliverable artifacts and evaluates:
+    1. Report structure validation (sections present, ordering >= 1, required content).
+    2. Report schema validation (field types, IDs, mandatory metadata).
+    3. Content completeness validation (non-empty required section text, tabular alignments).
+    4. Evidence-reference field validation (presence and syntax of citation reference strings).
+
+    Explicit Boundaries (Excluded / Deferred):
+    5. Source-CDO repository grounding: Checking whether cited element IDs exist in the
+       underlying source CDO is validated during CDO construction and Agent Core retrieval;
+       ReportValidator operates standalone on deliverable models without a database handle.
+    6. Semantic correctness: Verifying factual or accounting validity of claims is deferred
+       to Phase 3 analytical verification skills.
 """
 
 from __future__ import annotations
@@ -20,7 +34,7 @@ class ReportValidationError(Exception):
 
 
 class ReportValidator:
-    """Validates GeneratedReport instances prior to export."""
+    """Validates GeneratedReport deliverable instances prior to export."""
 
     def __init__(self) -> None:
         pass
@@ -31,7 +45,11 @@ class ReportValidator:
         template: ReportTemplate | None = None,
         raise_on_error: bool = False,
     ) -> dict[str, Any]:
-        """Validate structural completeness, section requirements, and citation grounding."""
+        """Validate deliverable structure, schema completeness, and citation field presence.
+
+        Verifies deliverable structural completeness and evidence reference field formatting.
+        Does NOT query external CDO databases for factual grounding or semantic truth.
+        """
         errors: list[str] = []
         warnings: list[str] = []
         checks_passed = 0
@@ -122,7 +140,7 @@ class ReportValidator:
                             f"does not match headers count ({col_len})"
                         )
 
-        # 4. Citation Grounding Check
+        # 4. Evidence-Reference Field Validation (Field Presence & Page Number Checks)
         for cit in report.citations:
             if not cit.evidence_ref or not cit.evidence_ref.strip():
                 errors.append(f"Citation '{cit.citation_id}' has empty evidence_ref")

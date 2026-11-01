@@ -647,6 +647,16 @@ class ReportBuilder:
         limitations: list[str] | None,
         options: dict[str, Any],
     ) -> GeneratedReport:
+        """Compile multi-document structural comparison report.
+
+        Scope & Operational Boundaries:
+            - Evaluates structural differences (document scopes, page length delta,
+              table count delta, table dimensional inventory, and section structures).
+            - Explicitly does NOT perform deep semantic line-item reconciliation,
+              automated cross-period currency conversion, or metric re-alignment.
+            - Semantic line-item matching and cross-document reconciliation are
+              scheduled for Phase 3 analytical skills.
+        """
         sections: list[ReportSection] = []
         tables: list[ReportTable] = self._extract_report_tables(cdos)
         findings: list[ReportFinding] = self._extract_report_findings(cdos)
@@ -735,9 +745,22 @@ class ReportBuilder:
         synth_lines = [
             "### Comparative Synthesis & Limitations",
             "",
-            "- Multi-document alignments assume consistent reporting standards and "
-            "terminology across inputs.",
-            "- Variations in visual layout or OCR fidelity may impact automated delta comparisons.",
+            (
+                "- Multi-document comparison evaluates structural variance "
+                "(page deltas, table counts, inventory)."
+            ),
+            (
+                "- Structural alignment is not equivalent to validated financial "
+                "or semantic line-item reconciliation."
+            ),
+            (
+                "- Automated cross-document entity matching, currency normalization, "
+                "and period reconciliation are deferred to Phase 3 analytical skills."
+            ),
+            (
+                "- Variations in visual layout, reporting standards, or OCR fidelity "
+                "may impact comparative alignment."
+            ),
         ]
         sections.append(
             ReportSection(

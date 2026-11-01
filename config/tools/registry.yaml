@@ -132,7 +132,7 @@ tools:
     name: "export_report"
     category: "document_tools"
     autonomy_level: "level_1"
-    description: "Exports generated reports to JSON, Markdown, CSV, XLSX, or DOCX formats with formula injection defense and atomic writing."
+    description: "Exports generated reports to JSON, Markdown, CSV, XLSX, or DOCX formats with formula injection defense and safe atomic overwrite controls."
     timeout_seconds: 60
     read_only: false
     execution_mode: "SUBPROCESS_ISOLATED"
@@ -141,7 +141,7 @@ tools:
     name: "validate_report_deliverable"
     category: "document_tools"
     autonomy_level: "level_1"
-    description: "Validates pre-export report structure and post-export deliverable integrity, citation grounding, and workspace containment."
+    description: "Validates pre-export report structure, deliverable schema, section completeness, citation reference field presence, and workspace containment."
     timeout_seconds: 20
     read_only: true
     execution_mode: "SUBPROCESS_ISOLATED"

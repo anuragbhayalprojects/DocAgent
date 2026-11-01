@@ -13,6 +13,7 @@ from typing import Any
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
     atomic_export_write,
     sanitize_for_spreadsheet,
@@ -20,6 +21,20 @@ from docagent.export.base import (
 from docagent.reporting.models import GeneratedReport
 
 logger = logging.getLogger(__name__)
+
+
+def _format_cell_value(val: Any) -> Any:
+    """Format cell value for XLSX, preserving typed numbers and converting clean numeric strings."""
+    sanitized = sanitize_for_spreadsheet(val)
+    if isinstance(sanitized, str) and not sanitized.startswith("'"):
+        clean = sanitized.strip().replace(",", "")
+        try:
+            if "." in clean:
+                return float(clean)
+            return int(clean)
+        except ValueError:
+            pass
+    return sanitized
 
 
 class XLSXExportAdapter(BaseExportAdapter):
@@ -33,7 +48,7 @@ class XLSXExportAdapter(BaseExportAdapter):
         self,
         report: GeneratedReport,
         output_path: Path,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
         try:
             import openpyxl
@@ -201,7 +216,7 @@ class XLSXExportAdapter(BaseExportAdapter):
                         cell.border = thin_border
 
                 for row in tbl.rows:
-                    tbl_ws.append([sanitize_for_spreadsheet(c) for c in row])
+                    tbl_ws.append([_format_cell_value(c) for c in row])
                     r_row = tbl_ws.max_row
                     for c_idx in range(1, len(row) + 1):
                         cell = tbl_ws.cell(row=r_row, column=c_idx)
@@ -257,7 +272,13 @@ class XLSXExportAdapter(BaseExportAdapter):
 
             wb.save(dest)
 
-        file_size, content_hash = atomic_export_write(output_path, write_file)
+        overwrite = False
+        if isinstance(options, ExportOptions):
+            overwrite = options.overwrite
+        elif isinstance(options, dict):
+            overwrite = bool(options.get("overwrite", False))
+
+        file_size, content_hash = atomic_export_write(output_path, write_file, overwrite=overwrite)
 
         return ExportResult(
             export_id=self._generate_export_id(),

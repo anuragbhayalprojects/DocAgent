@@ -48,7 +48,9 @@ def test_formula_injection_defense() -> None:
     # Test formula trigger characters
     assert sanitize_for_spreadsheet("=SUM(A1:A10)") == "'=SUM(A1:A10)"
     assert sanitize_for_spreadsheet("+12345") == "'+12345"
-    assert sanitize_for_spreadsheet("-500") == "'-500"
+    assert sanitize_for_spreadsheet("-500") == "-500"  # Remediated: 2D-L01 legitimate negative
+    assert sanitize_for_spreadsheet("-2+3") == "'-2+3"  # Arithmetic formula trigger
+    assert sanitize_for_spreadsheet(" =1+1") == "' =1+1"  # Remediated: 2D-M01 leading space formula
     assert sanitize_for_spreadsheet("@cmd|' /C calc'!A0") == "'@cmd|' /C calc'!A0"
     assert sanitize_for_spreadsheet("\tTabbedVal") == "'\tTabbedVal"
     assert sanitize_for_spreadsheet("\rReturnVal") == "'\rReturnVal"

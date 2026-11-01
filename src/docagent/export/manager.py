@@ -14,6 +14,7 @@ from docagent.agent_governance.autonomy import validate_workspace_path
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
 )
 from docagent.export.csv_adapter import CSVExportAdapter
@@ -45,7 +46,12 @@ class ExportManager:
     def get_adapter(self, export_format: ExportFormat | str) -> BaseExportAdapter:
         """Retrieve adapter for specified format."""
         if isinstance(export_format, str):
-            export_format = ExportFormat(export_format.lower())
+            try:
+                export_format = ExportFormat(export_format.lower())
+            except ValueError:
+                raise KeyError(
+                    f"No export adapter registered for format '{export_format}'"
+                ) from None
 
         if export_format not in self._adapters:
             raise KeyError(f"No export adapter registered for format '{export_format.value}'")
@@ -56,15 +62,27 @@ class ExportManager:
         report: GeneratedReport,
         format: ExportFormat | str,
         output_path: Path | str,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
-        """Export report deliverable to output path with security and integrity checks."""
+        """Export report deliverable with security, overwrite and integrity checks."""
         dest_path = Path(output_path).resolve()
 
         # Enforce workspace containment
         if not validate_workspace_path(str(dest_path), is_output=True):
             raise PermissionError(
                 f"Export destination path '{dest_path}' violates workspace boundary containment"
+            )
+
+        # Enforce safe overwrite behavior
+        overwrite = False
+        if isinstance(options, ExportOptions):
+            overwrite = options.overwrite
+        elif isinstance(options, dict):
+            overwrite = bool(options.get("overwrite", False))
+
+        if not overwrite and (dest_path.exists() or dest_path.is_symlink()):
+            raise FileExistsError(
+                f"Export destination path '{dest_path}' already exists and overwrite is False"
             )
 
         adapter = self.get_adapter(format)

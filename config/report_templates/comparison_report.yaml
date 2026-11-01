@@ -1,7 +1,7 @@
 name: "comparison_report"
 version: "1.0.0"
 report_type: "comparison_report"
-description: "Comparative analysis across documents, periods, or sections."
+description: "Comparative structural analysis across documents, periods, or sections."
 sections:
   - id: "comparison_scope"
     title: "Comparison Scope & Subject Documents"
@@ -18,7 +18,7 @@ sections:
     element_types:
       - "variance"
       - "findings"
-    description: "Discrepancies, delta values, and structural variance."
+    description: "Structural variance, page deltas, and table count differences."
   - id: "tabular_comparisons"
     title: "Comparative Tabular Metrics"
     order: 3
@@ -26,7 +26,7 @@ sections:
     element_types:
       - "tables"
       - "metrics"
-    description: "Side-by-side table comparisons and numeric trends."
+    description: "Structural inventory of collated tables and dimensions across documents."
   - id: "synthesis_and_limitations"
     title: "Comparative Synthesis & Limitations"
     order: 4
@@ -34,8 +34,10 @@ sections:
     element_types:
       - "limitations"
       - "citations"
-    description: "Synthesis, alignment confidence, and comparative limitations."
+    description: "Comparative synthesis, structural scope limitations, and boundaries."
 default_limitations:
-  - "Comparison reliability depends on structural alignment of the input documents."
+  - "Comparison analysis is strictly structural (document scope, page/table deltas, table inventory); it is not equivalent to semantic line-item or financial reconciliation."
+  - "Automated cross-document line-item matching, currency conversion, and unit normalization are scheduled for Phase 3 analytical skills."
+  - "Comparison reliability depends on structural alignment and OCR fidelity of the input documents."
 options:
   tolerance_threshold: 0.01

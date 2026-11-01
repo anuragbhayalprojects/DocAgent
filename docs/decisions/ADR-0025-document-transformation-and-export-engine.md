@@ -16,14 +16,17 @@ Key architectural and governance principles:
      - `extraction_report`: Technical inventory of extracted tables, blocks, figures, entities, and quality metrics.
      - `findings_report`: Synthesized quantitative metrics, named entities, and complete evidence audit trails.
      - `analytical_report`: Deep analytical breakdown, structural themes, cross-table metrics, and explicit analytical boundaries.
-     - `comparison_report`: Multi-document comparative scope, variance metrics, cross-document tabular reconciliations, and alignment limitations.
+     - `comparison_report`: Multi-document structural comparative scope, page/table deltas, and table inventories. Note: Multi-document comparison is strictly structural; semantic line-item reconciliation across fiscal periods, currency normalisation, and ratio reconciliations are explicitly deferred to Phase 3 analytical skills.
    - Template schemas specify section titles, required vs. optional sections, element types, and ordering.
-3. **Mandatory Spreadsheet Formula Injection Defense (CWE-1236 / DDE):**
-   - Spreadsheet applications (Excel, Google Sheets, LibreOffice Calc) automatically interpret cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` as formulas or shell execution commands.
-   - All string outputs exported to CSV or XLSX must pass through `sanitize_for_spreadsheet()`, escaping formula triggers by prepending an apostrophe (`'`).
-4. **Workspace Path Containment and Atomic File Delivery (ADR-0008, ADR-0017):**
+3. **Spreadsheet Formula Injection Defense and Numeric Preservation (CWE-1236 / DDE):**
+   - Spreadsheet applications (Excel, Google Sheets, LibreOffice Calc) automatically interpret cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` as formulas or shell execution commands, even when preceded by leading whitespace.
+   - All string outputs exported to CSV or XLSX pass through `sanitize_for_spreadsheet()`.
+   - Strictly recognized numeric strings (e.g. `-1250000`, `-0.25`, negative percentages `-12.5%`, Indian comma grouping `-12,34,567.89`, currency figures `-$1,234.56`, and accounting negatives `(100.50)`) are recognized via strict syntax validation and preserved without text-escaping quotes.
+   - Untrusted strings containing formula triggers (including after leading whitespace) are neutralized by prepending an apostrophe (`'`).
+4. **Workspace Path Containment, Safe Overwrite, and Atomic File Delivery (ADR-0008, ADR-0017):**
    - All export file operations enforce workspace boundary containment via `validate_workspace_path(path, is_output=True)`. Deliverable exports attempting to write to unauthorized paths (e.g. `/tmp`, `..`) are rejected with `PermissionError`.
-   - Exports are written atomically: files are staged in a temporary file in the destination directory, synced, hashed via SHA-256, and atomically renamed.
+   - Explicit safe overwrite control: `overwrite: bool = False` is enforced by default across `ExportOptions`, `atomic_export_write()`, and `ExportManager`. Destination files cannot be silently overwritten; pre-existing targets raise structured `FileExistsError` unless `overwrite=True` is explicitly specified.
+   - Exports are written atomically: files are staged in a temporary file in the destination directory, synced, hashed via SHA-256, and promoted via cross-platform atomic no-clobber linking (`os.link`) or replacement (`os.replace`). Temporary files are guaranteed cleaned up on failure.
 5. **Permissive Licensing and Follow-On Strategy:**
    - Deliverable exports utilize permissively licensed libraries: `openpyxl` (MIT) for XLSX and `python-docx` (MIT) for DOCX.
    - Direct high-fidelity PDF typesetting (which requires heavyweight headless browsers or complex native rendering binaries) is formally documented as a follow-on adapter; users are directed to DOCX or Markdown.
@@ -38,11 +41,11 @@ Key architectural and governance principles:
    - Implement `ReportType`, `ReportSection`, `ReportTable`, `ReportFinding`, `ReportCitation`, `ReportMetadata`, and `GeneratedReport` in `src/docagent/reporting/models.py`.
    - Implement `SectionTemplate`, `ReportTemplate`, and `TemplateRegistry` in `src/docagent/reporting/templates.py`, loading templates from `config/report_templates/*.yaml` with built-in fallbacks.
    - Implement `ReportBuilder` in `src/docagent/reporting/builder.py`, generating the 5 report types.
-   - Implement `ReportValidator` in `src/docagent/reporting/validator.py`, checking section presence, table sanity, citation grounding, and format compliance.
+   - Implement `ReportValidator` in `src/docagent/reporting/validator.py`, checking deliverable structure, schema completeness, and citation reference syntax. (Note: CDO ground-truth repository verification is enforced during CDO validation in Phase 2C, and semantic factuality checking is deferred to Phase 3 analytical skills).
 3. **Multi-Format Export Engine:**
-   - Implement `BaseExportAdapter`, `ExportFormat`, `ExportResult`, `sanitize_for_spreadsheet()`, and `atomic_export_write()` in `src/docagent/export/base.py`.
+   - Implement `BaseExportAdapter`, `ExportFormat`, `ExportOptions`, `ExportResult`, `is_strictly_numeric_string()`, `sanitize_for_spreadsheet()`, and `atomic_export_write()` in `src/docagent/export/base.py`.
    - Implement adapters: `JSONExportAdapter`, `MarkdownExportAdapter`, `CSVExportAdapter`, `XLSXExportAdapter`, `DOCXExportAdapter`, and `PDFExportAdapter` (contract/stub).
-   - Implement `ExportManager` in `src/docagent/export/manager.py` coordinating adapters, validation, and post-export file verification.
+   - Implement `ExportManager` in `src/docagent/export/manager.py` coordinating adapters, validation, overwrite protection, and post-export file verification.
 4. **Governed Tools:**
    - Expose 4 governed tools in `src/docagent/document_intelligence/tools/`:
      - `TransformDocumentTool` (`transform_document`)

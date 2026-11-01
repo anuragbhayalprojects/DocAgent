@@ -13,6 +13,7 @@ from typing import Any
 from docagent.export.base import (
     BaseExportAdapter,
     ExportFormat,
+    ExportOptions,
     ExportResult,
     atomic_export_write,
     sanitize_for_spreadsheet,
@@ -31,10 +32,19 @@ class CSVExportAdapter(BaseExportAdapter):
         self,
         report: GeneratedReport,
         output_path: Path,
-        options: dict[str, Any] | None = None,
+        options: dict[str, Any] | ExportOptions | None = None,
     ) -> ExportResult:
-        options = options or {}
-        export_target = options.get("target", "tables_or_findings")
+        overwrite = False
+        target_table_id = None
+        export_target = "tables_or_findings"
+        if isinstance(options, ExportOptions):
+            overwrite = options.overwrite
+            target_table_id = options.table_id
+            export_target = str(options.extra.get("target", "tables_or_findings"))
+        elif isinstance(options, dict):
+            overwrite = bool(options.get("overwrite", False))
+            target_table_id = options.get("table_id")
+            export_target = options.get("target", "tables_or_findings")
 
         def write_file(dest: Path) -> None:
             with open(dest, "w", newline="", encoding="utf-8") as csvfile:
@@ -79,7 +89,6 @@ class CSVExportAdapter(BaseExportAdapter):
                         )
                 else:
                     # Export tables
-                    target_table_id = options.get("table_id")
                     selected_tables = (
                         [t for t in report.tables if t.table_id == target_table_id]
                         if target_table_id
@@ -97,7 +106,7 @@ class CSVExportAdapter(BaseExportAdapter):
                         for row in tbl.rows:
                             writer.writerow([sanitize_for_spreadsheet(c) for c in row])
 
-        file_size, content_hash = atomic_export_write(output_path, write_file)
+        file_size, content_hash = atomic_export_write(output_path, write_file, overwrite=overwrite)
 
         return ExportResult(
             export_id=self._generate_export_id(),

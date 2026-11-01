@@ -24,6 +24,9 @@ class ExportReportInput(BaseModel):
         ..., description="Target deliverable format: json, markdown, csv, xlsx, docx"
     )
     output_path: str = Field(..., description="Destination file path within workspace")
+    overwrite: bool = Field(
+        default=False, description="Whether to overwrite destination file if it already exists"
+    )
     options: dict[str, Any] | None = Field(
         default=None, description="Format-specific export options"
     )
@@ -63,7 +66,9 @@ class ExportReportTool(BaseTool):
             raise ValueError("Parameter 'output_path' is required")
 
         dest_path = Path(output_path_str)
-        options = parameters.get("options") or {}
+        options = dict(parameters.get("options") or {})
+        if "overwrite" not in options:
+            options["overwrite"] = bool(parameters.get("overwrite", False))
 
         result: ExportResult = self.manager.export(
             report=report,
