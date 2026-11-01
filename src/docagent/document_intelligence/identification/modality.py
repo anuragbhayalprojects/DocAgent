@@ -8,6 +8,7 @@ MIXED, or UNKNOWN modalities with bounded decompression and resource enforcement
 import contextlib
 import logging
 import re
+import time
 import zlib
 from pathlib import Path
 
@@ -84,18 +85,27 @@ class PDFModalityDetector:
                 error_message=f"Path is not a regular file: {pdf_path}",
             )
 
+        cfg = load_ingestion_config()
+        limit_bytes = max_file_size_bytes or cfg.max_file_size_bytes
+        stream_limit_bytes = max_decompressed_stream_bytes or cfg.max_decompressed_stream_bytes
+        cumulative_decompressed_budget = cfg.max_cumulative_decompressed_bytes
+        max_inspected_streams = cfg.max_inspected_streams
+        max_inspection_time_seconds = cfg.max_inspection_time_seconds
+
+        # Single-pass bounded reading from open file descriptor (Section 5.2)
         try:
-            file_size = pdf_path.stat().st_size
+            with pdf_path.open("rb") as f:
+                content = f.read(limit_bytes + 1)
         except OSError as e:
             return DocumentIdentificationResult(
                 detected_format="pdf",
                 mime_type="application/pdf",
                 is_valid_format=False,
                 is_readable=False,
-                error_message=f"Cannot stat PDF file: {e}",
+                error_message=f"Cannot read PDF file: {e}",
             )
 
-        if file_size == 0:
+        if not content:
             return DocumentIdentificationResult(
                 detected_format="unknown",
                 mime_type="application/octet-stream",
@@ -104,32 +114,14 @@ class PDFModalityDetector:
                 error_message="File is empty (0 bytes)",
             )
 
-        cfg = load_ingestion_config()
-        limit_bytes = max_file_size_bytes or cfg.max_file_size_bytes
-        stream_limit_bytes = max_decompressed_stream_bytes or cfg.max_decompressed_stream_bytes
-
         # Enforce bounded file reading (2A-L03)
-        if file_size > limit_bytes:
+        if len(content) > limit_bytes:
             return DocumentIdentificationResult(
                 detected_format="pdf",
                 mime_type="application/pdf",
                 is_valid_format=False,
                 is_readable=False,
-                error_message=(
-                    f"File size ({file_size} bytes) exceeds maximum allowable limit of "
-                    f"{limit_bytes} bytes"
-                ),
-            )
-
-        try:
-            content = pdf_path.read_bytes()
-        except OSError as e:
-            return DocumentIdentificationResult(
-                detected_format="pdf",
-                mime_type="application/pdf",
-                is_valid_format=False,
-                is_readable=False,
-                error_message=f"Cannot read PDF file: {e}",
+                error_message=(f"File size exceeds maximum allowable limit of {limit_bytes} bytes"),
             )
 
         # PDF header magic byte check
@@ -218,6 +210,10 @@ class PDFModalityDetector:
         has_any_scanned = False
         has_any_mixed = False
 
+        cumulative_decompressed_bytes = 0
+        total_streams_inspected = 0
+        inspection_start_time = time.perf_counter()
+
         for idx, page_body in enumerate(page_chunks, start=1):
             width = 612.0
             height = 792.0
@@ -294,6 +290,14 @@ class PDFModalityDetector:
 
             # Inspect each content stream with bounded decompression
             for cid in content_ids:
+                if total_streams_inspected >= max_inspected_streams:
+                    page_notes.append("Cumulative inspected streams budget reached")
+                    break
+
+                if time.perf_counter() - inspection_start_time > max_inspection_time_seconds:
+                    page_notes.append("Cumulative inspection time budget reached")
+                    break
+
                 stream_pat = re.compile(
                     rb"^"
                     + re.escape(cid)
@@ -313,20 +317,34 @@ class PDFModalityDetector:
                 if filter_match:
                     filter_val = filter_match.group(1)
                     if b"FlateDecode" in filter_val or b"/Fl" in filter_val:
-                        decompressed, was_truncated, err = _decompress_bounded(
-                            raw_stream_bytes, max_decompressed_bytes=stream_limit_bytes
+                        remaining_budget = max(
+                            0, cumulative_decompressed_budget - cumulative_decompressed_bytes
                         )
-                        if decompressed is not None:
-                            effective_stream = decompressed
-                            if was_truncated:
-                                page_notes.append("Stream exceeded decompression limit (truncated)")
+                        if remaining_budget <= 0:
+                            page_notes.append("Cumulative decompressed stream budget reached")
+                            effective_stream = b""
                         else:
-                            page_notes.append(f"Decompression error: {err}")
+                            effective_limit = min(stream_limit_bytes, remaining_budget)
+                            decompressed, was_truncated, err = _decompress_bounded(
+                                raw_stream_bytes, max_decompressed_bytes=effective_limit
+                            )
+                            if decompressed is not None:
+                                effective_stream = decompressed
+                                cumulative_decompressed_bytes += len(decompressed)
+                                total_streams_inspected += 1
+                                if was_truncated:
+                                    page_notes.append(
+                                        "Stream exceeded decompression limit (truncated)"
+                                    )
+                            else:
+                                page_notes.append(f"Decompression error: {err}")
                     else:
                         has_unsupported_filters = True
                         filter_name = filter_val.decode("latin1", errors="replace")
                         page_notes.append(f"Unsupported stream filter: {filter_name}")
                         effective_stream = b""
+                else:
+                    total_streams_inspected += 1
 
                 # Inspect stream text operators
                 if cls.TEXT_OP_PATTERN.search(effective_stream):

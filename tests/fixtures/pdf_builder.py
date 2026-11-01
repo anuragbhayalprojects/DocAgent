@@ -391,3 +391,83 @@ def create_empty_content_page_pdf(output_path: Path) -> Path:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_bytes(pdf)
     return output_path
+
+
+def create_structured_digital_pdf(output_path: Path) -> Path:
+    """Generate a multi-page PDF with headers, headings, paragraphs, tables, and footers."""
+    # Page 1 text stream
+    p1_stream = (
+        b"BT\n/F1 10 Tf\n50 750 Td\n(DocAgent Architecture Report) Tj\nET\n"
+        b"BT\n/F1 16 Tf\n50 700 Td\n(1. Overview) Tj\nET\n"
+        b"BT\n/F1 10 Tf\n50 660 Td\n"
+        b"(This is the primary overview paragraph for the document intelligence platform.) Tj\nET\n"
+        b"BT\n/F1 10 Tf\n50 580 Td\n(Quarter       Revenue       Expenses) Tj\nET\n"
+        b"BT\n/F1 10 Tf\n50 560 Td\n(Q1            1000          750) Tj\nET\n"
+        b"BT\n/F1 10 Tf\n50 540 Td\n(Q2            1200          800) Tj\nET\n"
+        b"BT\n/F1 9 Tf\n280 40 Td\n(Page 1 of 2) Tj\nET\n"
+    )
+
+    # Page 2 text stream
+    p2_stream = (
+        b"BT\n/F1 10 Tf\n50 750 Td\n(DocAgent Architecture Report) Tj\nET\n"
+        b"BT\n/F1 16 Tf\n50 700 Td\n(2. Technical Performance) Tj\nET\n"
+        b"BT\n/F1 10 Tf\n50 660 Td\n"
+        b"(Second page body text evaluating throughput and latency.) Tj\nET\n"
+        b"BT\n/F1 9 Tf\n280 40 Td\n(Page 2 of 2) Tj\nET\n"
+    )
+
+    pdf_bytes = bytearray()
+    pdf_bytes.extend(b"%PDF-1.4\n")
+
+    o1 = len(pdf_bytes)
+    pdf_bytes.extend(b"1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n")
+
+    o2 = len(pdf_bytes)
+    pdf_bytes.extend(b"2 0 obj\n<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 >>\nendobj\n")
+
+    # Page 1
+    o3 = len(pdf_bytes)
+    pdf_bytes.extend(
+        b"3 0 obj\n"
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 5 0 R /Resources << /Font << /F1 7 0 R >> >> >>\n"
+        b"endobj\n"
+    )
+
+    # Page 2
+    o4 = len(pdf_bytes)
+    pdf_bytes.extend(
+        b"4 0 obj\n"
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
+        b"/Contents 6 0 R /Resources << /Font << /F1 7 0 R >> >> >>\n"
+        b"endobj\n"
+    )
+
+    # Stream 1
+    o5 = len(pdf_bytes)
+    pdf_bytes.extend(f"5 0 obj\n<< /Length {len(p1_stream)} >>\nstream\n".encode("ascii"))
+    pdf_bytes.extend(p1_stream)
+    pdf_bytes.extend(b"\nendstream\nendobj\n")
+
+    # Stream 2
+    o6 = len(pdf_bytes)
+    pdf_bytes.extend(f"6 0 obj\n<< /Length {len(p2_stream)} >>\nstream\n".encode("ascii"))
+    pdf_bytes.extend(p2_stream)
+    pdf_bytes.extend(b"\nendstream\nendobj\n")
+
+    # Font
+    o7 = len(pdf_bytes)
+    pdf_bytes.extend(b"7 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n")
+
+    xref_pos = len(pdf_bytes)
+    pdf_bytes.extend(b"xref\n0 8\n0000000000 65535 f \n")
+    for off in (o1, o2, o3, o4, o5, o6, o7):
+        pdf_bytes.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+
+    pdf_bytes.extend(
+        f"trailer\n<< /Size 8 /Root 1 0 R >>\nstartxref\n{xref_pos}\n%%EOF\n".encode("ascii")
+    )
+
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_bytes(pdf_bytes)
+    return output_path

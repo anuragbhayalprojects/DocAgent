@@ -28,6 +28,7 @@ from docagent.agent_core.domain import (
     TaskStatus,
 )
 from docagent.persistence.repository import (
+    DocumentExtractionRecord,
     DocumentJobRecord,
     DocumentRepository,
     TaskRepository,
@@ -156,6 +157,24 @@ CREATE TABLE IF NOT EXISTS document_jobs (
 
 CREATE INDEX IF NOT EXISTS idx_document_jobs_doc_id ON document_jobs(document_id);
 CREATE INDEX IF NOT EXISTS idx_document_jobs_status ON document_jobs(status);
+
+CREATE TABLE IF NOT EXISTS document_extractions (
+    extraction_id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL,
+    file_hash TEXT NOT NULL,
+    schema_version TEXT NOT NULL DEFAULT '1.0.0',
+    status TEXT NOT NULL,
+    page_count INTEGER NOT NULL,
+    total_blocks INTEGER NOT NULL,
+    total_tables INTEGER NOT NULL,
+    total_figures INTEGER NOT NULL,
+    artifact_path TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_document_extractions_doc_id ON document_extractions(document_id);
+CREATE INDEX IF NOT EXISTS idx_document_extractions_hash ON document_extractions(file_hash);
 """
 
 
@@ -883,4 +902,98 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             conn.execute(
                 f"UPDATE document_jobs SET {', '.join(updates)} WHERE job_id = ?",
                 params,
+            )
+
+    def save_document_extraction(self, extraction: DocumentExtractionRecord) -> None:
+        """Persist or update document extraction summary record."""
+        created = extraction.created_at or datetime.now(UTC).isoformat()
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO document_extractions (
+                    extraction_id, document_id, file_hash, schema_version, status,
+                    page_count, total_blocks, total_tables, total_figures,
+                    artifact_path, metadata_json, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(extraction_id) DO UPDATE SET
+                    status=excluded.status,
+                    page_count=excluded.page_count,
+                    total_blocks=excluded.total_blocks,
+                    total_tables=excluded.total_tables,
+                    total_figures=excluded.total_figures,
+                    artifact_path=excluded.artifact_path,
+                    metadata_json=excluded.metadata_json;
+                """,
+                (
+                    extraction.extraction_id,
+                    extraction.document_id,
+                    extraction.file_hash,
+                    extraction.schema_version,
+                    extraction.status,
+                    extraction.page_count,
+                    extraction.total_blocks,
+                    extraction.total_tables,
+                    extraction.total_figures,
+                    extraction.artifact_path,
+                    extraction.metadata_json,
+                    created,
+                ),
+            )
+
+    def get_document_extraction(self, extraction_id: str) -> DocumentExtractionRecord | None:
+        """Retrieve extraction record by extraction_id."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM document_extractions WHERE extraction_id = ?",
+                (extraction_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return DocumentExtractionRecord(
+                extraction_id=row["extraction_id"],
+                document_id=row["document_id"],
+                file_hash=row["file_hash"],
+                schema_version=row["schema_version"],
+                status=row["status"],
+                page_count=row["page_count"],
+                total_blocks=row["total_blocks"],
+                total_tables=row["total_tables"],
+                total_figures=row["total_figures"],
+                artifact_path=row["artifact_path"],
+                metadata_json=row["metadata_json"],
+                created_at=row["created_at"],
+            )
+
+    def get_document_extraction_by_doc_id(
+        self, document_id: str
+    ) -> DocumentExtractionRecord | None:
+        """Retrieve extraction record by document_id."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT * FROM document_extractions
+                WHERE document_id = ?
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (document_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return DocumentExtractionRecord(
+                extraction_id=row["extraction_id"],
+                document_id=row["document_id"],
+                file_hash=row["file_hash"],
+                schema_version=row["schema_version"],
+                status=row["status"],
+                page_count=row["page_count"],
+                total_blocks=row["total_blocks"],
+                total_tables=row["total_tables"],
+                total_figures=row["total_figures"],
+                artifact_path=row["artifact_path"],
+                metadata_json=row["metadata_json"],
+                created_at=row["created_at"],
             )

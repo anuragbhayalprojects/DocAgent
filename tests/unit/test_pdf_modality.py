@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import pytest
 from tests.fixtures.pdf_builder import (
     create_empty_content_page_pdf,
     create_encrypted_pdf,
@@ -230,4 +231,28 @@ def test_decompressed_stream_limit_exceeded(tmp_path: Path) -> None:
     # Stream decompression exceeded limit, so truncated note is recorded
     assert any(
         "exceeded decompression limit" in note for p in res.pages for note in p.inspection_notes
+    )
+
+
+def test_cumulative_decompression_budget_enforced(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Verify document-wide cumulative decompression budget limits further decompression (5.1)."""
+    from docagent.document_intelligence.config import IngestionConfig
+
+    # Set cumulative budget to 10 bytes
+    monkeypatch.setattr(
+        "docagent.document_intelligence.identification.modality.load_ingestion_config",
+        lambda: IngestionConfig(
+            max_cumulative_decompressed_bytes=10, max_decompressed_stream_bytes=5
+        ),
+    )
+
+    pdf_path = create_flate_compressed_digital_pdf(tmp_path / "flate.pdf")
+    res = PDFModalityDetector.inspect_pdf(pdf_path)
+    assert res.is_valid_format is True
+    assert any(
+        "decompression limit" in note or "budget reached" in note
+        for p in res.pages
+        for note in p.inspection_notes
     )

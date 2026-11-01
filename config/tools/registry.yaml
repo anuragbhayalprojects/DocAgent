@@ -56,6 +56,15 @@ tools:
     read_only: true
     execution_mode: "SUBPROCESS_ISOLATED"
 
+  extract_document:
+    name: "extract_document"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Executes end-to-end document extraction: native parsing, OCR routing, layout analysis, table extraction, and figure extraction into versioned artifacts."
+    timeout_seconds: 60
+    read_only: false
+    execution_mode: "SUBPROCESS_ISOLATED"
+
   calculate_financial_ratios:
     name: "calculate_financial_ratios"
     category: "calculation_tools"

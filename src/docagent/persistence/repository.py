@@ -189,3 +189,52 @@ class DocumentRepository(ABC):
     ) -> None:
         """Update status and stage of a document processing job."""
         ...
+
+    @abstractmethod
+    def save_document_extraction(self, extraction: "DocumentExtractionRecord") -> None:
+        """Persist or update document extraction summary record."""
+        ...
+
+    @abstractmethod
+    def get_document_extraction(self, extraction_id: str) -> "DocumentExtractionRecord | None":
+        """Retrieve extraction record by extraction_id."""
+        ...
+
+    @abstractmethod
+    def get_document_extraction_by_doc_id(
+        self, document_id: str
+    ) -> "DocumentExtractionRecord | None":
+        """Retrieve extraction record by document_id."""
+        ...
+
+
+class DocumentExtractionRecord:
+    """Record linking a document extraction artifact with its summary metadata."""
+
+    def __init__(
+        self,
+        extraction_id: str,
+        document_id: str,
+        file_hash: str,
+        schema_version: str,
+        status: str,
+        page_count: int,
+        total_blocks: int,
+        total_tables: int,
+        total_figures: int,
+        artifact_path: str,
+        metadata_json: str = "{}",
+        created_at: str | None = None,
+    ) -> None:
+        self.extraction_id = extraction_id
+        self.document_id = document_id
+        self.file_hash = file_hash
+        self.schema_version = schema_version
+        self.status = status
+        self.page_count = page_count
+        self.total_blocks = total_blocks
+        self.total_tables = total_tables
+        self.total_figures = total_figures
+        self.artifact_path = artifact_path
+        self.metadata_json = metadata_json
+        self.created_at = created_at

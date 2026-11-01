@@ -71,6 +71,14 @@ class EventTypes:
     SUBPROCESS_STEP_STARTED = "SUBPROCESS_STEP_STARTED"
     SUBPROCESS_STEP_TERMINATED = "SUBPROCESS_STEP_TERMINATED"
 
+    # Phase 2B: Parsing, OCR & Layout Telemetry
+    DOCUMENT_PARSED = "DOCUMENT_PARSED"
+    PAGE_OCR_COMPLETED = "PAGE_OCR_COMPLETED"
+    TABLES_EXTRACTED = "TABLES_EXTRACTED"
+    FIGURES_EXTRACTED = "FIGURES_EXTRACTED"
+    DOCUMENT_EXTRACTION_COMPLETED = "DOCUMENT_EXTRACTION_COMPLETED"
+    DOCUMENT_EXTRACTION_FAILED = "DOCUMENT_EXTRACTION_FAILED"
+
 
 # --- Typed Event Payload Allowlist Models ---
 
@@ -279,6 +287,49 @@ class SubprocessStepTerminatedPayload(BaseEventPayload):
     duration_ms: float
 
 
+# Phase 2B: Parsing, OCR & Layout Payload Models
+
+
+class DocumentParsedPayload(BaseEventPayload):
+    document_id: str
+    page_count: int
+    block_count: int
+    duration_ms: float
+    method: str
+
+
+class PageOCRCompletedPayload(BaseEventPayload):
+    document_id: str
+    page_number: int
+    word_count: int
+    mean_confidence: float | None = None
+    duration_ms: float
+
+
+class TablesExtractedPayload(BaseEventPayload):
+    document_id: str
+    table_count: int
+    page_numbers: list[int] = Field(default_factory=list)
+    method: str
+
+
+class FiguresExtractedPayload(BaseEventPayload):
+    document_id: str
+    figure_count: int
+    image_count: int
+    chart_count: int
+
+
+class DocumentExtractionCompletedPayload(BaseEventPayload):
+    document_id: str
+    status: str
+    page_count: int
+    total_blocks: int
+    total_tables: int
+    total_figures: int
+    duration_ms: float
+
+
 # Allowlist mapping of EventType to typed payload model
 EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TASK_CREATED: TaskCreatedPayload,
@@ -326,6 +377,13 @@ EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.PAGE_RENDERED: PageRenderedPayload,
     EventTypes.SUBPROCESS_STEP_STARTED: SubprocessStepTerminatedPayload,
     EventTypes.SUBPROCESS_STEP_TERMINATED: SubprocessStepTerminatedPayload,
+    # Phase 2B
+    EventTypes.DOCUMENT_PARSED: DocumentParsedPayload,
+    EventTypes.PAGE_OCR_COMPLETED: PageOCRCompletedPayload,
+    EventTypes.TABLES_EXTRACTED: TablesExtractedPayload,
+    EventTypes.FIGURES_EXTRACTED: FiguresExtractedPayload,
+    EventTypes.DOCUMENT_EXTRACTION_COMPLETED: DocumentExtractionCompletedPayload,
+    EventTypes.DOCUMENT_EXTRACTION_FAILED: DocumentExtractionCompletedPayload,
 }
 
 PROHIBITED_KEY_PATTERNS = {
