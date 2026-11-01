@@ -1,0 +1,41 @@
+name: "comparison_report"
+version: "1.0.0"
+report_type: "comparison_report"
+description: "Comparative analysis across documents, periods, or sections."
+sections:
+  - id: "comparison_scope"
+    title: "Comparison Scope & Subject Documents"
+    order: 1
+    required: true
+    element_types:
+      - "metadata"
+      - "documents"
+    description: "Documents or periods subject to comparison."
+  - id: "key_differences"
+    title: "Key Differences & Variance Analysis"
+    order: 2
+    required: true
+    element_types:
+      - "variance"
+      - "findings"
+    description: "Discrepancies, delta values, and structural variance."
+  - id: "tabular_comparisons"
+    title: "Comparative Tabular Metrics"
+    order: 3
+    required: true
+    element_types:
+      - "tables"
+      - "metrics"
+    description: "Side-by-side table comparisons and numeric trends."
+  - id: "synthesis_and_limitations"
+    title: "Comparative Synthesis & Limitations"
+    order: 4
+    required: true
+    element_types:
+      - "limitations"
+      - "citations"
+    description: "Synthesis, alignment confidence, and comparative limitations."
+default_limitations:
+  - "Comparison reliability depends on structural alignment of the input documents."
+options:
+  tolerance_threshold: 0.01

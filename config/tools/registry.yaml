@@ -110,6 +110,42 @@ tools:
     read_only: true
     execution_mode: "SUBPROCESS_ISOLATED"
 
+  transform_document:
+    name: "transform_document"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Transforms a Canonical Document Object (CDO) into structured JSON, Markdown, normalized tables, structured findings, or evidence-linked representations."
+    timeout_seconds: 30
+    read_only: false
+    execution_mode: "SUBPROCESS_ISOLATED"
+
+  generate_report:
+    name: "generate_report"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Generates grounded, template-driven reports (general summary, extraction, findings, analytical, comparison) from CDOs."
+    timeout_seconds: 45
+    read_only: false
+    execution_mode: "SUBPROCESS_ISOLATED"
+
+  export_report:
+    name: "export_report"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Exports generated reports to JSON, Markdown, CSV, XLSX, or DOCX formats with formula injection defense and atomic writing."
+    timeout_seconds: 60
+    read_only: false
+    execution_mode: "SUBPROCESS_ISOLATED"
+
+  validate_report_deliverable:
+    name: "validate_report_deliverable"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Validates pre-export report structure and post-export deliverable integrity, citation grounding, and workspace containment."
+    timeout_seconds: 20
+    read_only: true
+    execution_mode: "SUBPROCESS_ISOLATED"
+
   calculate_financial_ratios:
     name: "calculate_financial_ratios"
     category: "calculation_tools"

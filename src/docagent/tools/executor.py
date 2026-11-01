@@ -152,7 +152,16 @@ class ToolExecutionEngine:
             allowed_outputs: list[Path] = [output_file]
             for k, v in parameters.items():
                 if isinstance(v, (str, Path)):
-                    if k in {"source_path", "pdf_path", "file_path", "path", "db_path"}:
+                    if k in {
+                        "source_path",
+                        "pdf_path",
+                        "file_path",
+                        "path",
+                        "db_path",
+                        "cdo_path",
+                        "report_path",
+                        "deliverable_path",
+                    }:
                         allowed_inputs.append(Path(v))
                     elif k in {"output_path", "output_dir", "storage_root"}:
                         allowed_outputs.append(Path(v))

@@ -1,0 +1,42 @@
+name: "analytical_report"
+version: "1.0.0"
+report_type: "analytical_report"
+description: "Deep analytical breakdown, cross-section relationships, and trend analysis."
+sections:
+  - id: "analysis_framework"
+    title: "Analytical Framework & Scope"
+    order: 1
+    required: true
+    element_types:
+      - "metadata"
+      - "scope"
+    description: "Scope of analysis, methodology, and domain context."
+  - id: "structured_breakdown"
+    title: "Structural & Thematic Analysis"
+    order: 2
+    required: true
+    element_types:
+      - "sections"
+      - "themes"
+    description: "Section-by-section breakdown of core assertions."
+  - id: "tabular_analytics"
+    title: "Tabular Data & Numerical Analysis"
+    order: 3
+    required: true
+    element_types:
+      - "tables"
+      - "values"
+    description: "Detailed metrics, totals, and numerical consistency."
+  - id: "risks_and_limitations"
+    title: "Risks, Sensitivities & Limitations"
+    order: 4
+    required: true
+    element_types:
+      - "limitations"
+      - "risks"
+    description: "Identified data gaps, OCR uncertainties, and analytical limitations."
+default_limitations:
+  - "Analyses assume fidelity of underlying source document representations."
+  - "External market benchmarks are outside the scope of single-document analysis."
+options:
+  highlight_anomalies: true

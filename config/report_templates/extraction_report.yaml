@@ -1,0 +1,39 @@
+name: "extraction_report"
+version: "1.0.0"
+report_type: "extraction_report"
+description: "Technical inventory of extracted tables, blocks, figures, and entities."
+sections:
+  - id: "extraction_overview"
+    title: "Extraction Technical Overview"
+    order: 1
+    required: true
+    element_types:
+      - "metadata"
+      - "identity"
+    description: "Technical extraction parameters, hash, modality, and page counts."
+  - id: "extracted_tables"
+    title: "Tabular Data Inventory"
+    order: 2
+    required: true
+    element_types:
+      - "tables"
+    description: "Reconstructed tables with row/column counts and coordinates."
+  - id: "extracted_entities"
+    title: "Entity & Mention Directory"
+    order: 3
+    required: true
+    element_types:
+      - "entities"
+    description: "Extracted entities, mentions, and coordinate bounding boxes."
+  - id: "extraction_quality"
+    title: "Confidence & Validation Metrics"
+    order: 4
+    required: true
+    element_types:
+      - "validation"
+    description: "Extraction confidence scores, OCR quality, and validation checks."
+default_limitations:
+  - "Extraction coverage is bounded by input page rendering and document quality."
+options:
+  include_cell_coordinates: true
+  max_tables: 50

@@ -1,0 +1,42 @@
+name: "general_summary"
+version: "1.0.0"
+report_type: "general_summary"
+description: "Executive summary and high-level structure of document."
+sections:
+  - id: "executive_summary"
+    title: "Executive Summary"
+    order: 1
+    required: true
+    element_types:
+      - "metadata"
+      - "classification"
+    description: "Document identity, domain, classification, and core facts."
+  - id: "document_structure"
+    title: "Document Structure & Sections"
+    order: 2
+    required: true
+    element_types:
+      - "structure"
+      - "headings"
+    description: "Key sections and layout hierarchy."
+  - id: "key_observations"
+    title: "Key Observations & Metrics"
+    order: 3
+    required: true
+    element_types:
+      - "findings"
+      - "values"
+    description: "Extracted quantitative values and principal findings."
+  - id: "evidence_provenance"
+    title: "Evidence & Provenance"
+    order: 4
+    required: false
+    element_types:
+      - "citations"
+    description: "Source anchors and verification status."
+default_limitations:
+  - "Findings are derived deterministically from extracted text and layout."
+  - "Unverified OCR regions or unclassified sections may require manual review."
+options:
+  include_toc: true
+  max_findings: 20

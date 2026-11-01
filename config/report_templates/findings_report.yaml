@@ -1,0 +1,41 @@
+name: "findings_report"
+version: "1.0.0"
+report_type: "findings_report"
+description: "Synthesized quantitative values, key facts, compliance and risk observations."
+sections:
+  - id: "findings_summary"
+    title: "Findings Executive Summary"
+    order: 1
+    required: true
+    element_types:
+      - "metadata"
+      - "summary"
+    description: "Overview of primary document findings and risk posture."
+  - id: "quantitative_findings"
+    title: "Quantitative & Financial Findings"
+    order: 2
+    required: true
+    element_types:
+      - "values"
+      - "metrics"
+    description: "Extracted financial, numeric, and percentage values."
+  - id: "qualitative_observations"
+    title: "Entities & Key Observations"
+    order: 3
+    required: true
+    element_types:
+      - "entities"
+      - "clauses"
+    description: "Key entities, relationships, and structural clauses."
+  - id: "evidence_audit_trail"
+    title: "Audit Trail & Citations"
+    order: 4
+    required: true
+    element_types:
+      - "citations"
+    description: "Page numbers, bounding boxes, and evidence references."
+default_limitations:
+  - "Deterministic analysis does not constitute formal legal or financial advice."
+options:
+  group_by_category: true
+  min_confidence: 0.5

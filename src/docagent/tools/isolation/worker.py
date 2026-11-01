@@ -71,6 +71,9 @@ def main(argv: list[str] | None = None) -> int:
         "output_dir",
         "storage_root",
         "db_path",
+        "cdo_path",
+        "report_path",
+        "deliverable_path",
     }
     for pkey in path_param_keys:
         pval = parameters.get(pkey)
