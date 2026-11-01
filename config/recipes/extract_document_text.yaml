@@ -1,0 +1,22 @@
+recipe_id: "extract_document_text"
+name: "Extract Document Text"
+description: "Extracts reading order text blocks and character streams from digital or scanned documents."
+user_intent: "extract_text"
+pipeline_id: "pdf_extraction_pipeline"
+required_inputs:
+  - "source_path"
+optional_inputs:
+  - "ocr_strategy"
+default_parameters:
+  ocr_strategy: "hybrid"
+target_stages:
+  - "ingest"
+  - "identify"
+  - "extract"
+expected_deliverables:
+  - "extracted_document"
+  - "text_blocks"
+verification_criteria:
+  - "char_count > 0"
+  - "extracted_document is present"
+failure_handling: "fail_fast"

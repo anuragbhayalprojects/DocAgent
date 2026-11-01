@@ -1,0 +1,194 @@
+pipeline_id: "document_analysis_pipeline"
+version: "1.0.0"
+name: "Comprehensive Document Analysis and Report Export Pipeline"
+description: "Full end-to-end intelligence: ingestion, extraction, understanding, CDO creation, transformation, report generation, validation, and deliverable export."
+applicable_modalities:
+  - "digital"
+  - "mixed"
+  - "scanned"
+applicable_doc_types: []
+required_inputs:
+  - "source_path"
+expected_outputs:
+  - "cdo"
+  - "generated_report"
+  - "export_result"
+failure_policy: "continue_on_optional"
+
+stages:
+  - stage_id: "ingest"
+    name: "Document Ingestion"
+    stage_category: "ingestion"
+    tool_id: "ingest_document"
+    required_inputs:
+      - "source_path"
+    output_keys:
+      - "document_id"
+      - "file_hash"
+      - "file_path"
+    dependencies: []
+    timeout_seconds: 30.0
+    retry_limit: 2
+    optional: false
+
+  - stage_id: "identify"
+    name: "Format and Modality Identification"
+    stage_category: "identification"
+    tool_id: "identify_file_format"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "detected_format"
+      - "modality"
+    dependencies:
+      - "ingest"
+    timeout_seconds: 15.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "extract"
+    name: "Document and Table Extraction"
+    stage_category: "layout"
+    tool_id: "extract_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "extracted_document"
+      - "table_count"
+    dependencies:
+      - "identify"
+    timeout_seconds: 60.0
+    retry_limit: 2
+    optional: false
+
+  - stage_id: "classify"
+    name: "Document Classification"
+    stage_category: "classification"
+    tool_id: "classify_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "classification"
+      - "document_type"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "sections"
+    name: "Section Structure Identification"
+    stage_category: "understanding"
+    tool_id: "identify_sections"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "sections"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "entities"
+    name: "Entity and Financial Metric Extraction"
+    stage_category: "understanding"
+    tool_id: "extract_entities_and_values"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "entities"
+      - "values"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "cdo"
+    name: "Canonical Document Object Assembly"
+    stage_category: "canonicalization"
+    tool_id: "construct_canonical_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "cdo"
+      - "cdo_data"
+      - "cdo_path"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "validate"
+    name: "CDO Multi-layer Verification"
+    stage_category: "validation"
+    tool_id: "validate_canonical_document"
+    required_inputs:
+      - "document_id"
+    output_keys:
+      - "is_cdo_valid"
+    dependencies:
+      - "cdo"
+    timeout_seconds: 20.0
+    retry_limit: 0
+    optional: true
+
+  - stage_id: "transform"
+    name: "CDO Report-Ready Transformation"
+    stage_category: "transformation"
+    tool_id: "transform_document"
+    required_inputs:
+      - "document_id"
+    output_keys:
+      - "transformed_document"
+    dependencies:
+      - "cdo"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "generate_report"
+    name: "Deliverable Report Generation"
+    stage_category: "reporting"
+    tool_id: "generate_report"
+    required_inputs:
+      - "document_id"
+    output_keys:
+      - "generated_report"
+      - "report_id"
+      - "report_path"
+    dependencies:
+      - "cdo"
+    timeout_seconds: 45.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "validate_deliverable"
+    name: "Report Deliverable Verification"
+    stage_category: "validation"
+    tool_id: "validate_report_deliverable"
+    required_inputs:
+      - "report_path"
+    output_keys:
+      - "is_deliverable_valid"
+    dependencies:
+      - "generate_report"
+    timeout_seconds: 20.0
+    retry_limit: 0
+    optional: true
+
+  - stage_id: "export"
+    name: "Deliverable Format Export"
+    stage_category: "export"
+    tool_id: "export_report"
+    required_inputs:
+      - "report_path"
+    output_keys:
+      - "export_result"
+    dependencies:
+      - "generate_report"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: false

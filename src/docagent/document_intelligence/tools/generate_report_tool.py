@@ -149,7 +149,13 @@ class GenerateReportTool(BaseTool):
         if doc_id:
             c = self.service.get_canonical_document(doc_id)
             if not c:
-                raise FileNotFoundError(f"CDO for document_id '{doc_id}' not found")
-            return [c]
+                potential_p = Path("data/processed") / f"{doc_id}_cdo.json"
+                if potential_p.exists():
+                    c = CanonicalDocumentObject.model_validate_json(
+                        potential_p.read_text(encoding="utf-8")
+                    )
+            if c:
+                return [c]
+            raise FileNotFoundError(f"CDO for document_id '{doc_id}' not found")
 
         raise ValueError("Must provide 'cdo_path', 'cdo_paths', 'document_id', or 'document_ids'")

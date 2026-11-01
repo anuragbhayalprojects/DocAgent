@@ -1,0 +1,34 @@
+recipe_id: "generate_analytical_report"
+name: "Generate Structured Analytical Report"
+description: "Generates an in-depth analytical report synthesizing findings, financial line items, and audit trails."
+user_intent: "analytical_report"
+pipeline_id: "document_analysis_pipeline"
+required_inputs:
+  - "source_path"
+optional_inputs:
+  - "format"
+  - "report_title"
+default_parameters:
+  report_type: "analytical_report"
+  title: "Structured Financial Analysis Report"
+  format: "docx"
+target_stages:
+  - "ingest"
+  - "identify"
+  - "extract"
+  - "classify"
+  - "sections"
+  - "entities"
+  - "cdo"
+  - "validate"
+  - "transform"
+  - "generate_report"
+  - "validate_deliverable"
+  - "export"
+expected_deliverables:
+  - "generated_report"
+  - "export_result"
+verification_criteria:
+  - "generated_report.report_type == 'analytical_report'"
+  - "len(generated_report.citations) >= 0"
+failure_handling: "continue_on_optional"

@@ -1,0 +1,26 @@
+recipe_id: "identify_type_and_sections"
+name: "Identify Document Type and Sections"
+description: "Classifies document taxonomy domain and maps structural headings and sections."
+user_intent: "identify_sections"
+pipeline_id: "standard_document_pipeline"
+required_inputs:
+  - "source_path"
+optional_inputs:
+  - "taxonomy_domain"
+default_parameters:
+  taxonomy_domain: "financial"
+target_stages:
+  - "ingest"
+  - "identify"
+  - "extract"
+  - "classify"
+  - "sections"
+  - "cdo"
+expected_deliverables:
+  - "classification"
+  - "sections"
+  - "cdo"
+verification_criteria:
+  - "classification.primary_label is not None"
+  - "len(sections) >= 0"
+failure_handling: "continue_on_optional"

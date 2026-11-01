@@ -1,0 +1,29 @@
+recipe_id: "export_structured_findings"
+name: "Export Structured Findings"
+description: "Generates tabular findings and exports them to an injection-safe spreadsheet (XLSX or CSV)."
+user_intent: "export_findings"
+pipeline_id: "document_analysis_pipeline"
+required_inputs:
+  - "source_path"
+optional_inputs:
+  - "format"
+  - "output_path"
+default_parameters:
+  report_type: "findings_report"
+  title: "Consolidated Findings Deliverable"
+  format: "xlsx"
+target_stages:
+  - "ingest"
+  - "identify"
+  - "extract"
+  - "entities"
+  - "cdo"
+  - "generate_report"
+  - "export"
+expected_deliverables:
+  - "export_result"
+  - "primary_export"
+verification_criteria:
+  - "export_result.file_size_bytes > 0"
+  - "export_result.format in ['xlsx', 'csv']"
+failure_handling: "continue_on_optional"

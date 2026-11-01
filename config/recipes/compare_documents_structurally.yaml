@@ -1,0 +1,28 @@
+recipe_id: "compare_documents_structurally"
+name: "Compare Multiple Documents Structurally"
+description: "Generates a comparison report detailing structural variance (page deltas, table deltas, section counts)."
+user_intent: "compare_documents"
+pipeline_id: "document_analysis_pipeline"
+required_inputs:
+  - "source_path"
+optional_inputs:
+  - "comparison_paths"
+  - "format"
+default_parameters:
+  report_type: "comparison_report"
+  title: "Cross-Filing Structural Comparison Report"
+  format: "markdown"
+target_stages:
+  - "ingest"
+  - "identify"
+  - "extract"
+  - "cdo"
+  - "generate_report"
+  - "export"
+expected_deliverables:
+  - "generated_report"
+  - "export_result"
+verification_criteria:
+  - "generated_report.report_type == 'comparison_report'"
+  - "len(generated_report.limitations) >= 1"
+failure_handling: "continue_on_optional"

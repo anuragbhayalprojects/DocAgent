@@ -1,0 +1,170 @@
+pipeline_id: "standard_document_pipeline"
+version: "1.0.0"
+name: "Standard Document Intelligence Pipeline"
+description: "End-to-end ingestion, format detection, text parsing, table extraction, classification, and CDO validation."
+applicable_modalities:
+  - "digital"
+  - "mixed"
+applicable_doc_types: []
+required_inputs:
+  - "source_path"
+expected_outputs:
+  - "cdo"
+  - "classification"
+failure_policy: "continue_on_optional"
+
+stages:
+  - stage_id: "ingest"
+    name: "Document Ingestion"
+    stage_category: "ingestion"
+    tool_id: "ingest_document"
+    required_inputs:
+      - "source_path"
+    output_keys:
+      - "document_id"
+      - "file_hash"
+      - "storage_path"
+      - "file_path"
+    dependencies: []
+    timeout_seconds: 30.0
+    retry_limit: 2
+    optional: false
+
+  - stage_id: "identify"
+    name: "Format and Modality Identification"
+    stage_category: "identification"
+    tool_id: "identify_file_format"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "detected_format"
+      - "mime_type"
+      - "modality"
+    dependencies:
+      - "ingest"
+    timeout_seconds: 15.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "inspect"
+    name: "PDF Geometry and Security Inspection"
+    stage_category: "modality"
+    tool_id: "inspect_pdf"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "page_count"
+      - "is_encrypted"
+      - "pdf_metadata"
+    dependencies:
+      - "identify"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "parse"
+    name: "Digital PDF Text and Vector Parsing"
+    stage_category: "parsing"
+    tool_id: "parse_digital_pdf"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "parsed_pages"
+      - "text_blocks"
+      - "char_count"
+    dependencies:
+      - "identify"
+    timeout_seconds: 60.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "extract"
+    name: "Document and Table Extraction"
+    stage_category: "layout"
+    tool_id: "extract_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "extracted_document"
+      - "extracted_pages"
+      - "table_count"
+    dependencies:
+      - "identify"
+    timeout_seconds: 60.0
+    retry_limit: 2
+    optional: false
+
+  - stage_id: "classify"
+    name: "Document Classification"
+    stage_category: "classification"
+    tool_id: "classify_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "classification"
+      - "document_type"
+      - "domain"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "sections"
+    name: "Document Structure and Section Identification"
+    stage_category: "understanding"
+    tool_id: "identify_sections"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "sections"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "entities"
+    name: "Entity and Financial Value Extraction"
+    stage_category: "understanding"
+    tool_id: "extract_entities_and_values"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "entities"
+      - "values"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "cdo"
+    name: "Canonical Document Object Assembly"
+    stage_category: "canonicalization"
+    tool_id: "construct_canonical_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "cdo"
+      - "cdo_data"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "validate"
+    name: "CDO Multi-layer Verification"
+    stage_category: "validation"
+    tool_id: "validate_canonical_document"
+    required_inputs:
+      - "document_id"
+    output_keys:
+      - "is_cdo_valid"
+      - "validation_checks"
+    dependencies:
+      - "cdo"
+    timeout_seconds: 20.0
+    retry_limit: 0
+    optional: true

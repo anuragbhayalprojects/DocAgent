@@ -1,0 +1,26 @@
+recipe_id: "generate_extraction_report"
+name: "Generate Extraction Report"
+description: "Generates an evidence-grounded extraction report detailing extracted tables, blocks, and OCR data."
+user_intent: "extraction_report"
+pipeline_id: "document_analysis_pipeline"
+required_inputs:
+  - "source_path"
+optional_inputs:
+  - "format"
+default_parameters:
+  report_type: "extraction_report"
+  title: "Document Extraction Audit Report"
+  format: "json"
+target_stages:
+  - "ingest"
+  - "identify"
+  - "extract"
+  - "cdo"
+  - "generate_report"
+  - "export"
+expected_deliverables:
+  - "generated_report"
+  - "export_result"
+verification_criteria:
+  - "generated_report.report_type == 'extraction_report'"
+failure_handling: "fail_fast"

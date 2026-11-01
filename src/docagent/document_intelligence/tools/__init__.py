@@ -18,6 +18,38 @@ from docagent.document_intelligence.tools.validate_cdo_tool import ValidateCDOTo
 from docagent.document_intelligence.tools.validate_deliverable_tool import (
     ValidateDeliverableTool,
 )
+from docagent.tools.registry import ToolRegistry
+
+
+def register_all_document_tools(registry: ToolRegistry | None = None) -> ToolRegistry:
+    """Populate a ToolRegistry with all Phase 2 document intelligence tools."""
+    if registry is None:
+        registry = ToolRegistry()
+        registry.load_from_yaml()
+
+    tools = [
+        IngestDocumentTool(),
+        IdentifyFileFormatTool(),
+        InspectPDFTool(),
+        ParseDigitalPDFTool(),
+        ExtractDocumentTool(),
+        ClassifyDocumentTool(),
+        IdentifySectionsTool(),
+        ExtractEntitiesTool(),
+        ExtractTableDataTool(),
+        BuildCDOTool(),
+        ValidateCDOTool(),
+        TransformDocumentTool(),
+        GenerateReportTool(),
+        ValidateDeliverableTool(),
+        ExportReportTool(),
+        RenderPDFPageTool(),
+    ]
+    for t in tools:
+        if registry.get_tool(t.tool_id) is None:
+            registry.register(t)
+    return registry
+
 
 __all__ = [
     "BuildCDOTool",
@@ -36,4 +68,5 @@ __all__ = [
     "TransformDocumentTool",
     "ValidateCDOTool",
     "ValidateDeliverableTool",
+    "register_all_document_tools",
 ]

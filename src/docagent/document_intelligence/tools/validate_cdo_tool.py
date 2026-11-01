@@ -1,10 +1,14 @@
 """Governed Tool for Validating Canonical Document Objects (CDO)."""
 
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, Field
 
 from docagent.agent_governance.autonomy import AutonomyLevel
+from docagent.document_intelligence.canonical_document.models import (
+    CanonicalDocumentObject,
+)
 from docagent.document_intelligence.document_understanding.service import (
     DocumentUnderstandingService,
 )
@@ -14,7 +18,10 @@ from docagent.tools.models import ToolCategory, ToolExecutionMode, ToolMetadata
 
 
 class ValidateCDOInput(BaseModel):
-    document_id: str = Field(..., description="Document identifier of the CDO to validate")
+    document_id: str | None = Field(
+        default=None, description="Document identifier of the CDO to validate"
+    )
+    cdo_path: str | None = Field(default=None, description="Path to CDO JSON file")
 
 
 class ValidateCDOTool(BaseTool):
@@ -46,20 +53,37 @@ class ValidateCDOTool(BaseTool):
         self.validator = validator or LayeredDocumentValidator()
 
     def execute(self, parameters: dict[str, Any], deadline: float | None = None) -> dict[str, Any]:
-        doc_id = parameters.get("document_id", "")
-        if not doc_id:
-            raise ValueError("Parameter 'document_id' is required")
+        cdo_path = parameters.get("cdo_path")
+        cdo: CanonicalDocumentObject | None = None
 
-        cdo = self.service.get_canonical_document(doc_id)
+        if cdo_path:
+            p = Path(cdo_path)
+            if p.exists():
+                cdo = CanonicalDocumentObject.model_validate_json(p.read_text(encoding="utf-8"))
+
+        doc_id = parameters.get("document_id", "")
+        if cdo is None:
+            if not doc_id:
+                raise ValueError("Parameter 'document_id' or 'cdo_path' is required")
+
+            cdo = self.service.get_canonical_document(doc_id)
+            if not cdo:
+                potential_p = Path("data/processed") / f"{doc_id}_cdo.json"
+                if potential_p.exists():
+                    cdo = CanonicalDocumentObject.model_validate_json(
+                        potential_p.read_text(encoding="utf-8")
+                    )
+
         if not cdo:
             raise FileNotFoundError(
                 f"Canonical Document Object not found for document_id '{doc_id}'"
             )
 
+        resolved_doc_id = cdo.identity.document_id if hasattr(cdo, "identity") else doc_id
         report = self.validator.validate(cdo)
 
         return {
-            "document_id": doc_id,
+            "document_id": resolved_doc_id,
             "overall_status": report.overall_status.value,
             "total_checks": report.total_checks,
             "passed_checks": report.passed_checks,

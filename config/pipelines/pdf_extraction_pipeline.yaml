@@ -1,0 +1,88 @@
+pipeline_id: "pdf_extraction_pipeline"
+version: "1.0.0"
+name: "Lightweight PDF Extraction Pipeline"
+description: "Rapid ingestion, layout parsing, table extraction, and basic CDO generation for PDF documents."
+applicable_modalities:
+  - "digital"
+  - "mixed"
+applicable_doc_types: []
+required_inputs:
+  - "source_path"
+expected_outputs:
+  - "extracted_document"
+  - "cdo"
+failure_policy: "fail_fast"
+
+stages:
+  - stage_id: "ingest"
+    name: "Document Ingestion"
+    stage_category: "ingestion"
+    tool_id: "ingest_document"
+    required_inputs:
+      - "source_path"
+    output_keys:
+      - "document_id"
+      - "file_hash"
+      - "file_path"
+    dependencies: []
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "identify"
+    name: "Format and Modality Identification"
+    stage_category: "identification"
+    tool_id: "identify_file_format"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "detected_format"
+      - "modality"
+    dependencies:
+      - "ingest"
+    timeout_seconds: 15.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "inspect"
+    name: "PDF Geometry Inspection"
+    stage_category: "modality"
+    tool_id: "inspect_pdf"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "page_count"
+    dependencies:
+      - "identify"
+    timeout_seconds: 20.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "extract"
+    name: "Document and Table Extraction"
+    stage_category: "layout"
+    tool_id: "extract_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "extracted_document"
+      - "table_count"
+    dependencies:
+      - "identify"
+    timeout_seconds: 45.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "cdo"
+    name: "CDO Assembly"
+    stage_category: "canonicalization"
+    tool_id: "build_cdo"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "cdo"
+    dependencies:
+      - "extract"
+    timeout_seconds: 20.0
+    retry_limit: 1
+    optional: false

@@ -18,6 +18,10 @@ Phase 2C Implementations:
 - Canonical Document Object (CanonicalDocumentObject)
 - Layered verification and deterministic validation (LayeredDocumentValidator)
 - Central document understanding service (DocumentUnderstandingService)
+
+Phase 2E Implementations:
+- Pipeline engine (DocumentIntelligencePipeline, PipelineContext, PipelineFactory)
+- Declarative task recipes and registry (TaskRecipe, RecipeRegistry)
 """
 
 from docagent.document_intelligence.canonical_document.models import (
@@ -78,6 +82,17 @@ from docagent.document_intelligence.ingestion.models import (
     IngestionResult,
 )
 from docagent.document_intelligence.ingestion.service import DocumentIngestionService
+from docagent.document_intelligence.pipeline.factory import PipelineFactory
+from docagent.document_intelligence.pipeline.models import (
+    PipelineDefinition,
+    PipelineExecution,
+    PipelineStatus,
+    StageStatus,
+)
+from docagent.document_intelligence.pipeline.pipeline import DocumentIntelligencePipeline
+from docagent.document_intelligence.pipeline.pipeline_context import PipelineContext
+from docagent.document_intelligence.recipes.models import TaskRecipe
+from docagent.document_intelligence.recipes.registry import RecipeRegistry
 from docagent.document_intelligence.rendering.models import RenderedPage
 from docagent.document_intelligence.rendering.renderer import PDFRenderer
 from docagent.document_intelligence.validation.models import (
@@ -106,6 +121,7 @@ __all__ = [
     "DocumentIdentificationResult",
     "DocumentIdentity",
     "DocumentIngestionService",
+    "DocumentIntelligencePipeline",
     "DocumentMetadata",
     "DocumentModality",
     "DocumentRecord",
@@ -131,11 +147,19 @@ __all__ = [
     "PDFRenderer",
     "PageIdentificationResult",
     "PeriodInfo",
+    "PipelineContext",
+    "PipelineDefinition",
+    "PipelineExecution",
+    "PipelineFactory",
+    "PipelineStatus",
+    "RecipeRegistry",
     "RelationType",
     "RenderedPage",
     "ResultClassification",
     "SectionIdentifier",
     "SegmentClassification",
+    "StageStatus",
+    "TaskRecipe",
     "TaxonomyDomain",
     "TaxonomyManager",
     "TaxonomyNode",

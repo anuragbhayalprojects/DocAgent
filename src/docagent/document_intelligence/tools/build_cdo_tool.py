@@ -1,5 +1,6 @@
 """Governed Tool for Building and Persisting Canonical Document Objects (CDO)."""
 
+import json
 from pathlib import Path
 from typing import Any
 
@@ -57,9 +58,24 @@ class BuildCDOTool(BaseTool):
 
         cdo = self.service.process_document(file_path=path, document_id=doc_id)
 
+        # Write CDO artifact to disk for cross-stage isolation and persistence
+        out_p_str = parameters.get("cdo_output_path")
+        if out_p_str:
+            cdo_file = Path(out_p_str)
+        else:
+            cdo_dir = Path("data/processed")
+            cdo_dir.mkdir(parents=True, exist_ok=True)
+            cdo_file = cdo_dir / f"{cdo.identity.document_id}_cdo.json"
+
+        cdo_file.write_text(
+            json.dumps(cdo.model_dump(mode="json"), indent=2, ensure_ascii=False),
+            encoding="utf-8",
+        )
+
         val_report = cdo.validation_report
         return {
             "document_id": cdo.identity.document_id,
+            "cdo_path": str(cdo_file),
             "schema_version": cdo.identity.schema_version,
             "overall_status": cdo.identity.overall_status.value,
             "domain": cdo.metadata.domain,

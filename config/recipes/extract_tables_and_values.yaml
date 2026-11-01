@@ -1,0 +1,25 @@
+recipe_id: "extract_tables_and_values"
+name: "Extract Tables and Structured Values"
+description: "Identifies tabular boundaries, cells, numeric values, Indian currencies, and accounting figures."
+user_intent: "extract_tables"
+pipeline_id: "standard_document_pipeline"
+required_inputs:
+  - "source_path"
+optional_inputs:
+  - "table_extraction_mode"
+default_parameters:
+  table_extraction_mode: "structure_and_cells"
+target_stages:
+  - "ingest"
+  - "identify"
+  - "extract"
+  - "entities"
+  - "cdo"
+expected_deliverables:
+  - "tables"
+  - "values"
+  - "cdo"
+verification_criteria:
+  - "table_count >= 0"
+  - "cdo.tables populated"
+failure_handling: "continue_on_optional"

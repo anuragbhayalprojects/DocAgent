@@ -123,6 +123,11 @@ class TransformDocumentTool(BaseTool):
             cdo = self.service.get_canonical_document(doc_id)
             if cdo:
                 return cdo
+            potential_p = Path("data/processed") / f"{doc_id}_cdo.json"
+            if potential_p.exists():
+                return CanonicalDocumentObject.model_validate_json(
+                    potential_p.read_text(encoding="utf-8")
+                )
             raise FileNotFoundError(f"CDO for document_id '{doc_id}' not found in service")
 
         file_path = parameters.get("file_path")

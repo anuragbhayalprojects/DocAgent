@@ -1,0 +1,119 @@
+pipeline_id: "scanned_document_pipeline"
+version: "1.0.0"
+name: "Scanned Document OCR Pipeline"
+description: "Optimized for scanned, image-only, or degraded PDFs requiring rasterization, OCR routing, and structure synthesis."
+applicable_modalities:
+  - "scanned"
+  - "mixed"
+applicable_doc_types: []
+required_inputs:
+  - "source_path"
+expected_outputs:
+  - "cdo"
+  - "classification"
+failure_policy: "continue_on_optional"
+
+stages:
+  - stage_id: "ingest"
+    name: "Document Ingestion"
+    stage_category: "ingestion"
+    tool_id: "ingest_document"
+    required_inputs:
+      - "source_path"
+    output_keys:
+      - "document_id"
+      - "file_hash"
+      - "file_path"
+    dependencies: []
+    timeout_seconds: 30.0
+    retry_limit: 2
+    optional: false
+
+  - stage_id: "identify"
+    name: "Format and Modality Identification"
+    stage_category: "identification"
+    tool_id: "identify_file_format"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "detected_format"
+      - "modality"
+    dependencies:
+      - "ingest"
+    timeout_seconds: 15.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "inspect"
+    name: "PDF Geometry Inspection"
+    stage_category: "modality"
+    tool_id: "inspect_pdf"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "page_count"
+    dependencies:
+      - "identify"
+    timeout_seconds: 25.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "extract"
+    name: "OCR Document Extraction"
+    stage_category: "layout"
+    tool_id: "extract_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "extracted_document"
+      - "extracted_pages"
+      - "table_count"
+    dependencies:
+      - "identify"
+    timeout_seconds: 120.0
+    retry_limit: 1
+    optional: false
+    parameters:
+      ocr_strategy: "ocr_first"
+
+  - stage_id: "classify"
+    name: "Document Classification"
+    stage_category: "classification"
+    tool_id: "classify_document"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "classification"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: true
+
+  - stage_id: "cdo"
+    name: "CDO Assembly"
+    stage_category: "canonicalization"
+    tool_id: "build_cdo"
+    required_inputs:
+      - "file_path"
+    output_keys:
+      - "cdo"
+    dependencies:
+      - "extract"
+    timeout_seconds: 30.0
+    retry_limit: 1
+    optional: false
+
+  - stage_id: "validate"
+    name: "CDO Multi-layer Verification"
+    stage_category: "validation"
+    tool_id: "validate_cdo"
+    required_inputs:
+      - "cdo"
+    output_keys:
+      - "is_cdo_valid"
+    dependencies:
+      - "cdo"
+    timeout_seconds: 20.0
+    retry_limit: 0
+    optional: true

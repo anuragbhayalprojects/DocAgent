@@ -79,6 +79,20 @@ class EventTypes:
     DOCUMENT_EXTRACTION_COMPLETED = "DOCUMENT_EXTRACTION_COMPLETED"
     DOCUMENT_EXTRACTION_FAILED = "DOCUMENT_EXTRACTION_FAILED"
 
+    # Phase 2E: Pipelines, Evaluation & Benchmark Telemetry
+    PIPELINE_STARTED = "PIPELINE_STARTED"
+    PIPELINE_COMPLETED = "PIPELINE_COMPLETED"
+    PIPELINE_FAILED = "PIPELINE_FAILED"
+    PIPELINE_CANCELLED = "PIPELINE_CANCELLED"
+    STAGE_STARTED = "STAGE_STARTED"
+    STAGE_COMPLETED = "STAGE_COMPLETED"
+    STAGE_FAILED = "STAGE_FAILED"
+    STAGE_SKIPPED = "STAGE_SKIPPED"
+    EVALUATION_STARTED = "EVALUATION_STARTED"
+    EVALUATION_COMPLETED = "EVALUATION_COMPLETED"
+    BENCHMARK_STARTED = "BENCHMARK_STARTED"
+    BENCHMARK_COMPLETED = "BENCHMARK_COMPLETED"
+
 
 # --- Typed Event Payload Allowlist Models ---
 
@@ -330,6 +344,41 @@ class DocumentExtractionCompletedPayload(BaseEventPayload):
     duration_ms: float
 
 
+# Phase 2E: Pipeline, Evaluation & Benchmark Payload Models
+
+
+class PipelineLifecyclePayload(BaseEventPayload):
+    pipeline_id: str | None = None
+    execution_id: str | None = None
+    stage_count: int | None = None
+    status: str | None = None
+    duration_seconds: float | None = None
+    stages_completed: int | None = None
+
+
+class PipelineStageTelemetryPayload(BaseEventPayload):
+    stage_id: str
+    tool_id: str | None = None
+    duration_seconds: float | None = None
+    error: str | None = None
+    reason: str | None = None
+    optional: bool = False
+
+
+class EvaluationTelemetryPayload(BaseEventPayload):
+    run_id: str | None = None
+    dataset_id: str | None = None
+    overall_score: float | None = None
+    duration_seconds: float | None = None
+
+
+class BenchmarkTelemetryPayload(BaseEventPayload):
+    benchmark_id: str | None = None
+    document_count: int | None = None
+    overall_pages_per_second: float | None = None
+    duration_seconds: float | None = None
+
+
 # Allowlist mapping of EventType to typed payload model
 EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TASK_CREATED: TaskCreatedPayload,
@@ -384,6 +433,19 @@ EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.FIGURES_EXTRACTED: FiguresExtractedPayload,
     EventTypes.DOCUMENT_EXTRACTION_COMPLETED: DocumentExtractionCompletedPayload,
     EventTypes.DOCUMENT_EXTRACTION_FAILED: DocumentExtractionCompletedPayload,
+    # Phase 2E
+    EventTypes.PIPELINE_STARTED: PipelineLifecyclePayload,
+    EventTypes.PIPELINE_COMPLETED: PipelineLifecyclePayload,
+    EventTypes.PIPELINE_FAILED: PipelineLifecyclePayload,
+    EventTypes.PIPELINE_CANCELLED: PipelineLifecyclePayload,
+    EventTypes.STAGE_STARTED: PipelineStageTelemetryPayload,
+    EventTypes.STAGE_COMPLETED: PipelineStageTelemetryPayload,
+    EventTypes.STAGE_FAILED: PipelineStageTelemetryPayload,
+    EventTypes.STAGE_SKIPPED: PipelineStageTelemetryPayload,
+    EventTypes.EVALUATION_STARTED: EvaluationTelemetryPayload,
+    EventTypes.EVALUATION_COMPLETED: EvaluationTelemetryPayload,
+    EventTypes.BENCHMARK_STARTED: BenchmarkTelemetryPayload,
+    EventTypes.BENCHMARK_COMPLETED: BenchmarkTelemetryPayload,
 }
 
 PROHIBITED_KEY_PATTERNS = {
