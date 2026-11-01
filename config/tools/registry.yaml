@@ -65,6 +65,51 @@ tools:
     read_only: false
     execution_mode: "SUBPROCESS_ISOLATED"
 
+  classify_document:
+    name: "classify_document"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Classifies document domain, type, subtype, multi-label profiles, and segment boundaries."
+    timeout_seconds: 30
+    read_only: true
+    execution_mode: "SUBPROCESS_ISOLATED"
+
+  identify_sections:
+    name: "identify_sections"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Identifies hierarchical document sections (H1, H2, H3), contractual clauses, headings, and reading boundaries."
+    timeout_seconds: 30
+    read_only: true
+    execution_mode: "SUBPROCESS_ISOLATED"
+
+  extract_entities_and_values:
+    name: "extract_entities_and_values"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Extracts recognized named entities, grounded relationships, monetary amounts, percentages, and dates with evidence references."
+    timeout_seconds: 30
+    read_only: true
+    execution_mode: "SUBPROCESS_ISOLATED"
+
+  construct_canonical_document:
+    name: "construct_canonical_document"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Transforms extraction results into a versioned, validated Canonical Document Object (CDO)."
+    timeout_seconds: 60
+    read_only: false
+    execution_mode: "SUBPROCESS_ISOLATED"
+
+  validate_canonical_document:
+    name: "validate_canonical_document"
+    category: "document_tools"
+    autonomy_level: "level_1"
+    description: "Executes layered deterministic verification on a Canonical Document Object."
+    timeout_seconds: 20
+    read_only: true
+    execution_mode: "SUBPROCESS_ISOLATED"
+
   calculate_financial_ratios:
     name: "calculate_financial_ratios"
     category: "calculation_tools"

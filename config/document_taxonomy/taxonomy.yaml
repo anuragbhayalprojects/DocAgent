@@ -1,7 +1,7 @@
 # DocAgent Extensible Document Taxonomy Schema & Baseline Definitions
 # Allows multi-label, segment-level, and hierarchical classification.
 
-version: "1.0.0"
+version: "2.0.0"
 
 modalities:
   - id: "digital"
@@ -12,17 +12,74 @@ modalities:
     description: "Combination of digital sections and scanned attachments/exhibits"
 
 domains:
-  financial_and_accounting:
-    name: "Financial & Accounting"
+  general:
+    name: "General"
+    description: "Broad organizational, operational, and unstructured documents"
+    confidence_threshold: 0.5
+    types:
+      presentation:
+        name: "Presentation"
+        aliases: ["deck", "slides", "pitch deck", "board presentation"]
+        subtypes: ["board_presentation", "investor_deck", "internal_briefing"]
+        typical_segments: ["title_slide", "agenda", "executive_summary", "appendix"]
+      memorandum:
+        name: "Memorandum"
+        aliases: ["memo", "internal memo", "briefing note", "circular"]
+        subtypes: ["internal_memo", "board_memo", "executive_note"]
+        typical_segments: ["header", "purpose", "background", "recommendations"]
+      research_report:
+        name: "Research Report"
+        aliases: ["whitepaper", "market study", "industry analysis", "survey"]
+        subtypes: ["market_research", "industry_report", "equity_research"]
+        typical_segments: ["abstract", "methodology", "findings", "conclusion"]
+      policy_document:
+        name: "Policy Document"
+        aliases: ["guidelines", "code of conduct", "standard operating procedure", "sop"]
+        subtypes: ["governance_policy", "compliance_policy", "operational_sop"]
+        typical_segments: ["purpose", "scope", "policy_statements", "enforcement"]
+      other_unknown:
+        name: "Other / Unknown"
+        aliases: ["unclassified", "general document", "miscellaneous"]
+        subtypes: ["unclassified_document", "corrupted_document"]
+        typical_segments: ["content"]
+
+  financial:
+    name: "Financial"
+    description: "Financial performance, statements, and reporting documents"
+    confidence_threshold: 0.6
     types:
       annual_report:
+        name: "Annual Report"
+        aliases: ["integrated report", "10-k", "annual filing", "yearly report"]
         subtypes: ["integrated_report", "statutory_annual_report", "form_10k"]
         typical_segments:
           - "management_discussion_and_analysis"
           - "financial_statements"
           - "notes_to_accounts"
           - "corporate_governance_report"
+      financial_statements:
+        name: "Financial Statements"
+        aliases: ["balance sheet", "p&l", "profit and loss", "income statement", "cash flow"]
+        subtypes: ["standalone_financials", "consolidated_financials", "interim_results"]
+        typical_segments:
+          - "balance_sheet"
+          - "profit_and_loss_statement"
+          - "cash_flow_statement"
+          - "notes_to_financial_statements"
+      bank_statement:
+        name: "Bank Statement"
+        aliases: ["account statement", "transaction statement", "passbook"]
+        subtypes: ["current_account", "savings_account", "escrow_statement"]
+        typical_segments: ["account_summary", "transaction_ledger", "opening_closing_balance"]
+
+  accounting:
+    name: "Accounting"
+    description: "Audit reports, tax filings, and accounting certifications"
+    confidence_threshold: 0.6
+    types:
       audit_report:
+        name: "Audit Report"
+        aliases: ["independent auditor report", "statutory audit", "caro report", "internal audit"]
         subtypes: ["independent_auditors_report", "caro_report", "internal_audit_report"]
         typical_segments:
           - "audit_opinion"
@@ -30,33 +87,126 @@ domains:
           - "key_audit_matters"
           - "emphasis_of_matter"
           - "other_legal_regulatory_requirements"
-      interim_financials:
-        subtypes: ["quarterly_results", "limited_review_report", "monthly_mis"]
-      tax_filings:
-        subtypes: ["corporate_tax_return", "tax_audit_report", "transfer_pricing_study"]
+      invoice:
+        name: "Invoice"
+        aliases: ["bill", "tax invoice", "commercial invoice", "proforma invoice"]
+        subtypes: ["tax_invoice", "proforma_invoice", "vendor_bill", "credit_note"]
+        typical_segments: ["bill_to", "line_items", "tax_breakdown", "payment_terms"]
 
-  legal_and_corporate:
-    name: "Legal & Corporate"
+  legal:
+    name: "Legal"
+    description: "Contracts, agreements, and legal dispute records"
+    confidence_threshold: 0.6
     types:
-      corporate_contracts:
-        subtypes: ["shareholders_agreement", "share_subscription_agreement", "employment_agreement", "nda"]
-      statutory_filings:
-        subtypes: ["mca_annual_return", "board_resolutions", "director_disclosures"]
-      regulatory_orders:
-        subtypes: ["sebi_order", "nclt_judgment", "cci_order"]
+      contract:
+        name: "Contract"
+        aliases: ["master service agreement", "msa", "nda", "terms of service", "vendor agreement"]
+        subtypes: ["service_agreement", "non_disclosure_agreement", "vendor_contract", "employment_agreement"]
+        typical_segments: ["recitals", "definitions", "covenants", "termination", "signatures"]
+      agreement:
+        name: "Agreement"
+        aliases: ["binding agreement", "understanding", "mou"]
+        subtypes: ["commercial_agreement", "licensing_agreement", "partnership_agreement"]
+        typical_segments: ["parties", "terms", "representations_warranties", "indemnification"]
+      loan_agreement:
+        name: "Loan Agreement"
+        aliases: ["credit facility", "facility agreement", "debenture", "promissory note"]
+        subtypes: ["term_loan", "working_capital_facility", "debenture_trust_deed"]
+        typical_segments: ["facility_terms", "repayment_schedule", "covenants", "events_of_default"]
 
-  investment_and_due_diligence:
-    name: "Investment & Due Diligence"
+  corporate:
+    name: "Corporate"
+    description: "Corporate governance, shareholder agreements, and board records"
+    confidence_threshold: 0.6
     types:
-      diligence_reports:
-        subtypes: ["financial_dd_report", "legal_dd_report", "tax_dd_report"]
-      pitch_and_valuation:
-        subtypes: ["information_memorandum", "valuation_report", "cap_table"]
+      board_report:
+        name: "Board Report"
+        aliases: ["director report", "board packet", "directors report"]
+        subtypes: ["statutory_directors_report", "board_minutes", "board_resolution"]
+        typical_segments: ["business_overview", "financial_summary", "dividend_recommendation", "board_committees"]
+      shareholders_agreement:
+        name: "Shareholders Agreement"
+        aliases: ["sha", "investor rights agreement", "voting agreement"]
+        subtypes: ["promoter_investor_sha", "voting_rights_agreement"]
+        typical_segments: ["transfer_restrictions", "tag_along_drag_along", "reserved_matters", "board_representation"]
+      share_subscription_agreement:
+        name: "Share Subscription Agreement"
+        aliases: ["ssa", "subscription agreement", "equity investment agreement"]
+        subtypes: ["preferred_share_subscription", "common_equity_subscription"]
+        typical_segments: ["subscription_terms", "closing_conditions", "representations_warranties"]
 
-  general_business:
-    name: "General Business"
+  regulatory:
+    name: "Regulatory"
+    description: "Statutory filings, compliance submissions, and regulator orders"
+    confidence_threshold: 0.6
     types:
-      unstructured_memo:
-        subtypes: ["internal_memo", "board_presentation", "vendor_invoice"]
-      unknown:
-        subtypes: ["unclassified_document", "corrupted_document"]
+      regulatory_filing:
+        name: "Regulatory Filing"
+        aliases: ["statutory filing", "sec filing", "sebi disclosure", "compliance certificate"]
+        subtypes: ["periodic_disclosure", "insider_trading_disclosure", "listing_compliance"]
+        typical_segments: ["disclosure_item", "signatory", "regulatory_annexure"]
+      mca_filing:
+        name: "MCA Filing"
+        aliases: ["mca annual return", "form roc", "mgt-7", "aoc-4", "roc filing"]
+        subtypes: ["annual_return_mgt7", "financials_aoc4", "charge_filing_chg1"]
+        typical_segments: ["company_details", "shareholding_pattern", "director_disclosures"]
+
+  investment:
+    name: "Investment"
+    description: "Due diligence reports, term sheets, and investment memorandums"
+    confidence_threshold: 0.6
+    types:
+      investment_memorandum:
+        name: "Investment Memorandum"
+        aliases: ["information memorandum", "pitch book", "deal memo", "cim"]
+        subtypes: ["confidential_info_memo", "valuation_report", "deal_summary"]
+        typical_segments: ["investment_thesis", "financial_projections", "market_landscape", "risk_factors"]
+      term_sheet:
+        name: "Term Sheet"
+        aliases: ["letter of intent", "loi", "memorandum of terms", "heads of terms"]
+        subtypes: ["equity_term_sheet", "debt_term_sheet", "convertible_note_term_sheet"]
+        typical_segments: ["valuation_pricing", "governance_terms", "liquidation_preference", "exclusivity"]
+
+  commercial:
+    name: "Commercial"
+    description: "Commercial procurement, purchasing orders, and vendor quotes"
+    confidence_threshold: 0.55
+    types:
+      purchase_order:
+        name: "Purchase Order"
+        aliases: ["po", "procurement order", "work order"]
+        subtypes: ["standard_po", "blanket_po", "subcontractor_work_order"]
+        typical_segments: ["order_details", "delivery_schedule", "terms_of_payment"]
+
+  technical:
+    name: "Technical"
+    description: "Technical specifications, architectures, and system manuals"
+    confidence_threshold: 0.55
+    types:
+      specification:
+        name: "Specification"
+        aliases: ["technical spec", "system architecture", "datasheet", "api documentation"]
+        subtypes: ["architecture_spec", "interface_definition", "engineering_datasheet"]
+        typical_segments: ["overview", "requirements", "architecture_diagram", "interface_contract"]
+
+  operational:
+    name: "Operational"
+    description: "Operational logs, facility audit checklists, and incident reviews"
+    confidence_threshold: 0.55
+    types:
+      incident_report:
+        name: "Incident Report"
+        aliases: ["postmortem", "incident review", "outage report", "rca"]
+        subtypes: ["root_cause_analysis", "system_outage_review", "safety_incident_report"]
+        typical_segments: ["timeline", "root_cause", "impact_analysis", "action_items"]
+
+  financial_and_accounting:
+    name: "Financial and Accounting (Legacy)"
+    description: "Legacy combined domain retained for backward compatibility"
+    confidence_threshold: 0.6
+    types:
+      financial_statement_bundle:
+        name: "Financial Statement Bundle"
+        aliases: ["combined financial report", "financial bundle"]
+        subtypes: ["statutory_bundle"]
+        typical_segments: ["balance_sheet", "pnl", "notes"]

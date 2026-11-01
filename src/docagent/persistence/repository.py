@@ -207,6 +207,23 @@ class DocumentRepository(ABC):
         """Retrieve extraction record by document_id."""
         ...
 
+    @abstractmethod
+    def save_canonical_document(self, record: "CanonicalDocumentRecord") -> None:
+        """Persist or update canonical document metadata record."""
+        ...
+
+    @abstractmethod
+    def get_canonical_document(self, cdo_id: str) -> "CanonicalDocumentRecord | None":
+        """Retrieve canonical document record by cdo_id."""
+        ...
+
+    @abstractmethod
+    def get_canonical_document_by_doc_id(
+        self, document_id: str
+    ) -> "CanonicalDocumentRecord | None":
+        """Retrieve canonical document record by document_id."""
+        ...
+
 
 class DocumentExtractionRecord:
     """Record linking a document extraction artifact with its summary metadata."""
@@ -238,3 +255,43 @@ class DocumentExtractionRecord:
         self.artifact_path = artifact_path
         self.metadata_json = metadata_json
         self.created_at = created_at
+
+
+class CanonicalDocumentRecord:
+    """Record linking a Canonical Document Object (CDO) artifact with relational index metadata."""
+
+    def __init__(
+        self,
+        cdo_id: str,
+        document_id: str,
+        file_hash: str,
+        schema_version: str,
+        status: str,
+        domain: str,
+        document_type: str,
+        subtype: str | None,
+        page_count: int,
+        section_count: int,
+        entity_count: int,
+        value_count: int,
+        artifact_path: str,
+        metadata_json: str = "{}",
+        created_at: str | None = None,
+        updated_at: str | None = None,
+    ) -> None:
+        self.cdo_id = cdo_id
+        self.document_id = document_id
+        self.file_hash = file_hash
+        self.schema_version = schema_version
+        self.status = status
+        self.domain = domain
+        self.document_type = document_type
+        self.subtype = subtype
+        self.page_count = page_count
+        self.section_count = section_count
+        self.entity_count = entity_count
+        self.value_count = value_count
+        self.artifact_path = artifact_path
+        self.metadata_json = metadata_json
+        self.created_at = created_at
+        self.updated_at = updated_at or created_at

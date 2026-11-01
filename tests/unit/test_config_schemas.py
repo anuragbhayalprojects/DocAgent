@@ -304,6 +304,7 @@ def test_document_taxonomy_schema() -> None:
     data = load_yaml(PROJECT_ROOT / "config" / "document_taxonomy" / "taxonomy.yaml")
     parsed = TaxonomyRoot.model_validate(data)
     assert len(parsed.modalities) >= 3
+    assert "financial" in parsed.domains
     assert "financial_and_accounting" in parsed.domains
 
 

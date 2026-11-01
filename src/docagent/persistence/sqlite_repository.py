@@ -28,6 +28,7 @@ from docagent.agent_core.domain import (
     TaskStatus,
 )
 from docagent.persistence.repository import (
+    CanonicalDocumentRecord,
     DocumentExtractionRecord,
     DocumentJobRecord,
     DocumentRepository,
@@ -175,6 +176,29 @@ CREATE TABLE IF NOT EXISTS document_extractions (
 
 CREATE INDEX IF NOT EXISTS idx_document_extractions_doc_id ON document_extractions(document_id);
 CREATE INDEX IF NOT EXISTS idx_document_extractions_hash ON document_extractions(file_hash);
+
+CREATE TABLE IF NOT EXISTS canonical_documents (
+    cdo_id TEXT PRIMARY KEY,
+    document_id TEXT NOT NULL,
+    file_hash TEXT NOT NULL,
+    schema_version TEXT NOT NULL DEFAULT '1.0.0',
+    status TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    document_type TEXT NOT NULL,
+    subtype TEXT,
+    page_count INTEGER NOT NULL,
+    section_count INTEGER NOT NULL,
+    entity_count INTEGER NOT NULL,
+    value_count INTEGER NOT NULL,
+    artifact_path TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_canonical_docs_doc_id ON canonical_documents(document_id);
+CREATE INDEX IF NOT EXISTS idx_canonical_docs_hash ON canonical_documents(file_hash);
+CREATE INDEX IF NOT EXISTS idx_canonical_docs_type ON canonical_documents(domain, document_type);
 """
 
 
@@ -996,4 +1020,115 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
                 artifact_path=row["artifact_path"],
                 metadata_json=row["metadata_json"],
                 created_at=row["created_at"],
+            )
+
+    def save_canonical_document(self, record: CanonicalDocumentRecord) -> None:
+        """Persist or update canonical document metadata record."""
+        now_iso = datetime.now(UTC).isoformat()
+        created = record.created_at or now_iso
+        updated = record.updated_at or now_iso
+        with self.transaction() as conn:
+            conn.execute(
+                """
+                INSERT INTO canonical_documents (
+                    cdo_id, document_id, file_hash, schema_version, status,
+                    domain, document_type, subtype, page_count, section_count,
+                    entity_count, value_count, artifact_path, metadata_json,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(cdo_id) DO UPDATE SET
+                    status=excluded.status,
+                    domain=excluded.domain,
+                    document_type=excluded.document_type,
+                    subtype=excluded.subtype,
+                    page_count=excluded.page_count,
+                    section_count=excluded.section_count,
+                    entity_count=excluded.entity_count,
+                    value_count=excluded.value_count,
+                    artifact_path=excluded.artifact_path,
+                    metadata_json=excluded.metadata_json,
+                    updated_at=excluded.updated_at;
+                """,
+                (
+                    record.cdo_id,
+                    record.document_id,
+                    record.file_hash,
+                    record.schema_version,
+                    record.status,
+                    record.domain,
+                    record.document_type,
+                    record.subtype,
+                    record.page_count,
+                    record.section_count,
+                    record.entity_count,
+                    record.value_count,
+                    record.artifact_path,
+                    record.metadata_json,
+                    created,
+                    updated,
+                ),
+            )
+
+    def get_canonical_document(self, cdo_id: str) -> CanonicalDocumentRecord | None:
+        """Retrieve canonical document record by cdo_id."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM canonical_documents WHERE cdo_id = ?",
+                (cdo_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return CanonicalDocumentRecord(
+                cdo_id=row["cdo_id"],
+                document_id=row["document_id"],
+                file_hash=row["file_hash"],
+                schema_version=row["schema_version"],
+                status=row["status"],
+                domain=row["domain"],
+                document_type=row["document_type"],
+                subtype=row["subtype"],
+                page_count=row["page_count"],
+                section_count=row["section_count"],
+                entity_count=row["entity_count"],
+                value_count=row["value_count"],
+                artifact_path=row["artifact_path"],
+                metadata_json=row["metadata_json"],
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+            )
+
+    def get_canonical_document_by_doc_id(self, document_id: str) -> CanonicalDocumentRecord | None:
+        """Retrieve canonical document record by document_id."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT * FROM canonical_documents
+                WHERE document_id = ?
+                ORDER BY updated_at DESC LIMIT 1
+                """,
+                (document_id,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            return CanonicalDocumentRecord(
+                cdo_id=row["cdo_id"],
+                document_id=row["document_id"],
+                file_hash=row["file_hash"],
+                schema_version=row["schema_version"],
+                status=row["status"],
+                domain=row["domain"],
+                document_type=row["document_type"],
+                subtype=row["subtype"],
+                page_count=row["page_count"],
+                section_count=row["section_count"],
+                entity_count=row["entity_count"],
+                value_count=row["value_count"],
+                artifact_path=row["artifact_path"],
+                metadata_json=row["metadata_json"],
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
             )

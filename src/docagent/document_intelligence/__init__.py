@@ -5,9 +5,66 @@ Phase 2A Implementations:
 - Technical format detection and binary signature validation (FileFormatDetector)
 - Modality detection for digital, scanned, and mixed PDFs (PDFModalityDetector)
 - Streaming page rasterization foundation (PDFRenderer)
+
+Phase 2B Implementations:
+- Document parsing and layout analysis
+- Multimodal OCR routing and table extraction
+- Content-addressed figure extraction
+
+Phase 2C Implementations:
+- Extensible document taxonomy and multi-label classification (TaxonomyManager, DocumentClassifier)
+- Document understanding, structure, and section identification (SectionIdentifier)
+- Grounded entity and value extraction (EntityExtractor, ValueExtractor)
+- Canonical Document Object (CanonicalDocumentObject)
+- Layered verification and deterministic validation (LayeredDocumentValidator)
+- Central document understanding service (DocumentUnderstandingService)
 """
 
+from docagent.document_intelligence.canonical_document.models import (
+    CanonicalDocumentObject,
+    CDOEntity,
+    CDOFigure,
+    CDOPage,
+    CDORelationship,
+    CDOTable,
+    ClassificationLabel,
+    DocumentClassification,
+    DocumentIdentity,
+    DocumentMetadata,
+    DocumentSection,
+    DocumentStructure,
+    EntityMention,
+    EntityType,
+    ExtractedDate,
+    ExtractedValue,
+    HeadingElement,
+    PeriodInfo,
+    RelationType,
+    SegmentClassification,
+    ValueType,
+)
+from docagent.document_intelligence.classification.classifier import DocumentClassifier
+from docagent.document_intelligence.classification.taxonomy import (
+    TaxonomyDomain,
+    TaxonomyManager,
+    TaxonomyNode,
+)
 from docagent.document_intelligence.config import IngestionConfig, load_ingestion_config
+from docagent.document_intelligence.document_understanding.entities import EntityExtractor
+from docagent.document_intelligence.document_understanding.sections import SectionIdentifier
+from docagent.document_intelligence.document_understanding.service import (
+    DocumentUnderstandingService,
+)
+from docagent.document_intelligence.document_understanding.values import ValueExtractor
+from docagent.document_intelligence.extraction.models import (
+    BoundingBox,
+    DocumentExtractionResult,
+    ExtractedBlock,
+    ExtractedPage,
+    ExtractionMethod,
+    ExtractionStatus,
+)
+from docagent.document_intelligence.extraction.service import DocumentExtractionService
 from docagent.document_intelligence.identification.detector import FileFormatDetector
 from docagent.document_intelligence.identification.modality import PDFModalityDetector
 from docagent.document_intelligence.identification.models import (
@@ -23,19 +80,71 @@ from docagent.document_intelligence.ingestion.models import (
 from docagent.document_intelligence.ingestion.service import DocumentIngestionService
 from docagent.document_intelligence.rendering.models import RenderedPage
 from docagent.document_intelligence.rendering.renderer import PDFRenderer
+from docagent.document_intelligence.validation.models import (
+    ResultClassification,
+    ValidationIssue,
+    ValidationLayer,
+    ValidationReport,
+    ValidationSeverity,
+    ValidationStatus,
+)
+from docagent.document_intelligence.validation.validator import LayeredDocumentValidator
 
 __all__ = [
+    "BoundingBox",
+    "CDOEntity",
+    "CDOFigure",
+    "CDOPage",
+    "CDORelationship",
+    "CDOTable",
+    "CanonicalDocumentObject",
+    "ClassificationLabel",
+    "DocumentClassification",
+    "DocumentExtractionResult",
+    "DocumentExtractionService",
+    "DocumentClassifier",
     "DocumentIdentificationResult",
+    "DocumentIdentity",
     "DocumentIngestionService",
+    "DocumentMetadata",
     "DocumentModality",
     "DocumentRecord",
+    "DocumentSection",
     "DocumentStatus",
+    "DocumentStructure",
+    "DocumentUnderstandingService",
+    "EntityExtractor",
+    "EntityMention",
+    "EntityType",
+    "ExtractedBlock",
+    "ExtractedDate",
+    "ExtractedPage",
+    "ExtractedValue",
+    "ExtractionMethod",
+    "ExtractionStatus",
     "FileFormatDetector",
+    "HeadingElement",
     "IngestionConfig",
     "IngestionResult",
+    "LayeredDocumentValidator",
     "PDFModalityDetector",
     "PDFRenderer",
     "PageIdentificationResult",
+    "PeriodInfo",
+    "RelationType",
     "RenderedPage",
+    "ResultClassification",
+    "SectionIdentifier",
+    "SegmentClassification",
+    "TaxonomyDomain",
+    "TaxonomyManager",
+    "TaxonomyNode",
+    "ValidationIssue",
+    "ValidationLayer",
+    "ValidationReport",
+    "ValidationSeverity",
+    "ValidationStatus",
+    "ValueExtractor",
+    "ValueType",
     "load_ingestion_config",
 ]
