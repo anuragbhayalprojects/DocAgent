@@ -64,6 +64,43 @@ def test_classify_annual_report() -> None:
     assert not res.is_mixed_document
 
 
+def test_classify_annual_report_with_audit_report_not_mixed() -> None:
+    """Verify an annual report containing audit report segments is not falsely flagged mixed."""
+    classifier = DocumentClassifier()
+    pages = [
+        make_page(
+            1,
+            [
+                "Integrated Annual Report 2023-24",
+                "Management Discussion and Analysis",
+                "Corporate Governance Report",
+            ],
+        ),
+        make_page(
+            2,
+            [
+                "Independent Auditor's Report to the Members of Acme Corp",
+                "Audit Report on the Standalone Financial Statements",
+                "Basis for Opinion and Key Audit Matters",
+            ],
+        ),
+        make_page(
+            3,
+            [
+                "Balance Sheet as at 31 March 2024",
+                "Profit and Loss Statement for the year ended 31 March 2024",
+                "Notes to Accounts and Financial Statements",
+            ],
+        ),
+    ]
+
+    res = classifier.classify_document(pages, document_title="Acme_Annual_Report_FY24.pdf")
+    assert res.primary_label.domain == "financial"
+    assert res.primary_label.document_type == "annual_report"
+    # audit_report is in annual_report typical_segments; must not trigger mixed document
+    assert not res.is_mixed_document
+
+
 def test_classify_unknown_document() -> None:
     """Verify unclassified document defaults safely to general.other_unknown."""
     classifier = DocumentClassifier()

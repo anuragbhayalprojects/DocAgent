@@ -181,7 +181,7 @@ class DocumentUnderstandingService:
 
         # 11. Run Layered Validation
         validation_report = self.validator.validate(cdo)
-        cdo.validation_report = validation_report
+        cdo = cdo.model_copy(update={"validation_report": validation_report})
 
         # 12. Atomic Persistence
         artifact_path = self._persist_cdo_artifact(cdo)

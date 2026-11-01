@@ -22,10 +22,14 @@ from docagent.document_intelligence.extraction.models import BlockType, Extracte
 logger = logging.getLogger(__name__)
 
 CLAUSE_PATTERN = re.compile(
-    r"^(?:(?:Section|Article|Clause|Rule)\s+([0-9A-Za-z\.\(\)]+)|([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.?)\s*(.*?)$",
+    r"^(?:(?:Section|Article|Clause|Rule|Schedule|Annexure|Exhibit|Appendix)\s+([0-9A-Za-z\.\(\)\-]+)|([0-9]+\.[0-9]+(?:\.[0-9]+)?)\.?)\s*(.*?)$",
     re.IGNORECASE,
 )
-HEADING_NUMBER_PATTERN = re.compile(r"^([0-9]+|[A-Z])\.\s+(.*)$")
+HEADING_NUMBER_PATTERN = re.compile(r"^(?:([0-9]+)|([IVXLCDMivxlcdm]+)|([A-Za-z]))\.\s+(.*)$")
+MAJOR_SCHEDULE_PATTERN = re.compile(
+    r"^(?:Schedule|Annexure|Exhibit|Appendix)\b",
+    re.IGNORECASE,
+)
 
 
 class SectionIdentifier:
@@ -85,7 +89,7 @@ class SectionIdentifier:
                         level = 1
 
                         if clause_match:
-                            # Contractual / regulatory clause
+                            # Contractual / regulatory clause or major schedule
                             num_str = clause_match.group(1) or clause_match.group(2)
                             title_str = clause_match.group(3) or heading_text
                             c_id = f"cls_{p.page_number}_{clause_idx}"
@@ -101,9 +105,14 @@ class SectionIdentifier:
                                 )
                             )
                             clause_idx += 1
-                            level = 2
+                            # Major legal schedules/annexures/exhibits form root Level 1 sections
+                            level = 1 if MAJOR_SCHEDULE_PATTERN.match(heading_text) else 2
                         elif num_match:
-                            level = 1 if len(num_match.group(1)) <= 2 else 2
+                            num_part = (
+                                num_match.group(1) or num_match.group(2) or num_match.group(3)
+                            )
+                            # Roman numerals (I, II, IV, etc.) or single/double digit numbers are L1
+                            level = 1 if num_match.group(2) or len(num_part) <= 2 else 2
 
                         h_id = f"hdg_{p.page_number}_{heading_idx}"
                         headings.append(

@@ -305,3 +305,39 @@ def test_cdo_validation_rejections() -> None:
             document_type="annual_report",
             confidence=1.5,  # le=1.0
         )
+
+
+def test_cdo_immutability_and_immutable_copy() -> None:
+    """Verify CanonicalDocumentObject is strictly immutable and enforces copy updates."""
+    cdo = create_sample_cdo()
+
+    # Direct mutation of top-level attribute must raise ValidationError
+    with pytest.raises(ValidationError):
+        cdo.validation_report = None
+
+    # Direct mutation of metadata must raise ValidationError
+    with pytest.raises(ValidationError):
+        cdo.metadata = cdo.metadata
+
+    # Immutably update via model_copy
+    from docagent.document_intelligence.validation.models import ValidationReport, ValidationStatus
+
+    dummy_report = ValidationReport(
+        overall_status=ValidationStatus.VALID,
+        total_checks=10,
+        passed_checks=10,
+        failed_checks=0,
+        warning_checks=0,
+        issues=[],
+        validated_at=datetime.now(UTC),
+    )
+
+    updated_cdo = cdo.model_copy(update={"validation_report": dummy_report})
+
+    assert cdo.validation_report is None  # original remains unchanged
+    assert updated_cdo.validation_report is not None
+    assert updated_cdo.validation_report.overall_status == ValidationStatus.VALID
+
+    # Updated CDO is also frozen
+    with pytest.raises(ValidationError):
+        updated_cdo.validation_report = None

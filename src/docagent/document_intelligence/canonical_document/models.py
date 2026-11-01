@@ -408,6 +408,8 @@ class ExtractedValue(BaseModel):
 class CanonicalDocumentObject(BaseModel):
     """Top-level Canonical Document Object (CDO) representing lossless document understanding."""
 
+    model_config = ConfigDict(frozen=True)
+
     identity: DocumentIdentity
     metadata: DocumentMetadata
     classification: DocumentClassification

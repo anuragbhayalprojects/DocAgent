@@ -142,6 +142,82 @@ class LayeredDocumentValidator:
                 else:
                     passed += 1
 
+        # Check tables coordinates
+        for table in cdo.tables:
+            checks += 1
+            if table.bbox.r < table.bbox.l or table.bbox.t < table.bbox.b:
+                issues.append(
+                    ValidationIssue(
+                        layer=ValidationLayer.SOURCE_GROUNDING,
+                        severity=ValidationSeverity.ERROR,
+                        code="ERR_INVERTED_COORDINATES",
+                        message=f"Table '{table.table_id}' has inverted bounding box coordinates",
+                        evidence_ref=table.evidence_ref,
+                        field_name=table.table_id,
+                    )
+                )
+            else:
+                passed += 1
+
+        # Check figures coordinates
+        for figure in cdo.figures:
+            checks += 1
+            if figure.bbox.r < figure.bbox.l or figure.bbox.t < figure.bbox.b:
+                issues.append(
+                    ValidationIssue(
+                        layer=ValidationLayer.SOURCE_GROUNDING,
+                        severity=ValidationSeverity.ERROR,
+                        code="ERR_INVERTED_COORDINATES",
+                        message=(
+                            f"Figure '{figure.figure_id}' has inverted bounding box coordinates"
+                        ),
+                        evidence_ref=f"page:{figure.page_number}#{figure.figure_id}",
+                        field_name=figure.figure_id,
+                    )
+                )
+            else:
+                passed += 1
+
+        # Check headings coordinates
+        for heading in cdo.structure.headings:
+            checks += 1
+            if heading.bbox.r < heading.bbox.l or heading.bbox.t < heading.bbox.b:
+                issues.append(
+                    ValidationIssue(
+                        layer=ValidationLayer.SOURCE_GROUNDING,
+                        severity=ValidationSeverity.ERROR,
+                        code="ERR_INVERTED_COORDINATES",
+                        message=(
+                            f"Heading '{heading.heading_id}' has inverted bounding box coordinates"
+                        ),
+                        evidence_ref=heading.evidence_ref,
+                        field_name=heading.heading_id,
+                    )
+                )
+            else:
+                passed += 1
+
+        # Check sections page ranges
+        for sec in cdo.structure.sections:
+            checks += 1
+            start_p, end_p = sec.page_range
+            if start_p > end_p or start_p < 1 or (valid_pages and end_p not in valid_pages):
+                issues.append(
+                    ValidationIssue(
+                        layer=ValidationLayer.SOURCE_GROUNDING,
+                        severity=ValidationSeverity.ERROR,
+                        code="ERR_INVALID_SECTION_PAGE_RANGE",
+                        message=(
+                            f"Section '{sec.section_id}' has invalid "
+                            f"page range ({start_p}, {end_p})"
+                        ),
+                        evidence_ref=sec.evidence_ref,
+                        field_name=sec.section_id,
+                    )
+                )
+            else:
+                passed += 1
+
         # Check extracted values evidence refs
         for val in cdo.values:
             checks += 1
@@ -273,7 +349,12 @@ class LayeredDocumentValidator:
     def _validate_mathematical(
         self, cdo: CanonicalDocumentObject
     ) -> tuple[list[ValidationIssue], int, int]:
-        """Verify internal mathematical relationships and bounds."""
+        """Layer 4: Verify internal structural mathematical consistency and grid index bounds.
+
+        Validates that all extracted table cells strictly conform to declared matrix dimensions.
+        Note: High-level cross-table arithmetic formula reconciliation is deferred to Phase 3
+        analytical domain skills.
+        """
         issues: list[ValidationIssue] = []
         checks = 0
         passed = 0
@@ -304,7 +385,11 @@ class LayeredDocumentValidator:
     def _validate_relationships(
         self, cdo: CanonicalDocumentObject
     ) -> tuple[list[ValidationIssue], int, int]:
-        """Verify that relationships connect registered entities and do not infer baseless links."""
+        """Layer 5: Verify referential integrity of entity links within the canonical document.
+
+        Validates that explicit relationships connect registered entities without baseless links.
+        Note: Multi-document cross-corpus reconciliation is deferred to Phase 3 skills.
+        """
         issues: list[ValidationIssue] = []
         checks = 0
         passed = 0

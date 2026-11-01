@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 # Entity recognition patterns
 COMPANY_SUFFIX_PATTERN = re.compile(
-    r"\b([A-Z][A-Za-z0-9]*(?:\s+[A-Z0-9][A-Za-z0-9&,\.\-]*){0,5}\s+"
+    r"\b([A-Z][A-Za-z0-9&]*(?:\s+[A-Z0-9][A-Za-z0-9&,\.\-]*){0,5}\s+"
     r"(?:Limited|Ltd|Corporation|Corp|Inc|Incorporated|LLC|LLP|Pvt\.?\s*Ltd\.?|GmbH|PLC|S\.A\.))\b"
 )
 REGULATOR_PATTERN = re.compile(

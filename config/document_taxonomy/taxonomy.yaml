@@ -57,6 +57,7 @@ domains:
           - "financial_statements"
           - "notes_to_accounts"
           - "corporate_governance_report"
+          - "audit_report"
       financial_statements:
         name: "Financial Statements"
         aliases: ["balance sheet", "p&l", "profit and loss", "income statement", "cash flow"]

@@ -219,27 +219,26 @@ Added to [`src/docagent/persistence/sqlite_repository.py`](file:///Users/anurag/
 ```sql
 CREATE TABLE IF NOT EXISTS canonical_documents (
     cdo_id TEXT PRIMARY KEY,
-    document_id TEXT NOT NULL UNIQUE,
-    schema_version TEXT NOT NULL,
-    processing_version TEXT NOT NULL,
-    primary_domain TEXT NOT NULL,
-    primary_type TEXT NOT NULL,
-    is_mixed_document INTEGER NOT NULL,
-    total_pages INTEGER NOT NULL,
+    document_id TEXT NOT NULL,
+    file_hash TEXT NOT NULL,
+    schema_version TEXT NOT NULL DEFAULT '1.0.0',
+    status TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    document_type TEXT NOT NULL,
+    subtype TEXT,
+    page_count INTEGER NOT NULL,
     section_count INTEGER NOT NULL,
-    table_count INTEGER NOT NULL,
-    figure_count INTEGER NOT NULL,
     entity_count INTEGER NOT NULL,
-    relationship_count INTEGER NOT NULL,
     value_count INTEGER NOT NULL,
-    validation_status TEXT NOT NULL,
     artifact_path TEXT NOT NULL,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL,
-    FOREIGN KEY (document_id) REFERENCES document_extractions (document_id)
+    updated_at TEXT NOT NULL
 );
-CREATE INDEX IF NOT EXISTS idx_canonical_documents_domain_type ON canonical_documents(primary_domain, primary_type);
-CREATE INDEX IF NOT EXISTS idx_canonical_documents_validation ON canonical_documents(validation_status);
+
+CREATE INDEX IF NOT EXISTS idx_canonical_docs_doc_id ON canonical_documents(document_id);
+CREATE INDEX IF NOT EXISTS idx_canonical_docs_hash ON canonical_documents(file_hash);
+CREATE INDEX IF NOT EXISTS idx_canonical_docs_type ON canonical_documents(domain, document_type);
 ```
 
 ### JSON Artifacts

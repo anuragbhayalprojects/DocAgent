@@ -10,6 +10,7 @@ import logging
 import re
 from collections.abc import Sequence
 from datetime import datetime
+from typing import Any
 
 from docagent.document_intelligence.canonical_document.models import (
     ExtractedDate,
@@ -25,12 +26,33 @@ from docagent.document_intelligence.validation.models import (
 
 logger = logging.getLogger(__name__)
 
-# Currency patterns
+# Currency patterns and aliases
+CURRENCY_ALIASES: dict[str, str] = {
+    "$": "USD",
+    "USD": "USD",
+    "US$": "USD",
+    "₹": "INR",
+    "INR": "INR",
+    "RS.": "INR",
+    "RS": "INR",
+    "RUPEES": "INR",
+    "INDIAN RUPEES": "INR",
+    "€": "EUR",
+    "EUR": "EUR",
+    "£": "GBP",
+    "GBP": "GBP",
+    "¥": "JPY",
+    "JPY": "JPY",
+}
+
+# Backward compatibility alias
 CURRENCY_MAP = {
     "$": "USD",
     "USD": "USD",
     "₹": "INR",
     "INR": "INR",
+    "RS.": "INR",
+    "RS": "INR",
     "Rs.": "INR",
     "Rs": "INR",
     "€": "EUR",
@@ -60,12 +82,104 @@ MULTIPLIER_MAP = {
     "b": 1_000_000_000,
 }
 
-MONETARY_PATTERN = re.compile(
-    r"((?:\b(?:USD|INR|EUR|GBP|Rs\.?))|[\$€£¥₹])\s*"
-    r"([0-9]{1,3}(?:,[0-9]{3})*(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)\s*"
-    r"(thousand|thousands|million|millions|mn|billion|billions|bn|lakh|lakhs|crore|crores|cr)?\b",
+CURRENCY_REGEX = r"(?:(?:USD|INR|EUR|GBP|JPY|Rupees|Indian\s+Rupees|US\$)\b|Rs\.?|[\$€£¥₹])"
+SCALE_REGEX = (
+    r"(?:thousand|thousands|million|millions|mn|billion|billions|bn|lakh|lakhs|lac|crore|crores|cr)"
+)
+NUM_REGEX = r"(?:[0-9]{1,3}(?:,[0-9]{1,4})*(?:\.[0-9]+)?|[0-9]+(?:\.[0-9]+)?)"
+
+# 1. Enclosed accounting parentheses: (USD 750,000), (₹25,00,000), (1,250,000 INR), (1.25 crore INR)
+PAREN_CURRENCY_PATTERN = re.compile(
+    r"\(\s*(?:([-−])\s*)?(?:"
+    rf"({CURRENCY_REGEX})(?:\s*([-−]))?\s*({NUM_REGEX})(?:\s*({SCALE_REGEX}))?"
+    r"|"
+    rf"(?:([-−])\s*)?({NUM_REGEX})(?:\s*({SCALE_REGEX}))?\s*({CURRENCY_REGEX})"
+    r")\s*\)",
     re.IGNORECASE,
 )
+
+# 2. Currency outside before parentheses: INR (1.25 crore), USD (750,000)
+CURRENCY_PAREN_PATTERN = re.compile(
+    rf"({CURRENCY_REGEX})\s*\(\s*(?:([-−])\s*)?({NUM_REGEX})(?:\s*({SCALE_REGEX}))?\s*\)",
+    re.IGNORECASE,
+)
+
+# 3. Currency outside after parentheses: (750,000) USD
+PAREN_TRAILING_CURRENCY_PATTERN = re.compile(
+    rf"\(\s*(?:([-−])\s*)?({NUM_REGEX})(?:\s*({SCALE_REGEX}))?\s*\)\s*({CURRENCY_REGEX})\b",
+    re.IGNORECASE,
+)
+
+# 4. Standard prefix: -USD 500,000, -$500,000, ₹1,25,00,000, Rs. 25 lakh
+PREFIX_CURRENCY_PATTERN = re.compile(
+    rf"(?:([-−])\s*)?({CURRENCY_REGEX})(?:\s*([-−]))?\s*({NUM_REGEX})(?:\s*({SCALE_REGEX}))?\b",
+    re.IGNORECASE,
+)
+
+# 5. Standard suffix: 1,250,000 INR, -1,250,000 INR
+SUFFIX_CURRENCY_PATTERN = re.compile(
+    rf"(?:([-−])\s*)?({NUM_REGEX})(?:\s*({SCALE_REGEX}))?\s*({CURRENCY_REGEX})\b",
+    re.IGNORECASE,
+)
+
+# Primary pattern preserved for legacy/backward compatibility
+MONETARY_PATTERN = PREFIX_CURRENCY_PATTERN
+
+
+def normalize_currency(curr_raw: str) -> str:
+    """Normalize currency symbol or alias to standard ISO 4217 code."""
+    cleaned = re.sub(r"\s+", " ", curr_raw.strip().upper())
+    if cleaned in CURRENCY_ALIASES:
+        return CURRENCY_ALIASES[cleaned]
+    stripped_dot = cleaned.rstrip(".")
+    if stripped_dot in CURRENCY_ALIASES:
+        return CURRENCY_ALIASES[stripped_dot]
+    return curr_raw.strip()
+
+
+def validate_number_grouping(num_str: str) -> tuple[bool, float | None]:
+    """Validate comma grouping according to Western or South Asian (Indian) conventions.
+
+    Western: e.g. 1,000,000 (1-3 leading digits, then groups of 3)
+    Indian: e.g. 1,25,00,000 (1-2 leading digits, optional intermediate groups of 2,
+    last group of 3)
+    Ungrouped: e.g. 12500000
+
+    Returns (is_valid, parsed_float_or_None).
+    """
+    if not num_str:
+        return False, None
+    parts = num_str.split(".")
+    if len(parts) > 2:
+        return False, None
+    int_part = parts[0]
+    if "," not in int_part:
+        try:
+            return True, float(num_str)
+        except ValueError:
+            return False, None
+    groups = int_part.split(",")
+    if not groups or not all(g.isdigit() for g in groups):
+        return False, None
+
+    # Western grouping check:
+    is_western = (1 <= len(groups[0]) <= 3) and all(len(g) == 3 for g in groups[1:])
+
+    # Indian grouping check:
+    is_indian = False
+    if 1 <= len(groups[0]) <= 2:
+        if len(groups) == 2:
+            is_indian = len(groups[1]) == 3
+        elif len(groups) > 2:
+            is_indian = all(len(g) == 2 for g in groups[1:-1]) and (len(groups[-1]) == 3)
+
+    if is_western or is_indian:
+        try:
+            return True, float(num_str.replace(",", ""))
+        except ValueError:
+            return False, None
+    return False, None
+
 
 PERCENTAGE_PATTERN = re.compile(
     r"([+-]?[0-9]+(?:\.[0-9]+)?)\s*%",
@@ -102,6 +216,97 @@ class ValueExtractor:
     def __init__(self) -> None:
         pass
 
+    def _extract_monetary_from_text(self, text: str) -> list[dict[str, Any]]:
+        """Extract monetary values supporting Indian/Western grouping and accounting signs."""
+        matches: list[tuple[int, str, str, str, str | None, bool]] = []
+        spans: list[tuple[int, int]] = []
+
+        def check_overlap(start: int, end: int) -> bool:
+            return any(not (end <= s or start >= e) for s, e in spans)
+
+        # 1. Enclosed accounting parentheses: (USD 750,000), (₹25,00,000), (1,250,000 INR)
+        for m in PAREN_CURRENCY_PATTERN.finditer(text):
+            if check_overlap(m.start(), m.end()):
+                continue
+            g = m.groups()
+            if g[1] is not None:
+                # prefix currency inside parentheses
+                curr, num, scale = g[1], g[3], g[4]
+            else:
+                # suffix currency inside parentheses
+                curr, num, scale = g[8], g[6], g[7]
+            spans.append((m.start(), m.end()))
+            matches.append((m.start(), m.group(0).strip(), curr, num, scale, True))
+
+        # 2. Currency outside before parentheses: INR (1.25 crore), USD (750,000)
+        for m in CURRENCY_PAREN_PATTERN.finditer(text):
+            if check_overlap(m.start(), m.end()):
+                continue
+            curr, num, scale = m.group(1), m.group(3), m.group(4)
+            spans.append((m.start(), m.end()))
+            matches.append((m.start(), m.group(0).strip(), curr, num, scale, True))
+
+        # 3. Currency outside after parentheses: (750,000) USD
+        for m in PAREN_TRAILING_CURRENCY_PATTERN.finditer(text):
+            if check_overlap(m.start(), m.end()):
+                continue
+            num, scale, curr = m.group(2), m.group(3), m.group(4)
+            spans.append((m.start(), m.end()))
+            matches.append((m.start(), m.group(0).strip(), curr, num, scale, True))
+
+        # 4. Standard prefix: -USD 500,000, -$500,000, ₹1,25,00,000, Rs. 25 lakh
+        for m in PREFIX_CURRENCY_PATTERN.finditer(text):
+            if check_overlap(m.start(), m.end()):
+                continue
+            m1, curr, m2, num, scale = m.group(1), m.group(2), m.group(3), m.group(4), m.group(5)
+            is_neg = bool(m1 or m2)
+            spans.append((m.start(), m.end()))
+            matches.append((m.start(), m.group(0).strip(), curr, num, scale, is_neg))
+
+        # 5. Standard suffix: 1,250,000 INR, -1,250,000 INR
+        for m in SUFFIX_CURRENCY_PATTERN.finditer(text):
+            if check_overlap(m.start(), m.end()):
+                continue
+            m1, num, scale, curr = m.group(1), m.group(2), m.group(3), m.group(4)
+            is_neg = bool(m1)
+            spans.append((m.start(), m.end()))
+            matches.append((m.start(), m.group(0).strip(), curr, num, scale, is_neg))
+
+        matches.sort(key=lambda x: x[0])
+        results: list[dict[str, Any]] = []
+        for _start, raw, curr_sym, num_raw, scale_raw, is_neg in matches:
+            curr_iso = normalize_currency(curr_sym)
+            mult = MULTIPLIER_MAP.get(scale_raw.lower(), 1) if scale_raw else 1
+            valid_grp, base_val = validate_number_grouping(num_raw)
+            if valid_grp and base_val is not None:
+                norm_val = base_val * mult
+                status = ValidationStatus.VALID
+                cls = ResultClassification.EXTRACTED
+                conf = 0.95
+            else:
+                try:
+                    norm_val = float(num_raw.replace(",", "")) * mult
+                except ValueError:
+                    continue
+                status = ValidationStatus.WARNING
+                cls = ResultClassification.UNVERIFIED
+                conf = 0.50
+
+            if is_neg:
+                norm_val = -abs(norm_val)
+
+            results.append(
+                {
+                    "raw_text": raw,
+                    "currency": curr_iso,
+                    "normalized_value": norm_val,
+                    "validation_status": status,
+                    "result_classification": cls,
+                    "confidence": conf,
+                }
+            )
+        return results
+
     def extract_values(
         self, pages: Sequence[ExtractedPage]
     ) -> tuple[list[ExtractedValue], list[ExtractedDate], PeriodInfo | None]:
@@ -121,36 +326,24 @@ class ValueExtractor:
                     continue
 
                 # 1. Monetary Amounts
-                for m in MONETARY_PATTERN.finditer(text):
-                    sym_raw = m.group(1)
-                    num_raw = m.group(2).replace(",", "")
-                    scale_raw = m.group(3)
-
-                    currency_iso = CURRENCY_MAP.get(sym_raw.upper(), sym_raw)
-                    try:
-                        base_val = float(num_raw)
-                        multiplier = MULTIPLIER_MAP.get(scale_raw.lower(), 1) if scale_raw else 1
-                        normalized_amount = base_val * multiplier
-                    except ValueError:
-                        continue
-
+                for item in self._extract_monetary_from_text(text):
                     val_id = f"val_{p.page_number}_{val_idx}"
                     val_idx += 1
                     extracted_values.append(
                         ExtractedValue(
                             value_id=val_id,
-                            raw_text=m.group(0).strip(),
-                            normalized_value=normalized_amount,
+                            raw_text=item["raw_text"],
+                            normalized_value=item["normalized_value"],
                             value_type=ValueType.MONETARY,
-                            currency=currency_iso,
+                            currency=item["currency"],
                             unit="currency",
                             period=None,
                             label_context=text[:80],
                             evidence_ref=b.evidence_ref,
                             extraction_method="regex_monetary",
-                            confidence=0.95,
-                            result_classification=ResultClassification.EXTRACTED,
-                            validation_status=ValidationStatus.VALID,
+                            confidence=item["confidence"],
+                            result_classification=item["result_classification"],
+                            validation_status=item["validation_status"],
                         )
                     )
 

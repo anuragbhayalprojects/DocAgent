@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from docagent.document_intelligence.canonical_document.models import (
     CanonicalDocumentObject,
     CDOEntity,
+    CDOFigure,
     CDOPage,
     CDORelationship,
     CDOTable,
@@ -12,16 +13,19 @@ from docagent.document_intelligence.canonical_document.models import (
     DocumentClassification,
     DocumentIdentity,
     DocumentMetadata,
+    DocumentSection,
     DocumentStructure,
     EntityMention,
     EntityType,
     ExtractedValue,
+    HeadingElement,
     RelationType,
     ValueType,
 )
 from docagent.document_intelligence.extraction.models import (
     BoundingBox,
     ExtractionMethod,
+    FigureType,
     TableCell,
 )
 from docagent.document_intelligence.identification.models import DocumentModality
@@ -214,3 +218,76 @@ def test_validator_catches_cell_out_of_table_grid() -> None:
 
     assert report.overall_status == ValidationStatus.INVALID
     assert any(i.code == "ERR_CELL_COORDINATES_OUT_OF_BOUNDS" for i in report.issues)
+
+
+def test_validator_catches_inverted_coordinates_in_tables_figures_and_headings() -> None:
+    """Verify validator catches inverted bounding boxes across tables, figures, and headings."""
+    cdo = create_minimal_valid_cdo()
+    validator = LayeredDocumentValidator()
+
+    # 1. Inverted Table BBox (r < l)
+    bad_table = CDOTable(
+        table_id="tbl_inv",
+        page_number=1,
+        bbox=BoundingBox(l=100, b=50, r=40, t=150),  # r < l
+        row_count=1,
+        col_count=1,
+        cells=[],
+        evidence_ref="page:1#tbl_inv",
+    )
+    report_tbl = validator.validate(cdo.model_copy(update={"tables": [bad_table]}))
+    assert report_tbl.overall_status == ValidationStatus.INVALID
+    assert any(
+        i.code == "ERR_INVERTED_COORDINATES" and i.field_name == "tbl_inv"
+        for i in report_tbl.issues
+    )
+
+    # 2. Inverted Figure BBox (t < b)
+    bad_fig = CDOFigure(
+        figure_id="fig_inv",
+        page_number=1,
+        bbox=BoundingBox(l=50, b=200, r=150, t=100),  # t < b
+        figure_type=FigureType.CHART,
+    )
+    report_fig = validator.validate(cdo.model_copy(update={"figures": [bad_fig]}))
+    assert report_fig.overall_status == ValidationStatus.INVALID
+    assert any(
+        i.code == "ERR_INVERTED_COORDINATES" and i.field_name == "fig_inv"
+        for i in report_fig.issues
+    )
+
+    # 3. Inverted Heading BBox (r < l)
+    bad_hdg = HeadingElement(
+        heading_id="hdg_inv",
+        page_number=1,
+        text="Sample Inverted Heading",
+        level=1,
+        bbox=BoundingBox(l=200, b=50, r=50, t=70),  # r < l
+        evidence_ref="page:1#hdg_inv",
+    )
+    bad_struct = cdo.structure.model_copy(update={"headings": [bad_hdg]})
+    report_hdg = validator.validate(cdo.model_copy(update={"structure": bad_struct}))
+    assert report_hdg.overall_status == ValidationStatus.INVALID
+    assert any(
+        i.code == "ERR_INVERTED_COORDINATES" and i.field_name == "hdg_inv"
+        for i in report_hdg.issues
+    )
+
+    # 4. Invalid Section Page Range (start > end)
+    bad_sec = DocumentSection(
+        section_id="sec_inv_range",
+        title="Invalid Section",
+        level=1,
+        page_range=(5, 2),  # start > end
+        block_ids=[],
+        parent_section_id=None,
+        subsections=[],
+        evidence_ref="page:5#sec",
+    )
+    bad_struct_sec = cdo.structure.model_copy(update={"sections": [bad_sec]})
+    report_sec = validator.validate(cdo.model_copy(update={"structure": bad_struct_sec}))
+    assert report_sec.overall_status == ValidationStatus.INVALID
+    assert any(
+        i.code == "ERR_INVALID_SECTION_PAGE_RANGE" and i.field_name == "sec_inv_range"
+        for i in report_sec.issues
+    )

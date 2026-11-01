@@ -1,5 +1,6 @@
 """Unit Tests for Document Structure, Entities, and Value Normalization (Phase 2C)."""
 
+from docagent.document_intelligence.canonical_document.models import EntityType
 from docagent.document_intelligence.document_understanding.entities import EntityExtractor
 from docagent.document_intelligence.document_understanding.sections import SectionIdentifier
 from docagent.document_intelligence.document_understanding.values import ValueExtractor
@@ -11,6 +12,10 @@ from docagent.document_intelligence.extraction.models import (
     ExtractionMethod,
 )
 from docagent.document_intelligence.identification.models import DocumentModality
+from docagent.document_intelligence.validation.models import (
+    ResultClassification,
+    ValidationStatus,
+)
 
 
 def build_page_with_blocks(
@@ -187,3 +192,169 @@ def test_value_extraction_and_normalization() -> None:
     date_vals = [v for v in values if v.value_type == "date"]
     assert len(date_vals) >= 1
     assert date_vals[0].normalized_value == "2024-03-15"
+
+
+def test_indian_comma_grouping_and_negative_monetary_extraction() -> None:
+    """Verify Indian comma grouping, accounting parentheses, negatives, and trailing currencies."""
+    extractor = ValueExtractor()
+    pages = [
+        build_page_with_blocks(
+            1,
+            [
+                (
+                    BlockType.PARAGRAPH,
+                    "Total domestic revenue reached ₹1,25,00,000 while sales were ₹12,50,000.",
+                ),
+                (
+                    BlockType.PARAGRAPH,
+                    "Quarterly deficit was (USD 750,000) and tax deficit was (₹25,00,000).",
+                ),
+                (
+                    BlockType.PARAGRAPH,
+                    "Net loss of INR (1.25 crore) recognized alongside -USD 500,000 writeoff.",
+                ),
+                (
+                    BlockType.PARAGRAPH,
+                    "Capital expenditure stood at 1,250,000 INR; outflow was (750,000) USD.",
+                ),
+                (
+                    BlockType.PARAGRAPH,
+                    "Normalized operating profit was Rs. 25 lakh for the audited period.",
+                ),
+            ],
+        )
+    ]
+
+    values, _, _ = extractor.extract_values(pages)
+    monetary = {v.raw_text: v for v in values if v.value_type == "monetary"}
+
+    # 1. Indian comma grouping
+    assert "₹1,25,00,000" in monetary
+    assert monetary["₹1,25,00,000"].normalized_value == 12_500_000.0
+    assert monetary["₹1,25,00,000"].currency == "INR"
+    assert monetary["₹1,25,00,000"].validation_status == ValidationStatus.VALID
+
+    assert "₹12,50,000" in monetary
+    assert monetary["₹12,50,000"].normalized_value == 1_250_000.0
+    assert monetary["₹12,50,000"].currency == "INR"
+
+    # 2. Accounting parentheses (negative values)
+    assert "(USD 750,000)" in monetary
+    assert monetary["(USD 750,000)"].normalized_value == -750_000.0
+    assert monetary["(USD 750,000)"].currency == "USD"
+
+    assert "(₹25,00,000)" in monetary
+    assert monetary["(₹25,00,000)"].normalized_value == -2_500_000.0
+    assert monetary["(₹25,00,000)"].currency == "INR"
+
+    assert "INR (1.25 crore)" in monetary
+    assert monetary["INR (1.25 crore)"].normalized_value == -12_500_000.0
+    assert monetary["INR (1.25 crore)"].currency == "INR"
+
+    # 3. Leading minus sign
+    assert "-USD 500,000" in monetary
+    assert monetary["-USD 500,000"].normalized_value == -500_000.0
+    assert monetary["-USD 500,000"].currency == "USD"
+
+    # 4. Trailing currencies
+    assert "1,250,000 INR" in monetary
+    assert monetary["1,250,000 INR"].normalized_value == 1_250_000.0
+    assert monetary["1,250,000 INR"].currency == "INR"
+
+    assert "(750,000) USD" in monetary
+    assert monetary["(750,000) USD"].normalized_value == -750_000.0
+    assert monetary["(750,000) USD"].currency == "USD"
+
+    # 5. Currency normalization for Rs.
+    assert "Rs. 25 lakh" in monetary
+    assert monetary["Rs. 25 lakh"].normalized_value == 2_500_000.0
+    assert monetary["Rs. 25 lakh"].currency == "INR"
+
+
+def test_malformed_comma_grouping_flagged_as_warning() -> None:
+    """Verify malformed or ambiguous comma grouping is flagged as unverified warning."""
+    extractor = ValueExtractor()
+    pages = [
+        build_page_with_blocks(
+            1,
+            [
+                (
+                    BlockType.PARAGRAPH,
+                    "Irregular transaction amount ₹1,2,300 detected in audit ledger.",
+                ),
+            ],
+        )
+    ]
+
+    values, _, _ = extractor.extract_values(pages)
+    assert len(values) == 1
+    val = values[0]
+    assert val.raw_text == "₹1,2,300"
+    assert val.currency == "INR"
+    assert val.validation_status == ValidationStatus.WARNING
+    assert val.result_classification == ResultClassification.UNVERIFIED
+    assert val.confidence == 0.50
+
+
+def test_company_entity_extraction_with_ampersands() -> None:
+    """Verify company names with unspaced internal ampersands are extracted in full."""
+    extractor = EntityExtractor()
+    pages = [
+        build_page_with_blocks(
+            1,
+            [
+                (
+                    BlockType.PARAGRAPH,
+                    "L&T Infotech Limited joined with M&M Financial Services Ltd.",
+                ),
+                (
+                    BlockType.PARAGRAPH,
+                    "Ratings report was published by S&P Global Inc in New York.",
+                ),
+            ],
+        )
+    ]
+
+    entities, _ = extractor.extract_entities_and_relationships(pages)
+    company_names = {e.name for e in entities if e.entity_type == EntityType.COMPANY}
+
+    assert "L&T Infotech Limited" in company_names
+    assert "M&M Financial Services Ltd" in company_names
+    assert "S&P Global Inc" in company_names
+
+
+def test_section_identification_roman_numerals_and_schedules() -> None:
+    """Verify multi-letter Roman numerals and legal schedules form distinct Level 1 sections."""
+    identifier = SectionIdentifier()
+    pages = [
+        build_page_with_blocks(
+            1,
+            [
+                (BlockType.HEADING, "IV. Financial Overview"),
+                (BlockType.PARAGRAPH, "Overview paragraph describing operating metrics."),
+                (BlockType.HEADING, "Schedule 1: Portfolio Breakdown"),
+                (BlockType.PARAGRAPH, "Schedule line item details and disclosures."),
+                (BlockType.HEADING, "Annexure A - Risk Management"),
+                (BlockType.PARAGRAPH, "Detailed risk factors and hedging policies."),
+            ],
+        )
+    ]
+
+    structure = identifier.identify_structure(pages)
+    sec_titles = [s.title for s in structure.sections]
+
+    assert "IV. Financial Overview" in sec_titles
+    assert "Schedule 1: Portfolio Breakdown" in sec_titles
+    assert "Annexure A - Risk Management" in sec_titles
+
+    # Verify all 3 are top-level Level 1 sections
+    sec_map = {s.title: s for s in structure.sections}
+    assert sec_map["IV. Financial Overview"].level == 1
+    assert sec_map["Schedule 1: Portfolio Breakdown"].level == 1
+    assert sec_map["Annexure A - Risk Management"].level == 1
+
+    # Verify Schedule 1 did NOT get swallowed into IV. Financial Overview
+    iv_sec = sec_map["IV. Financial Overview"]
+    sched_sec = sec_map["Schedule 1: Portfolio Breakdown"]
+    assert iv_sec.section_id != sched_sec.section_id
+    assert sched_sec.parent_section_id is None
