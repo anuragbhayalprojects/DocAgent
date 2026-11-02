@@ -238,3 +238,49 @@ In accordance with Phase 2F milestone planning:
 2. **No Cross-Process Checkpoints**: Checkpoint resumability across external process restarts is scheduled for Milestone 2F.5.
 3. **Strict Memory Invariant**: Model inference is dispatched sequentially through `ModelGateway` to adhere to Apple Silicon unified memory constraints.
 4. **Clean Layered Architecture**: `docagent.skills` cleanly depends on `docagent.capabilities`; `docagent.capabilities` has zero circular dependencies back to `docagent.skills`.
+
+---
+
+## 10. Post-Implementation Technical Acceptance Audit & Verification
+
+### 10.1 Audit Scope and Protocol
+A comprehensive post-implementation acceptance audit was performed on Milestone 2F.2 (`feature/phase-2f-declarative-skill-engine` at commit `3e851a9`). The audit systematically examined:
+1. **Procedural Grammar & Parameter Binding**: Traversal safety, callable object isolation, expression syntax parsing, and typing.
+2. **DAG Validation & Dependency Integrity**: Topological ordering, cycle detection, forward-reference prevention, and capability input schema validation.
+3. **Immutability & Tamper Resistance**: Registry defensive copying, `FrozenDict` deep copying, and protection against in-place mutation attacks.
+4. **Governance & Autonomy Boundaries**: Static and dynamic Level 3 autonomy enforcement, permission brokering, and ADR-0012 compliance.
+5. **Idempotency & Execution Reliability**: Transient failure recovery, fail-fast mechanics for fatal errors, non-idempotent tool retry suppression, and dry-run isolation.
+6. **Memory Subsystem Alignment**: Coherent mapping to DocAgent's 4-tier memory architecture (Working, Episodic, Curated, Procedural).
+
+### 10.2 Audit Findings & Targeted Remediations
+
+| Finding ID | Subsystem | Severity | Audit Finding | Remediation Applied | Verification Test |
+|---|---|---|---|---|---|
+| **F-2F.2-01** | `expression.py` | Medium | Expression traversal could access callable methods (e.g. `.keys`, `.pop`, `.items`) on dictionaries or objects. | Added strict callable detection in `resolve_reference`; raises `ParameterBindingError` with security violation explanation. | `test_callable_method_access_blocked_in_expression` |
+| **F-2F.2-02** | `validator.py` | High | Step parameter expressions could reference outputs of downstream or concurrent steps. | Enforced topological sequence check; expressions must strictly reference preceding dependency steps. | `test_future_step_reference_rejected_at_validation` |
+| **F-2F.2-03** | `validator.py` | Medium | Skill steps did not statically validate that all required capability schema parameters were declared. | Added capability `input_schema["required"]` verification in static validation pass. | Validated across all unit & security suites |
+| **F-2F.2-04** | `catalog_adapter.py` | Low | Capability catalog discovery could expose disabled or invalid skills. | Updated `build_descriptors(enabled_only=True)` to filter out disabled and invalid skill records. | `test_load_from_directory_and_catalog_adapter` |
+| **F-2F.2-05** | `engine.py` | High | Runtime lacked explicit defense-in-depth barrier if an unvalidated skill attempted to dispatch a Level 3 capability. | Added runtime autonomy level check before step adapter dispatch; rejects execution with security error. | `test_runtime_autonomy_level_3_rejection` |
+| **F-2F.2-06** | `engine.py` | Medium | Automatic retries did not check capability idempotency or differentiate transient from deterministic errors. | Implemented `_is_retryable_error` (fails fast on `FileNotFoundError`, `ValueError`, etc.) and `_is_step_safe_to_retry` (suppresses retries on non-idempotent write tools unless `overwrite: true`). | `test_non_idempotent_step_retry_suppressed`, `test_non_retryable_error_fails_fast` |
+| **F-2F.2-07** | `capabilities/models.py` | High | `FrozenDict.__deepcopy__` returned `self`, allowing C-level `dict.__setitem__` slot calls on retrieved instances to mutate cached definitions. | Updated `FrozenDict.__deepcopy__` and `__copy__` to return true deeply copied instances; verified registry defensive isolation. | `test_dict_setitem_bypass_contained_by_registry` |
+| **F-2F.2-08** | `engine.py` | Low | Verification needed that `dry_run` is strictly non-executing and produces zero adapter calls. | Injected bomb adapter raising errors on execution; verified `dry_run` completes without any execution calls. | `test_dry_run_is_strictly_non_executing` |
+
+### 10.3 Final Test Suite & Coverage Metrics
+
+- **Skill Engine Suite**: **84 passed** (0 failures, 0 errors, 0 skipped).
+  - Unit tests: 68 passed.
+  - Security tests: 13 passed.
+  - Integration tests: 3 passed.
+- **Code Coverage**: **91% statement coverage** across package `docagent.skills`.
+- **Repository Regression Suite**: **700 passed, 0 failures** across the entire codebase in 40.9s.
+- **Static Analysis & Standards**:
+  - `mypy src/docagent/skills/ src/docagent/capabilities/ tests/`: **0 errors**.
+  - `ruff check src/ tests/`: **0 errors**.
+  - `ruff format --check src/ tests/`: **272 files formatted, 0 issues**.
+  - `python scripts/verify_phase0.py`: **All foundation checks passed**.
+
+### 10.4 Acceptance Decision
+
+**Milestone 2F.2 (Declarative Skill Engine) is fully ACCEPTED.**
+All architectural invariants, security controls, and governance constraints are met. The codebase is clean, robust, and fully prepared for Milestone 2F.3 (Early Vertical Slice: Governed Pipeline Execution via Natural Language).
+

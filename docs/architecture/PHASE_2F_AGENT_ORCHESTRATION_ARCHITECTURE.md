@@ -344,37 +344,51 @@ To avoid blowing local LLM context limits (8,192 tokens) by dumping all 16 tools
 3. **Stage 3 (Parameter Binding):** Bind task context variables to the selected capability parameters.
 
 ### 5.2 Declarative Skill Engine (`SkillEngine`)
-Skills are declarative domain workflows stored as external YAML files in `skills_registry/`.
+Skills are declarative domain workflows stored as external YAML files in `skills_registry/`. They represent procedural memory in the DocAgent architecture.
 
 #### Core Skill Engine Invariants
 - **No Arbitrary Code Execution:** The `SkillEngine` does **not** evaluate Python strings, invoke `eval()`, or spawn shell scripts. Every step in a skill must reference a registered capability in the `CapabilityCatalog`.
-- **Deterministic Step Sequencing:** Skill steps execute sequentially with explicit variable binding (`${inputs.document_path}`, `${steps.extract_tables.output.tables}`).
-- **Schema Validation:** All skill definitions must validate against `skills_registry/skills_template.yaml` using Pydantic.
+- **Deterministic Step Sequencing & DAG Validation:** Skill steps execute sequentially following a topological sort. Step parameters can only reference preceding completed steps (`${steps.<step_id>.output.<field>}`) or declared skill inputs (`${inputs.<field>}`). Forward or concurrent step references are rejected at static validation.
+- **Deep Immutability & Defensive Isolation:** All registered skills are validated and stored as defensive deep copies in `SkillRegistry`. Retrieved skills are isolated deep copies with `FrozenDict` parameter dictionaries. Tampering with retrieved definitions does not affect the registry's stored copies.
+- **Autonomy Level Barriers:** Skills declaring Autonomy Level 3 or steps referencing Level 3 capabilities are strictly prohibited and rejected both statically at validation and dynamically during execution.
+- **Idempotency & Safe Retries:** Write-changing and export tools are only retried if `overwrite: true` is explicitly configured. Non-retryable errors (e.g. `FileNotFoundError`, `ValueError`, `SkillSecurityViolationError`) fail fast without exhausting retries.
+- **Typed Adapters:** Execution is dispatched through typed adapters (`ToolStepAdapter`, `PipelineStepAdapter`, `RecipeStepAdapter`, `ModelStepAdapter`), routing all tool executions through `PermissionBroker`.
+
+#### Memory Subsystem Alignment
+DocAgent's memory subsystem is organized into four distinct tiers:
+1. **Working Memory** (`src/docagent/memory/working/`): Holds in-progress task state, active execution plan, step outputs, and temporary scratchpad buffers during skill execution.
+2. **Episodic Memory** (`src/docagent/memory/episodic/`): Persists structured task execution traces, step runtimes, error records, and telemetry via SQLite WAL mode.
+3. **Curated Memory** (`src/docagent/memory/curated/`): Stores human-reviewed domain constraints, validated facts, user feedback, and corporate guidelines.
+4. **Procedural Memory** (`skills_registry/`, `src/docagent/skills/`): Houses versioned declarative skills and task recipes, indexed by `SkillRegistry` and executed by `SkillEngine`.
 
 ```yaml
-# Example: skills_registry/financial_analysis/ebitda_reconciliation.yaml
+# Example: skills_registry/financial_analysis/financial_ratio_analysis.yaml
 skill:
-  id: "financial_ebitda_reconciliation"
-  name: "Financial EBITDA Reconciliation Procedure"
+  skill_id: "financial_ratio_analysis"
+  name: "Financial Ratio Analysis"
   version: "1.0.0"
-  domain: "financial"
+  description: "End-to-end extraction and analysis of financial ratios from corporate filings"
   autonomy_level: 1
-  prerequisites:
-    - "document_modality_verified"
+  inputs:
+    document_path:
+      type: "string"
+      required: true
+      description: "Path to financial report PDF"
   steps:
-    - id: "extract_income_statement"
-      capability: "extract_table_data"
+    - step_id: "ingest"
+      capability_id: "ingest_document"
       parameters:
-        table_type: "income_statement"
-    - id: "calculate_ebitda"
-      capability: "calculate_financial_ratios"
+        source_path: "${inputs.document_path}"
+    - step_id: "classify"
+      capability_id: "classify_document"
+      depends_on: ["ingest"]
       parameters:
-        ratio_type: "ebitda_margin"
-        table_ref: "${steps.extract_income_statement.output.table_id}"
-    - id: "verify_grounding"
-      capability: "validate_grounding"
+        file_path: "${inputs.document_path}"
+    - step_id: "analyze"
+      capability_id: "document_analysis_pipeline"
+      depends_on: ["classify"]
       parameters:
-        required_evidence_level: "STRICT_ANCHORED"
+        document_path: "${inputs.document_path}"
 ```
 
 ### 5.3 GroundingVerifier & Multi-Dimensional Validation Engine

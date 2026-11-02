@@ -54,6 +54,22 @@ DocAgent/
 
 ---
 
+## Current Status: Milestone 2F.2 Accepted
+
+- **Phase 1 & Phase 2A–2E**: Document Intelligence Foundation, Ingestion, Parsing, CDO Understanding, Transformation, and Evaluation accepted.
+- **Phase 2F.1 (Unified Capability Catalog & Discovery Bridge)**: Implemented and audited. Single discovery bridge across 37 unified descriptors (tools, pipelines, recipes, models).
+- **Phase 2F.2 (Declarative Skill Engine)**: Implemented, audited, hardened, and accepted. Enables deterministic multi-step skill composition with bounded retries, parameter interpolation, non-idempotent mutation guards, strict level 3 autonomy barriers, and defensive immutability.
+- **Next Milestone: Phase 2F.3**: Early Vertical Slice (autonomous goal-directed orchestration integrating Planner, Catalog, and Skill Engine).
+
+### Memory Subsystem Alignment
+DocAgent enforces a 4-tier memory model:
+1. **Working Memory** (`src/docagent/memory/working/`): In-progress task state, intermediate execution artifacts, and scratchpad.
+2. **Episodic Memory** (`src/docagent/memory/episodic/`): Task execution traces, step logs, historical outcomes, and errors persisted in SQLite WAL.
+3. **Curated Memory** (`src/docagent/memory/curated/`): Human-verified domain rules, verified facts, user corrections, and institutional knowledge.
+4. **Procedural Memory** (`skills_registry/`, `src/docagent/skills/`): Approved declarative skills and recipes, indexed by `SkillRegistry` and safely executed by `SkillEngine`.
+
+---
+
 ## Authoritative Baseline Documentation
 
 - [Product Blueprint](file:///Users/anurag/Projects/DocAgent/docs/blueprint/DocAgent_Product_Blueprint.md)
@@ -77,6 +93,8 @@ cp .env.example .env
 
 # 3. Run validation tests
 python3 -m pytest tests/unit
+python3 -m pytest tests/unit/test_skill_*.py tests/security/test_skill_*.py tests/integration/test_skill_*.py
+python3 -m pytest  # Full repository regression suite (700 tests)
 ```
 
 ---
