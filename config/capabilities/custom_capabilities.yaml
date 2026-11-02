@@ -1,0 +1,62 @@
+# DocAgent Custom & Domain Capabilities Configuration
+# Allows external declarative registration of domain capabilities without modifying Python code.
+
+capabilities:
+  - capability_id: "custom_balance_sheet_analyzer"
+    name: "Custom Balance Sheet Analyzer"
+    version: "1.0.0"
+    category: "document_tool"
+    description: "Performs automated balance sheet structure checks and flags negative equity line items."
+    purpose: "Specialized financial balance sheet analytical pre-check."
+    applicability:
+      - "financial"
+      - "accounting"
+    input_schema:
+      type: "object"
+      properties:
+        document_id:
+          type: "string"
+          description: "Target document ID in repository"
+        tolerance:
+          type: "number"
+          description: "Numerical threshold for rounding tolerance"
+      required:
+        - "document_id"
+      additionalProperties: false
+    output_schema:
+      type: "object"
+      properties:
+        is_balanced:
+          type: "boolean"
+        discrepancy_amount:
+          type: "number"
+      required:
+        - "is_balanced"
+    prerequisites:
+      - "cdo_available"
+    dependencies: []
+    supported_formats:
+      - "application/pdf"
+      - "pdf"
+    supported_document_types:
+      - "balance_sheet"
+      - "financial_statement"
+    required_permissions: []
+    autonomy_level: 1
+    resource_requirements:
+      timeout_seconds: 20.0
+      max_memory_mb: 256
+      concurrency_limit: 1
+    expected_outputs:
+      - "is_balanced"
+      - "discrepancy_amount"
+    limitations:
+      - "Analytical check only; does not alter CDO."
+    failure_modes:
+      - "CDO_NOT_FOUND"
+    verification_requirements:
+      - "requires_bounding_box"
+    implementation_reference: "custom.financial.balance_sheet"
+    enabled: true
+    metadata:
+      domain: "financial"
