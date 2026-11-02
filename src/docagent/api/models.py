@@ -176,3 +176,142 @@ class WorkspaceViewResponse(BaseModel):
     left_pane: WorkspaceLeftPane
     right_pane: WorkspaceRightPane
     available_deliverables: list[str] = Field(default_factory=list)
+
+
+# --- End-to-End Application API Models ---
+
+
+class DocumentUploadResponse(BaseModel):
+    """Metadata response returned upon successful document upload and initial inspection."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    filename: str
+    content_hash: str
+    file_size_bytes: int
+    page_count: int
+    storage_path: str
+    modality: str
+    cdo_available: bool = False
+    uploaded_at: str
+
+
+class DocumentMetadataResponse(BaseModel):
+    """Document record status and metadata."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    filename: str
+    content_hash: str
+    file_size_bytes: int
+    page_count: int
+    modality: str
+    domain: str | None = None
+    document_type: str | None = None
+    has_cdo: bool = False
+
+
+class DocumentPageRenderResponse(BaseModel):
+    """Rendered page visual metadata and base64 payload."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    page_number: int
+    width_pts: float
+    height_pts: float
+    dpi: int
+    image_data_base64: str | None = None
+    image_path: str | None = None
+
+
+class ExtractedContentResponse(BaseModel):
+    """Complete extracted document intelligence in both structured and raw modes."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    filename: str
+    page_count: int
+    sections: list[dict[str, Any]] = Field(default_factory=list)
+    tables: list[dict[str, Any]] = Field(default_factory=list)
+    raw_markdown: str = ""
+    raw_json: dict[str, Any] | None = None
+    warnings: list[str] = Field(default_factory=list)
+
+
+class AgentTaskSubmissionRequest(BaseModel):
+    """User objective entry for submitting an autonomous agent task."""
+
+    model_config = ConfigDict(frozen=True)
+
+    objective_description: str = Field(..., min_length=1)
+    document_ids: list[str] = Field(default_factory=list)
+    deliverable_format: str | None = Field(default="json")
+    parameters: dict[str, Any] = Field(default_factory=dict)
+
+
+class AgentTaskSubmissionResponse(BaseModel):
+    """Acknowledgment of task creation in Agent Core."""
+
+    model_config = ConfigDict(frozen=True)
+
+    task_id: str
+    status: str
+    objective: str
+    document_ids: list[str] = Field(default_factory=list)
+    created_at: str
+
+
+class AgentTaskStatusResponse(BaseModel):
+    """Status, progress, and execution milestones of an Agent Core task."""
+
+    model_config = ConfigDict(frozen=True)
+
+    task_id: str
+    status: str
+    progress_percent: float = 0.0
+    steps: list[dict[str, Any]] = Field(default_factory=list)
+    result: dict[str, Any] | None = None
+    errors: list[str] = Field(default_factory=list)
+
+
+class DocumentChatCitation(BaseModel):
+    """Verifiable source reference linking an agent answer to an exact document location."""
+
+    model_config = ConfigDict(frozen=True)
+
+    citation_id: str
+    page_number: int
+    bounding_box: dict[str, Any] | None = None  # {'l': float, 'b': float, 'r': float, 't': float}
+    source_text: str
+    element_type: str = "text_block"  # 'section', 'table', 'text_block'
+    element_id: str | None = None
+    confidence: float | None = None
+
+
+class DocumentChatRequest(BaseModel):
+    """Conversational question submitted against an ingested document."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    question: str = Field(..., min_length=1)
+    history: list[dict[str, str]] = Field(default_factory=list)
+
+
+class DocumentChatResponse(BaseModel):
+    """Document-aware chatbot response grounded in full-document CDO context."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    question: str
+    answer: str
+    citations: list[DocumentChatCitation] = Field(default_factory=list)
+    relevant_sections: list[str] = Field(default_factory=list)
+    relevant_tables: list[str] = Field(default_factory=list)
+    confidence: float = 1.0
+    mode: str = "deterministic_grounded"

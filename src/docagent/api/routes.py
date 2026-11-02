@@ -7,13 +7,29 @@ dataset evaluation, throughput benchmarking, and workspace two-pane views.
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any
 
+try:
+    from starlette.requests import Request
+    from starlette.responses import Response
+except ImportError:
+    Request = Any  # type: ignore[misc,assignment]
+    Response = Any  # type: ignore[misc,assignment]
+
 from docagent.api.models import (
+    AgentTaskStatusResponse,
+    AgentTaskSubmissionRequest,
+    AgentTaskSubmissionResponse,
     BenchmarkResponse,
     CancelExecutionRequest,
     CancelExecutionResponse,
+    DocumentChatRequest,
+    DocumentChatResponse,
+    DocumentMetadataResponse,
+    DocumentUploadResponse,
     EvaluationResponse,
+    ExtractedContentResponse,
     ListPipelinesResponse,
     PipelineExecutionResponse,
     SubmitBenchmarkRequest,
@@ -27,9 +43,9 @@ logger = logging.getLogger("docagent.api.routes")
 
 
 def create_api_router(service: PipelineAPIService | None = None) -> Any:
-    """Create and return a configured FastAPI APIRouter instance if FastAPI is installed.
+    """Create and return a configured FastAPI APIRouter instance for pipeline operations.
 
-    If FastAPI is not installed, returns a standalone dispatch handler object.
+    Maintains full compatibility with Phase 2E test suites and pipeline contracts.
     """
     svc = service or PipelineAPIService()
 
@@ -39,7 +55,7 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
         logger.info("FastAPI not installed; returning standalone dispatch handler")
         return svc
 
-    router = APIRouter(prefix="/api/v1", tags=["Document Intelligence Pipelines"])
+    router = APIRouter(prefix="/api/v1", tags=["DocAgent Pipelines"])
 
     @router.post(
         "/pipelines/execute",
@@ -123,3 +139,204 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
             ) from e
 
     return router
+
+
+def create_application_router(service: PipelineAPIService | None = None) -> Any:
+    """Create and return a configured FastAPI APIRouter instance for document intelligence."""
+    svc = service or PipelineAPIService()
+
+    try:
+        from fastapi import APIRouter, HTTPException, Query, Response, status
+    except ImportError:
+        logger.info("FastAPI not installed; returning standalone dispatch handler")
+        return svc
+
+    router = APIRouter(prefix="/api/v1", tags=["DocAgent Application"])
+
+    @router.post(
+        "/documents/upload",
+        response_model=DocumentUploadResponse,
+        status_code=status.HTTP_201_CREATED,
+        summary="Upload document",
+        description="Upload a PDF document for processing by the autonomous agent.",
+    )
+    async def upload_document(
+        request: Request,
+        filename: str | None = Query(default=None),
+        pipeline_id: str | None = Query(default=None),
+    ) -> DocumentUploadResponse:
+        try:
+            content_type = request.headers.get("content-type", "")
+            raw_body = await request.body()
+            upload_filename = filename or request.headers.get("x-filename") or "upload.pdf"
+            file_bytes = raw_body
+
+            if "multipart/form-data" in content_type:
+                import email
+
+                msg = email.message_from_bytes(
+                    f"Content-Type: {content_type}\r\n\r\n".encode("latin1") + raw_body
+                )
+                for part in msg.walk():
+                    part_fname = part.get_filename()
+                    part_bytes = part.get_payload(decode=True)
+                    if isinstance(part_bytes, bytes) and part_bytes:
+                        file_bytes = part_bytes
+                        if part_fname:
+                            upload_filename = part_fname
+                        break
+            elif "application/json" in content_type:
+                import base64
+                import json
+
+                data = json.loads(raw_body)
+                upload_filename = data.get("filename", upload_filename)
+                if "content_base64" in data:
+                    file_bytes = base64.b64decode(data["content_base64"])
+                elif "file_path" in data:
+                    with open(data["file_path"], "rb") as f:
+                        file_bytes = f.read()
+
+            return svc.upload_document(
+                file_bytes, filename=upload_filename, pipeline_id=pipeline_id
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+        except Exception as e:
+            logger.error("Document upload failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to process document: {e}",
+            ) from e
+
+    @router.get("/documents/{document_id}/pages/{page_number}/render")
+    def render_document_page(
+        document_id: str,
+        page_number: int,
+        dpi: int = Query(default=150, ge=36, le=300),
+        format: str = Query(default="image", description="Output format: 'image' or 'json'"),
+    ) -> Any:
+        try:
+            img_bytes, resp = svc.render_page(document_id, page_number=page_number, dpi=dpi)
+            if format == "json":
+                return resp
+            return Response(content=img_bytes, media_type="image/png")
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            logger.error("Page rendering failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to render page: {e}",
+            ) from e
+
+    @router.get("/documents/{document_id}/metadata", response_model=DocumentMetadataResponse)
+    def get_document_metadata(document_id: str) -> DocumentMetadataResponse:
+        try:
+            return svc.get_document_metadata(document_id)
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            ) from e
+
+    @router.get("/documents/{document_id}/extracted", response_model=ExtractedContentResponse)
+    def get_extracted_content(document_id: str) -> ExtractedContentResponse:
+        try:
+            return svc.get_extracted_content(document_id)
+        except Exception as e:
+            logger.error("Extracted content retrieval failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            ) from e
+
+    @router.post(
+        "/agent/task",
+        response_model=AgentTaskSubmissionResponse,
+        status_code=status.HTTP_201_CREATED,
+    )
+    def submit_agent_task(req: AgentTaskSubmissionRequest) -> AgentTaskSubmissionResponse:
+        try:
+            return svc.submit_agent_task(req)
+        except Exception as e:
+            logger.error("Agent task submission failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Task submission failed: {e}",
+            ) from e
+
+    @router.get("/agent/tasks/{task_id}", response_model=AgentTaskStatusResponse)
+    def get_agent_task_status(task_id: str) -> AgentTaskStatusResponse:
+        try:
+            return svc.get_agent_task_status(task_id)
+        except KeyError as e:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail=f"Task '{task_id}' not found"
+            ) from e
+        except Exception as e:
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            ) from e
+
+    @router.post("/agent/chat", response_model=DocumentChatResponse)
+    def chat_with_document(req: DocumentChatRequest) -> DocumentChatResponse:
+        try:
+            return svc.chat_with_document(req)
+        except Exception as e:
+            logger.error("Chat query failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Chat execution failed: {e}",
+            ) from e
+
+    return router
+
+
+def create_app(service: PipelineAPIService | None = None) -> Any:
+    """Create a fully configured FastAPI application with CORS and all routers mounted."""
+    svc = service or PipelineAPIService()
+    try:
+        from fastapi import FastAPI
+        from fastapi.middleware.cors import CORSMiddleware
+
+        app = FastAPI(
+            title="DocAgent Intelligence API",
+            description="Autonomous, persistent, local-first document intelligence agent",
+            version="0.1.0",
+        )
+
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=["*"],
+            allow_credentials=True,
+            allow_methods=["*"],
+            allow_headers=["*"],
+        )
+
+        pipeline_router = create_api_router(svc)
+        app_router = create_application_router(svc)
+
+        app.include_router(pipeline_router)
+        app.include_router(app_router)
+
+        from fastapi.responses import HTMLResponse
+
+        @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+        @app.get("/app", response_class=HTMLResponse, include_in_schema=False)
+        def serve_app() -> Any:
+            for p in [
+                Path("frontend/dist/index.html"),
+                Path("src/docagent/api/static/index.html"),
+                Path("frontend/index.html"),
+            ]:
+                if p.exists():
+                    return HTMLResponse(content=p.read_text(encoding="utf-8"))
+            return HTMLResponse(
+                content="<h1>DocAgent API Running</h1><p>Frontend dist not found.</p>"
+            )
+
+        return app
+    except ImportError:
+        logger.info("FastAPI not installed; returning standalone service")
+        return svc

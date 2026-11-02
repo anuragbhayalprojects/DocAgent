@@ -20,6 +20,7 @@ class AutonomyLevel(IntEnum):
 
 DEFAULT_ALLOWED_INPUT_ROOTS: list[str] = [
     "data/raw",
+    "data/sample_documents",
     "data/processed",
     "data/artifacts",
     "data/temporary",
