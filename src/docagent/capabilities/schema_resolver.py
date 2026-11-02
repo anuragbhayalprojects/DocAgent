@@ -99,7 +99,7 @@ def validate_parameters_against_schema(
 
     # 1. Check required fields
     required_fields = schema.get("required", [])
-    if isinstance(required_fields, list):
+    if isinstance(required_fields, (list, tuple, set)):
         for req in required_fields:
             if not isinstance(req, str):
                 continue

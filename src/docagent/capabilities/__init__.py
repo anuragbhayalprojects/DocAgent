@@ -21,6 +21,7 @@ from docagent.capabilities.models import (
     CapabilityCategory,
     CapabilityDescriptor,
     CapabilityQuery,
+    FrozenDict,
     ParameterBindingResult,
 )
 from docagent.capabilities.schema_resolver import (
@@ -41,6 +42,7 @@ __all__ = [
     "CapabilityQuery",
     "CapabilityValidationError",
     "DuplicateCapabilityError",
+    "FrozenDict",
     "IncompatibleCapabilityError",
     "ParameterBindingError",
     "ParameterBindingResult",

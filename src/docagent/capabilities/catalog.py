@@ -59,7 +59,8 @@ class CapabilityCatalog:
         if cid in self._descriptors and not overwrite:
             raise DuplicateCapabilityError(cid)
 
-        self._descriptors[cid] = descriptor
+        # Defensive deep copy guarantees catalog-owned metadata isolation
+        self._descriptors[cid] = descriptor.model_copy(deep=True)
         logger.debug(
             "Registered capability '%s' (category: %s, v%s)",
             cid,
@@ -68,8 +69,9 @@ class CapabilityCatalog:
         )
 
     def get_descriptor(self, capability_id: str) -> CapabilityDescriptor | None:
-        """Retrieve capability descriptor by ID, returning None if not found."""
-        return self._descriptors.get(capability_id)
+        """Retrieve capability descriptor by ID, returning an isolated deep copy or None."""
+        desc = self._descriptors.get(capability_id)
+        return desc.model_copy(deep=True) if desc is not None else None
 
     def get_descriptor_or_raise(self, capability_id: str) -> CapabilityDescriptor:
         """Retrieve capability descriptor by ID, raising CapabilityNotFoundError if not found."""
@@ -86,12 +88,16 @@ class CapabilityCatalog:
         self,
         category: CapabilityCategory | str | None = None,
     ) -> list[CapabilityDescriptor]:
-        """List all registered capability descriptors, optionally filtered by category."""
+        """List all registered capability descriptors, returning isolated deep copies."""
         if category is None:
-            return list(self._descriptors.values())
+            return [d.model_copy(deep=True) for d in self._descriptors.values()]
 
         cat_val = category.value if hasattr(category, "value") else str(category).lower()
-        return [d for d in self._descriptors.values() if d.category.value.lower() == cat_val]
+        return [
+            d.model_copy(deep=True)
+            for d in self._descriptors.values()
+            if d.category.value.lower() == cat_val
+        ]
 
     def list_ids(self) -> list[str]:
         """List all registered capability identifiers in sorted order."""

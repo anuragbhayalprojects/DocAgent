@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from enum import StrEnum
 from typing import Any
 
@@ -22,6 +23,54 @@ class CapabilityCategory(StrEnum):
     TASK_RECIPE = "task_recipe"
     MODEL = "model"
     SKILL = "skill"
+
+
+class FrozenDict(dict[str, Any]):
+    """Immutable mapping that deeply freezes nested dictionaries and collections.
+
+    Subclasses dict for 100% transparent compatibility with JSON serialization,
+    schema resolution, and dict type checking.
+    """
+
+    @classmethod
+    def _freeze_val(cls, v: Any) -> Any:
+        if isinstance(v, dict):
+            return FrozenDict(v) if not isinstance(v, FrozenDict) else v
+        if isinstance(v, (list, tuple)):
+            return tuple(cls._freeze_val(x) for x in v)
+        return v
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        for k, v in list(self.items()):
+            super().__setitem__(k, self._freeze_val(v))
+
+    def __setitem__(self, key: Any, value: Any) -> None:
+        raise TypeError(f"Cannot modify immutable FrozenDict: key={key!r}")
+
+    def __delitem__(self, key: Any) -> None:
+        raise TypeError(f"Cannot delete from immutable FrozenDict: key={key!r}")
+
+    def pop(self, *args: Any) -> Any:
+        raise TypeError("Cannot pop from immutable FrozenDict")
+
+    def popitem(self) -> Any:
+        raise TypeError("Cannot popitem from immutable FrozenDict")
+
+    def clear(self) -> None:
+        raise TypeError("Cannot clear immutable FrozenDict")
+
+    def update(self, *args: Any, **kwargs: Any) -> None:
+        raise TypeError("Cannot update immutable FrozenDict")
+
+    def setdefault(self, key: Any, default: Any = None) -> Any:
+        raise TypeError("Cannot setdefault on immutable FrozenDict")
+
+    def __copy__(self) -> FrozenDict:
+        return self
+
+    def __deepcopy__(self, memo: Any = None) -> FrozenDict:
+        return self
 
 
 class CapabilityDescriptor(BaseModel):
@@ -46,9 +95,9 @@ class CapabilityDescriptor(BaseModel):
     )
     description: str = Field(..., min_length=1, description="Concise functional summary")
     purpose: str = Field(default="", description="Target objective or problem solved")
-    applicability: list[str] = Field(
-        default_factory=list,
-        description="Applicable document domains (e.g. ['financial', 'legal', 'general'])",
+    applicability: Sequence[str] = Field(
+        default_factory=tuple,
+        description="Applicable document domains (e.g. ('financial', 'legal', 'general'))",
     )
     input_schema: dict[str, Any] = Field(
         default_factory=dict,
@@ -58,24 +107,24 @@ class CapabilityDescriptor(BaseModel):
         default_factory=dict,
         description="JSON Schema specifying expected return structure and fields",
     )
-    prerequisites: list[str] = Field(
-        default_factory=list,
+    prerequisites: Sequence[str] = Field(
+        default_factory=tuple,
         description="Prerequisite conditions required before execution",
     )
-    dependencies: list[str] = Field(
-        default_factory=list,
+    dependencies: Sequence[str] = Field(
+        default_factory=tuple,
         description="IDs of prerequisite capabilities or tools",
     )
-    supported_formats: list[str] = Field(
-        default_factory=list,
-        description="Supported MIME types or file extensions (e.g. ['pdf', 'application/pdf'])",
+    supported_formats: Sequence[str] = Field(
+        default_factory=tuple,
+        description="Supported MIME types or file extensions",
     )
-    supported_document_types: list[str] = Field(
-        default_factory=list,
-        description="Supported document classification types (e.g. ['invoice', '10-k'])",
+    supported_document_types: Sequence[str] = Field(
+        default_factory=tuple,
+        description="Supported document classification types (e.g. ('invoice', '10-k'))",
     )
-    required_permissions: list[str] = Field(
-        default_factory=list,
+    required_permissions: Sequence[str] = Field(
+        default_factory=tuple,
         description="Permission identifiers required by PermissionBroker",
     )
     autonomy_level: AutonomyLevel = Field(
@@ -86,20 +135,20 @@ class CapabilityDescriptor(BaseModel):
         default_factory=dict,
         description="Execution profile (e.g. max_memory_mb, timeout_seconds, concurrency)",
     )
-    expected_outputs: list[str] = Field(
-        default_factory=list,
+    expected_outputs: Sequence[str] = Field(
+        default_factory=tuple,
         description="Key output artifacts or data structures produced",
     )
-    limitations: list[str] = Field(
-        default_factory=list,
+    limitations: Sequence[str] = Field(
+        default_factory=tuple,
         description="Known boundary conditions, exclusions, or unhandled edge cases",
     )
-    failure_modes: list[str] = Field(
-        default_factory=list,
+    failure_modes: Sequence[str] = Field(
+        default_factory=tuple,
         description="Common error scenarios and degradation behaviors",
     )
-    verification_requirements: list[str] = Field(
-        default_factory=list,
+    verification_requirements: Sequence[str] = Field(
+        default_factory=tuple,
         description="Evidence validation rules needed to ground outputs",
     )
     implementation_reference: str = Field(
@@ -111,6 +160,38 @@ class CapabilityDescriptor(BaseModel):
         default_factory=dict,
         description="Supplementary structured metadata (must be JSON-serializable)",
     )
+
+    @field_validator(
+        "input_schema",
+        "output_schema",
+        "resource_requirements",
+        "metadata",
+        mode="after",
+    )
+    @classmethod
+    def freeze_mapping(cls, v: Any) -> Any:
+        if isinstance(v, dict) and not isinstance(v, FrozenDict):
+            return FrozenDict(v)
+        return v
+
+    @field_validator(
+        "applicability",
+        "prerequisites",
+        "dependencies",
+        "supported_formats",
+        "supported_document_types",
+        "required_permissions",
+        "expected_outputs",
+        "limitations",
+        "failure_modes",
+        "verification_requirements",
+        mode="after",
+    )
+    @classmethod
+    def freeze_sequence(cls, v: Any) -> Any:
+        if isinstance(v, (list, set, tuple)):
+            return tuple(v)
+        return v
 
     @field_validator("capability_id")
     @classmethod
@@ -172,7 +253,7 @@ class CapabilityDescriptor(BaseModel):
                     raise ValueError(
                         f"Security violation: metadata contains prohibited pattern '{pattern}'"
                     )
-        return v
+        return FrozenDict(v) if not isinstance(v, FrozenDict) else v
 
 
 class CapabilityCandidate(BaseModel):
@@ -189,10 +270,17 @@ class CapabilityCandidate(BaseModel):
     category: CapabilityCategory
     description: str
     autonomy_level: AutonomyLevel
-    supported_formats: list[str]
+    supported_formats: Sequence[str] = Field(default_factory=tuple)
     suitability_reason: str
     is_match: bool = True
     relevance_score: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    @field_validator("supported_formats", mode="after")
+    @classmethod
+    def freeze_candidate_formats(cls, v: Any) -> Any:
+        if isinstance(v, (list, set, tuple)):
+            return tuple(v)
+        return v
 
 
 class CapabilityQuery(BaseModel):

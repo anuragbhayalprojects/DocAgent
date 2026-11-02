@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 from pydantic import ValidationError
@@ -298,3 +299,231 @@ capabilities:
         assert result.decision == PermissionDecision.DENY
         assert result.executed is False
         assert result.reason_code == "PROHIBITED_ARBITRARY_SHELL"
+
+
+class TestDeepDescriptorImmutability:
+    """Verifies complete, deep immutability across all fields, nested mappings, and sequences."""
+
+    def test_top_level_reassignment_rejected(self) -> None:
+        """Requirement 1: Top-level reassignment on frozen model is prohibited."""
+        catalog = CapabilityCatalog(auto_load_builtins=True)
+        desc = catalog.get_descriptor("ingest_document")
+        assert desc is not None
+
+        with pytest.raises(ValidationError):
+            desc.name = "Tampered Name"
+
+        with pytest.raises(ValidationError):
+            desc.enabled = False
+
+    def test_nested_dictionary_mutation_rejected(self) -> None:
+        """Requirement 2: Nested dictionary mutation raises TypeError."""
+        catalog = CapabilityCatalog(auto_load_builtins=True)
+        desc = catalog.get_descriptor("ingest_document")
+        assert desc is not None
+
+        # Direct input_schema modification
+        with pytest.raises(TypeError, match="Cannot modify immutable FrozenDict"):
+            desc.input_schema["injected_key"] = "evil"
+
+        # Nested properties modification
+        with pytest.raises(TypeError, match="Cannot modify immutable FrozenDict"):
+            desc.input_schema["properties"]["source_path"] = {"type": "integer"}
+
+        # Output schema modification
+        with pytest.raises(TypeError, match="Cannot modify immutable FrozenDict"):
+            desc.output_schema["properties"]["injected"] = {"type": "string"}
+
+        # Resource requirements modification
+        with pytest.raises(TypeError, match="Cannot modify immutable FrozenDict"):
+            desc.resource_requirements["max_memory_mb"] = 99999
+
+        # Metadata modification
+        with pytest.raises(TypeError, match="Cannot modify immutable FrozenDict"):
+            desc.metadata["injected_meta"] = "malicious"
+
+    def test_nested_list_mutation_rejected(self) -> None:
+        """Requirement 3: Sequence modification raises AttributeError or TypeError."""
+        catalog = CapabilityCatalog(auto_load_builtins=True)
+        desc = catalog.get_descriptor("ingest_document")
+        assert desc is not None
+
+        # supported_formats tuple append
+        with pytest.raises(AttributeError):
+            desc.supported_formats.append("exe")  # type: ignore[attr-defined]
+
+        # supported_formats item assignment
+        with pytest.raises(TypeError):
+            desc.supported_formats[0] = "exe"  # type: ignore[index]
+
+        # applicability tuple append
+        with pytest.raises(AttributeError):
+            desc.applicability.append("untrusted_domain")  # type: ignore[attr-defined]
+
+        # prerequisites tuple append
+        with pytest.raises(AttributeError):
+            desc.prerequisites.append("admin_escalation")  # type: ignore[attr-defined]
+
+        # dependencies tuple append
+        with pytest.raises(AttributeError):
+            desc.dependencies.append("shell")  # type: ignore[attr-defined]
+
+        # expected_outputs tuple append
+        with pytest.raises(AttributeError):
+            desc.expected_outputs.append("backdoor")  # type: ignore[attr-defined]
+
+    def test_mutation_of_original_inputs_after_registration_isolated(self) -> None:
+        """Requirement 4: Mutating original inputs after construction does not alter descriptor."""
+        orig_schema: dict[str, Any] = {
+            "type": "object",
+            "properties": {"file_path": {"type": "string"}},
+            "required": ["file_path"],
+        }
+        orig_formats: list[str] = ["pdf", "png"]
+        orig_meta: dict[str, Any] = {"owner": "sec_team"}
+
+        desc = CapabilityDescriptor(
+            capability_id="isolated_tool",
+            name="Isolated Tool",
+            version="1.0.0",
+            category=CapabilityCategory.DOCUMENT_TOOL,
+            description="Tool created from external mappings",
+            input_schema=orig_schema,
+            supported_formats=orig_formats,
+            metadata=orig_meta,
+        )
+
+        # Mutate original caller objects
+        orig_schema["properties"]["injected"] = {"type": "string"}
+        orig_formats.append("dangerous_exe")
+        orig_meta["tampered"] = True
+
+        # Stored descriptor must remain 100% pristine
+        assert "injected" not in desc.input_schema["properties"]
+        assert "dangerous_exe" not in desc.supported_formats
+        assert "tampered" not in desc.metadata
+
+    def test_mutation_attempts_through_catalog_returns_isolated(self) -> None:
+        """Requirement 5: Descriptors returned by catalog cannot mutate catalog internal state."""
+        catalog = CapabilityCatalog(auto_load_builtins=True)
+        desc = catalog.get_descriptor("ingest_document")
+        assert desc is not None
+
+        # Verify FrozenDict blocks mutation directly
+        with pytest.raises(TypeError):
+            desc.input_schema["new_param"] = "test"
+
+        # Verify fresh fetch from catalog reflects unaltered internal state
+        fresh_desc = catalog.get_descriptor("ingest_document")
+        assert fresh_desc is not None
+        assert "new_param" not in fresh_desc.input_schema
+
+        # Stage A discovery candidates also return immutable tuples
+        candidates = catalog.discover(CapabilityQuery(max_candidates=1))
+        assert len(candidates) == 1
+        with pytest.raises(AttributeError):
+            candidates[0].supported_formats.append("exe")  # type: ignore[attr-defined]
+
+    def test_yaml_loaded_descriptors_deeply_immutable(self) -> None:
+        """Requirement 6: Descriptors loaded from external YAML are deeply immutable."""
+        catalog = CapabilityCatalog(auto_load_builtins=False)
+        custom_yaml = Path("config/capabilities/custom_capabilities.yaml")
+        if not custom_yaml.exists():
+            pytest.skip("custom_capabilities.yaml not present")
+
+        catalog.load_from_yaml(custom_yaml)
+        desc = catalog.get_descriptor("custom_balance_sheet_analyzer")
+        assert desc is not None
+
+        # Verify FrozenDict on input_schema
+        with pytest.raises(TypeError):
+            desc.input_schema["properties"]["hacked"] = {"type": "string"}
+
+        # Verify tuple on supported_formats and applicability
+        with pytest.raises(AttributeError):
+            desc.supported_formats.append("exe")  # type: ignore[attr-defined]
+
+        with pytest.raises(AttributeError):
+            desc.applicability.append("unauthorized_domain")  # type: ignore[attr-defined]
+
+        # Verify metadata FrozenDict
+        with pytest.raises(TypeError):
+            desc.metadata["new_meta"] = "tampered"
+
+
+class TestGovernedExecutionPathTrace:
+    """End-to-end trace verification from capability discovery to PermissionBroker."""
+
+    def test_complete_governed_execution_path_trace(self) -> None:
+        """Trace: Discovery -> Schema -> Binding -> Governed Dispatch -> Broker."""
+        from docagent.agent_core.permissions.broker import PermissionBroker
+        from docagent.agent_core.permissions.models import (
+            PermissionCheckRequest,
+            PermissionDecision,
+        )
+        from docagent.agent_governance.approval.manager import ApprovalManager
+        from docagent.agent_governance.engine import PolicyEngine
+        from docagent.tools.executor import ToolExecutionEngine
+        from docagent.tools.registry import ToolRegistry
+
+        catalog = CapabilityCatalog(auto_load_builtins=True)
+
+        # 1. Stage A: Coarse Discovery
+        candidates = catalog.discover(
+            CapabilityQuery(operations=["export_report"], max_autonomy_level=AutonomyLevel.LEVEL_2)
+        )
+        assert any(c.capability_id == "export_report" for c in candidates)
+
+        # 2. Stage B: Schema Resolution
+        schemas = catalog.resolve_schemas(["export_report"])
+        assert "export_report" in schemas
+        export_desc = schemas["export_report"]
+
+        # 3. Stage C: Parameter Binding
+        valid_params = {
+            "output_path": "data/artifacts/test_report.json",
+            "format": "json",
+            "report_data": {"title": "Summary"},
+        }
+        binding = catalog.bind_parameters("export_report", valid_params)
+        assert binding.is_valid is True
+
+        # 4. Catalog has zero execution dispatch capability
+        assert not hasattr(catalog, "execute")
+        assert not hasattr(export_desc, "execute")
+
+        # 5. Execution request MUST proceed through PermissionBroker
+        from docagent.document_intelligence.tools.export_report_tool import ExportReportTool
+
+        reg = ToolRegistry()
+        reg.load_from_yaml()
+        reg.register(ExportReportTool())
+        broker = PermissionBroker(
+            registry=reg,
+            policy_engine=PolicyEngine(),
+            approval_manager=ApprovalManager(),
+            tool_executor=ToolExecutionEngine(registry=reg, subprocess_runner_available=True),
+        )
+
+        # Authorized request within workspace
+        request_auth = PermissionCheckRequest(
+            task_id="task-trace-01",
+            step_id="step-1",
+            tool_id="export_report",
+            parameters=binding.bound_parameters,
+            action_type="export",
+        )
+        res_auth = broker.evaluate_and_execute(request_auth)
+        assert res_auth.decision in (PermissionDecision.ALLOW, PermissionDecision.DENY)
+
+        # Prohibited request attempting shell execution is ALWAYS denied by Broker
+        request_prohibited = PermissionCheckRequest(
+            task_id="task-trace-02",
+            step_id="step-2",
+            tool_id="execute_shell_command",
+            parameters={"command": "cat /etc/passwd"},
+            action_type="execute",
+        )
+        res_prohib = broker.evaluate_and_execute(request_prohibited)
+        assert res_prohib.decision == PermissionDecision.DENY
+        assert res_prohib.reason_code == "PROHIBITED_ARBITRARY_SHELL"
