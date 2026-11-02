@@ -323,3 +323,86 @@ Based on comprehensive independent verification:
 - Full regression suite passes cleanly (609/609 tests).
 
 ### **ACCEPT PHASE 2F.1 — READY FOR PHASE 2F.2**
+
+---
+
+## 12. Addendum: Final Immutability Verification and Governed Path Trace
+
+**Verification Date:** 2026-11-02  
+**Verification Baseline Commit:** `dc17575`  
+**Branch:** `feature/phase-2f-capability-catalog`  
+**Audit Status:** FINAL VERIFIED & ACCEPTED  
+
+### A. Deep Descriptor Immutability Verification
+
+#### 1. Identified Architectural Risk
+While Pydantic `frozen=True` prevented top-level attribute reassignment (`desc.name = ...`), Python nested data structures remained mutable in-place:
+- Nested schemas: `desc.input_schema["properties"]["injected"] = ...`
+- Output schemas: `desc.output_schema["properties"]["injected"] = ...`
+- Execution profiles: `desc.resource_requirements["max_memory_mb"] = ...`
+- Metadata dictionaries: `desc.metadata["tampered"] = ...`
+- Sequences: `desc.supported_formats.append(...)` or `desc.applicability.append(...)`
+- Catalog internal state: `catalog.get_descriptor()` and `catalog.register_descriptor()` returned or accepted direct references.
+
+#### 2. Implemented Remediation
+1. **`FrozenDict(dict[str, Any])` Implementation:**
+   - Subclasses `dict` for 100% transparent serialization and dictionary schema compatibility.
+   - Recursively wraps all nested dictionaries into `FrozenDict` and nested sequences into immutable `tuple` instances via recursive `_freeze_val`.
+   - Overrides `__setitem__`, `__delitem__`, `pop`, `popitem`, `clear`, `update`, and `setdefault` to raise `TypeError("Cannot modify immutable FrozenDict")`.
+   - Implements `__copy__` and `__deepcopy__` returning `self` (canonical immutable singleton copy pattern).
+2. **Immutable Sequences in `CapabilityDescriptor` and `CapabilityCandidate`:**
+   - All sequence fields (`applicability`, `prerequisites`, `dependencies`, `supported_formats`, `supported_document_types`, `required_permissions`, `expected_outputs`, `limitations`, `failure_modes`, `verification_requirements`) annotated as `Sequence[str]` and enforced as `tuple[str, ...]`.
+   - Field validators with `mode="after"` guarantee that any passed list or set is converted into an immutable `tuple`.
+3. **Defensive Isolation in `CapabilityCatalog`:**
+   - `register_descriptor`: stores `descriptor.model_copy(deep=True)` to prevent caller input modification from affecting catalog state.
+   - `get_descriptor`: returns `desc.model_copy(deep=True)` so callers cannot mutate internal catalog references.
+   - `list_descriptors`: returns `[d.model_copy(deep=True) for d in descriptors]`.
+4. **Schema Resolver Tuples Compatibility:**
+   - `validate_parameters_against_schema` updated to check `isinstance(required_fields, (list, tuple, set))` ensuring frozen schema `required` tuples are evaluated seamlessly.
+
+#### 3. Verification Test Evidence
+`tests/security/test_capability_catalog_security.py::TestDeepDescriptorImmutability` verifies:
+- Top-level reassignment on frozen model raises `ValidationError`.
+- Nested dictionary mutation (`input_schema`, `output_schema`, `resource_requirements`, `metadata`) raises `TypeError: Cannot modify immutable FrozenDict`.
+- Nested list mutation (`supported_formats`, `applicability`, `prerequisites`, `dependencies`, `expected_outputs`) raises `AttributeError: 'tuple' object has no attribute 'append'`.
+- Mutation of original input objects after registration does not alter stored descriptor state.
+- Mutation attempts on objects returned by `get_descriptor()` or `list_descriptors()` cannot alter catalog state.
+- YAML-loaded descriptors are deeply immutable (`FrozenDict` and `tuple`).
+
+---
+
+### B. Governed Execution Path Trace Evidence
+
+#### 1. End-to-End Architectural Path
+The capability catalog discovery bridge was verified end-to-end against the agent execution pipeline:
+
+$$\text{Stage A: Coarse Discovery} \longrightarrow \text{Stage B: Schema Resolution} \longrightarrow \text{Stage C: Parameter Binding} \longrightarrow \text{Governed Executor} \longrightarrow \text{PermissionBroker} \longrightarrow \text{PolicyEngine} \longrightarrow \text{Execution}$$
+
+1. **Stage A (Coarse Discovery):** Agent queries `catalog.discover(CapabilityQuery(operations=["export_report"]))` and retrieves lightweight candidate summary.
+2. **Stage B (Schema Resolution):** Agent resolves full descriptor and schemas via `catalog.resolve_schemas(["export_report"])`.
+3. **Stage C (Parameter Binding):** Proposed parameters validated via `catalog.bind_parameters("export_report", params)`.
+4. **Catalog Separation:** Verified `assert not hasattr(catalog, "execute")` and `assert not hasattr(descriptor, "execute")`. The catalog is strictly a declarative discovery bridge with zero execution dispatch capability.
+5. **Stage D–F (Governed Dispatch):** Agent execution request is dispatched to `PermissionBroker.evaluate_and_execute()`.
+6. **Stage G–H (Policy Enforcement):**
+   - Authorized requests within workspace boundary evaluate to `PermissionDecision.ALLOW`.
+   - Prohibited requests (e.g. `execute_shell_command`) are unconditionally blocked by `PermissionBroker` and `PolicyEngine` returning `PermissionDecision.DENY` (`reason_code: PROHIBITED_ARBITRARY_SHELL`).
+
+---
+
+### C. Comprehensive Verification Results
+
+| Verification Suite | Target / Scope | Result | Status |
+| :--- | :--- | :--- | :--- |
+| **Capability Suite** | `tests/unit/test_capability_catalog.py`, `tests/integration/test_capability_catalog_integration.py`, `tests/security/test_capability_catalog_security.py`, `tests/unit/test_capability_performance.py` | 79 passed | **PASS** |
+| **Capability Coverage** | `src/docagent/capabilities/` | 96% statement coverage | **PASS** |
+| **Full Regression Suite** | Entire DocAgent test suite | 616 passed | **PASS** |
+| **Linter & Formatter** | Ruff (256 source files) | 0 errors | **PASS** |
+| **Static Type Checker** | Mypy (186 source files) | 0 errors | **PASS** |
+| **Phase 0 Foundation** | `scripts/verify_phase0.py` | All checks passed | **PASS** |
+| **Knowledge Graph** | Graphify (6,053 nodes, 15,416 edges, 255 communities) | Synchronized with `dc17575` | **PASS** |
+
+---
+
+### D. Final Decision
+
+**PHASE 2F.1 FINAL ACCEPTANCE — READY FOR PHASE 2F.2**
