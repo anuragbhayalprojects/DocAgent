@@ -2,10 +2,11 @@
 
 **Document ID:** PLAN-PHASE-2F-001  
 **Milestone:** Phase 2F — Agent Intelligence & Dynamic Orchestration Layer  
-**Status:** Engineering Implementation Roadmap (Planning Phase)  
+**Status:** Engineering Implementation Roadmap (Refined for Governance Alignment)  
 **Parent Blueprint:** `docs/blueprint/PHASE_2F_AGENT_INTELLIGENCE_BLUEPRINT.md`  
 **Parent Architecture:** `docs/architecture/PHASE_2F_AGENT_ORCHESTRATION_ARCHITECTURE.md`  
 **Baseline Git Commit:** `ff03146` on `audit/phase-2e-final-acceptance-closure`  
+**Authoritative Governance Baseline:** `config/policies/constitution.yaml`  
 
 ---
 
@@ -13,347 +14,390 @@
 
 Phase 2F establishes the autonomous agent intelligence layer of DocAgent, connecting the foundational Agent Core (Phase 1) with the document intelligence extraction, CDO, and pipeline services (Phase 2A–2E).
 
-To ensure deterministic delivery, continuous testability, and zero regression of accepted milestones, Phase 2F is partitioned into **six narrowly scoped, sequential engineering sub-milestones**:
+To ensure deterministic delivery, continuous testability, early validation of the end-to-end user loop, and zero regression of accepted milestones, Phase 2F is partitioned into **six sequential engineering sub-milestones**, featuring an early end-to-end vertical slice at Milestone 2F.3:
 
-```
-+----------------------------------------------------------------------------------------+
-| Milestone 2F.1: Intent Understanding & Task Specification Engine                       |
-| Natural language request parsing, domain classification, and TaskSpecification model   |
-+----------------------------------------------------------------------------------------+
-                                           |
-                                           v
-+----------------------------------------------------------------------------------------+
-| Milestone 2F.2: Unified Capability Catalog & Procedural Skill Engine                   |
-| Unified reflection over 16 tools, 4 pipelines, 8 recipes, and procedural skills        |
-+----------------------------------------------------------------------------------------+
-                                           |
-                                           v
-+----------------------------------------------------------------------------------------+
-| Milestone 2F.3: Dynamic Task Planning & DAG Synthesis                                  |
-| Goal decomposition, capability matching, and DAG plan generation via PlanValidator    |
-+----------------------------------------------------------------------------------------+
-                                           |
-                                           v
-+----------------------------------------------------------------------------------------+
-| Milestone 2F.4: Hybrid Agent Orchestrator & Pipeline Step Adapter                      |
-| Orchestration loop bridging PlanSteps to pipelines, isolated tools, and SQLite state  |
-+----------------------------------------------------------------------------------------+
-                                           |
-                                           v
-+----------------------------------------------------------------------------------------+
-| Milestone 2F.5: Grounded Deliverables, Outcome Evaluation & Bounded Replanning         |
-| Provenance tags, calculation audit trails, task evaluation, and gap-driven replanning  |
-+----------------------------------------------------------------------------------------+
-                                           |
-                                           v
-+----------------------------------------------------------------------------------------+
-| Milestone 2F.6: High-Level REST API, Activity Monitoring & End-to-End Verification    |
-| /api/v1/tasks/* endpoints, sanitized progress telemetry, full quality gate audit       |
-+----------------------------------------------------------------------------------------+
+```mermaid
+flowchart TD
+    M1["Milestone 2F.1: Unified Capability Catalog & Discovery Bridge<br/><i>Reflection over 16 tools, 4 pipelines, 8 recipes, models & progressive discovery</i>"]
+    M2["Milestone 2F.2: Declarative Skill Engine & Procedural Workflows<br/><i>Schema-validated YAML execution under src/docagent/skills/ with zero dynamic code</i>"]
+    M3["Milestone 2F.3: Early End-to-End Vertical Slice<br/><i>Natural language objective -> Intent -> Capability discovery -> Governed pipeline -> Artifacts</i>"]
+    M4["Milestone 2F.4: Grounding, Provenance Contracts & Mathematical Verification<br/><i>8-dimension validation, EXTRACTED/CALCULATED/INFERRED, formula audit trails</i>"]
+    M5["Milestone 2F.5: Human Approval, Autonomy Enforcement & Checkpointing<br/><i>Level 1/2/3 governance, PolicyEngine integration, WAITING_FOR_APPROVAL, crash recovery</i>"]
+    M6["Milestone 2F.6: Multi-Turn Sessions, Dual-Pane Artifact Store & Final Integration<br/><i>SessionStore, 3-store memory, REST API, sanitized telemetry, full benchmark audit</i>"]
+
+    M1 --> M2 --> M3 --> M4 --> M5 --> M6
 ```
 
 ---
 
 ## 2. Detailed Sub-Milestone Specifications
 
-### Milestone 2F.1: Intent Understanding & Task Specification Engine
+### Milestone 2F.1: Unified Capability Catalog & Discovery Bridge
 
 #### 1. Objective
-Transform natural-language user objectives, document references, and operational constraints into structured, strongly-typed `TaskSpecification` objects without requiring technical tool or pipeline names from the user.
+Establish a unified discovery and reflection catalog (`CapabilityCatalog`) that registers all operational capabilities (16 tools, 4 pipelines, 8 task recipes, procedural skills, and local models) with standardized descriptor schemas, progressive discovery, and authoritative autonomy tagging.
 
 #### 2. Scope
-- Implement `TaskIntentType` and `TaskSpecification` models in `src/docagent/agent_core/intent/models.py`.
-- Implement `TaskIntentAnalyzer` in `src/docagent/agent_core/intent/analyzer.py`:
-  - Rule-based deterministic keyword & pattern classifier for standard extraction/analysis tasks.
-  - LLM-assisted semantic parser via `ModelGateway` for complex or multi-intent requests.
-  - Domain taxonomy integration (`config/document_taxonomy/taxonomy.yaml`).
-  - Constraint and deliverable format extractor (Markdown, JSON, CSV).
-  - Ambiguity detector and operational risk classifier (Level 1, Level 2, Level 3).
-
-#### 3. Modules Affected
-- `src/docagent/agent_core/intent/` (new package)
-- `src/docagent/agent_core/domain.py` (extend `Task` model to reference `TaskSpecification`)
-
-#### 4. Dependencies
-- `src/docagent/agent_core/domain.py`
-- `src/docagent/models/gateway/gateway.py`
-- `config/document_taxonomy/taxonomy.yaml`
-
-#### 5. Expected Tests
-- `tests/unit/test_task_intent_analyzer.py`:
-  - Natural-language intent classification across all 6 taxonomy domains.
-  - Correct extraction of target deliverable formats and numerical constraints.
-  - Ambiguity detection when documents are omitted or goals are contradictory.
-  - Risk assessment: read-only analysis $\to$ LOW; artifact creation $\to$ MEDIUM; overwrite/external $\to$ HIGH.
-  - Fallback to deterministic rules when LLM provider is offline.
-
-#### 6. Acceptance Criteria
-- 100% test pass rate across test suite.
-- Zero mandatory cloud dependencies (works with local rule engine and `MockProvider` / `OllamaProvider`).
-- $\ge 90\%$ test coverage on `agent_core/intent/`.
-
-#### 7. Risks & Mitigations
-- *Risk:* Prompt injection or ambiguous phrasing causing unpredictable specifications.
-- *Mitigation:* Strict Pydantic schema validation with enum constraints and fallback to `TaskIntentType.EXTRACTION` on unrecognized inputs.
-
-#### 8. Out-of-Scope
-- Generating execution plans (deferred to Milestone 2F.3).
-- Dispatching tools or running models for document analysis.
-
----
-
-### Milestone 2F.2: Unified Capability Catalog & Procedural Skill Engine
-
-#### 1. Objective
-Provide a unified discovery mechanism reflecting all available operational primitives (tools, declarative pipelines, task recipes, procedural skills, models) and implement the declarative skill execution engine.
-
-#### 2. Scope
-- Implement `CapabilityType`, `CapabilityDescriptor`, and `CapabilityQuery` in `src/docagent/agent_core/capabilities/models.py`.
+- Implement `CapabilityKind`, `CapabilityDescriptor`, and `CapabilityQuery` in `src/docagent/agent_core/capabilities/models.py`.
 - Implement `CapabilityCatalog` in `src/docagent/agent_core/capabilities/catalog.py`:
-  - Auto-discovers 16 registered tools from `register_all_document_tools()`.
-  - Auto-discovers 4 pipelines from `PipelineFactory`.
+  - Auto-discovers 16 registered tools from `ToolRegistry`.
+  - Auto-discovers 4 declarative pipelines from `PipelineFactory`.
   - Auto-discovers 8 task recipes from `RecipeRegistry`.
-  - Auto-discovers procedural skills from `skills_registry/`.
-  - Auto-discovers available model capabilities from `CapabilityRegistry`.
-- Implement `SkillRegistry` and `SkillEngine` in `src/docagent/skills/`:
-  - Loads and validates skill YAML files conforming to `skills_registry/skills_template.yaml`.
-  - Translates skill procedure steps into executable `PlanStep` sequences.
-  - Create initial foundational skill: `financial_ratio_analysis.yaml`.
+  - Auto-discovers registered local model capabilities from `CapabilityRegistry`.
+  - Implements 3-stage progressive discovery (coarse domain/format filter $\to$ schema resolution $\to$ parameter binding).
+  - Tags every capability with its authoritative autonomy tier:
+    - `AutonomyLevel.LEVEL_1`: Autonomous analysis (read, extract, calculate, report).
+    - `AutonomyLevel.LEVEL_2`: Controlled workspace operations (write in `data/artifacts/`).
+    - `AutonomyLevel.LEVEL_3`: Consequential or external operations (approval required; disabled in POC).
 
 #### 3. Modules Affected
 - `src/docagent/agent_core/capabilities/` (new package)
-- `src/docagent/skills/` (package implementation)
-- `skills_registry/financial_analysis/` (skill YAML definition)
+- `src/docagent/tools/registry.py` (expose reflection helper)
+- `src/docagent/document_intelligence/pipeline/factory.py` (expose pipeline descriptor helper)
+- `src/docagent/document_intelligence/recipes/registry.py` (expose recipe descriptor helper)
 
 #### 4. Dependencies
 - `src/docagent/tools/registry.py`
-- `src/docagent/document_intelligence/pipeline/factory.py`
+- `src/docagent/document_intelligence/pipeline/pipeline_factory.py`
 - `src/docagent/document_intelligence/recipes/registry.py`
 - `src/docagent/models/capabilities/registry.py`
+- `src/docagent/agent_governance/autonomy.py`
 
 #### 5. Expected Tests
 - `tests/unit/test_capability_catalog.py`:
   - Catalog correctly registers and queries all 16 tools, 4 pipelines, and 8 recipes.
-  - Filtering by domain, input types, output types, and autonomy levels.
-- `tests/unit/test_skill_engine.py`:
-  - Parsing and validating skills against `skills_template.yaml`.
-  - Skill execution step translation into `PlanStep` sequences.
-  - Error handling for malformed skill YAMLs.
+  - Progressive discovery: coarse domain filter reduces token footprint; full schemas returned on demand.
+  - Autonomy level verification: all analytical tools tagged Level 1; artifact writing tagged Level 2; shell tagged Level 3 Prohibited.
+  - Negative tests: query with invalid domain or unsupported format returns empty list cleanly without exceptions.
+  - Invariant tests: modifying a returned descriptor copy does not mutate the catalog registry.
 
-#### 6. Acceptance Criteria
-- Catalog queries return valid descriptors with accurate input/output schemas.
-- Skill engine parses and compiles `financial_ratio_analysis` into a valid plan sequence.
-- $\ge 90\%$ test coverage on `capabilities/` and `skills/`.
+#### 6. Measurable Acceptance Criteria
+- 100% test pass rate across new test suite.
+- 100% of existing 16 tools, 4 pipelines, and 8 recipes discoverable via `CapabilityCatalog`.
+- Coarse query response footprint $\le 200$ tokens per query.
+- $\ge 90\%$ test coverage on `agent_core/capabilities/`.
 
-#### 7. Risks & Mitigations
+#### 7. Resource Constraints & Limits
+- In-memory catalog initialization time $\le 50\text{ ms}$.
+- Zero model inference or network calls required for catalog operations.
+
+#### 8. Risks & Mitigations
 - *Risk:* Capability registration drift when new tools or pipelines are added.
-- *Mitigation:* Dynamic reflection over existing singleton factories (`PipelineFactory`, `RecipeRegistry`, `ToolRegistry`).
+- *Mitigation:* Automated unit test asserting parity between `ToolRegistry`, `PipelineFactory`, and `CapabilityCatalog`.
 
-#### 8. Out-of-Scope
-- Dynamic task plan formulation (deferred to 2F.3).
+#### 9. Out-of-Scope
+- Task planning or execution loop dispatch (deferred to 2F.2 / 2F.3).
 
 ---
 
-### Milestone 2F.3: Dynamic Task Planning & DAG Synthesis
+### Milestone 2F.2: Declarative Skill Engine & Procedural Workflows
 
 #### 1. Objective
-Implement `DynamicTaskPlanner` to synthesize verifiable, executable DAG task plans from `TaskSpecification` inputs using capabilities discovered in `CapabilityCatalog`.
+Implement the declarative `SkillEngine` and `SkillRegistry` under `src/docagent/skills/` to parse, validate, and execute schema-validated procedural skills from `skills_registry/` without dynamic Python or shell code execution.
 
 #### 2. Scope
-- Implement `DynamicTaskPlanner` in `src/docagent/agent_core/planning/dynamic_planner.py` implementing `Planner`:
-  - Goal decomposition into Ingestion, Extraction, Understanding, Analysis, and Reporting.
-  - Modality-aware routing (attaches OCR parameters if scanned pages detected).
-  - Recipe and pipeline binding when standard workflows match user intent.
-  - Ad-hoc tool chain synthesis for custom analytical queries.
-  - Prerequisite dependency resolution and cycle-free topological ordering.
-- Integrate with `PlanValidator` to guarantee structural validity (Kahn's cycle detection).
-- Preserve existing `DeterministicPlanner` as a deterministic fallback.
+- Implement `SkillDefinition`, `SkillStep`, and `SkillPrerequisite` models in `src/docagent/skills/models.py`.
+- Implement `SkillRegistry` in `src/docagent/skills/registry.py`:
+  - Loads and validates skill YAML files conforming to `skills_registry/skills_template.yaml`.
+  - Validates compatibility against available capabilities in `CapabilityCatalog`.
+- Implement `SkillEngine` in `src/docagent/skills/engine.py`:
+  - Compiles declarative skill steps into executable `PlanStep` sequences.
+  - Resolves variable bindings (`${inputs.document_path}`, `${steps.extract.output.table_id}`).
+  - Enforces strict prohibition against Python `eval()`, `exec()`, or subprocess shell calls.
+  - Manages step-level retry counts and deterministic validation assertions.
+- Create foundational financial skill: `skills_registry/financial_analysis/financial_ratio_analysis.yaml`.
 
 #### 3. Modules Affected
-- `src/docagent/agent_core/planning/dynamic_planner.py` (new)
-- `src/docagent/agent_core/planning/__init__.py`
+- `src/docagent/skills/` (package implementation)
+- `skills_registry/financial_analysis/` (skill YAML definition)
 
 #### 4. Dependencies
 - `src/docagent/agent_core/domain.py`
-- `src/docagent/agent_core/planning/planner.py` (`PlanValidator`, `Planner`)
 - `src/docagent/agent_core/capabilities/catalog.py`
-- `src/docagent/agent_core/intent/models.py`
+- `skills_registry/skills_template.yaml`
 
 #### 5. Expected Tests
-- `tests/unit/test_dynamic_task_planner.py`:
-  - Dynamic plan generation for single digital PDF (validate $\to$ extract $\to$ CDO $\to$ report).
-  - Dynamic plan generation for scanned PDF (routes OCR strategy $\to$ extract tables).
-  - Multi-document comparison plan binding `compare_documents_structurally` recipe.
-  - Strict cycle detection rejection via `PlanValidator`.
-  - Preservation of retry limits and expected output formats per step.
+- `tests/unit/test_skill_engine.py`:
+  - Validation of skill YAML files against Pydantic schema.
+  - Compilation of skill procedure into cycle-free `PlanStep` sequence.
+  - Variable binding resolution across dependent steps.
+  - Negative test: reject skill definitions containing shell commands or unwhitelisted capabilities.
+  - Negative test: reject skill definitions with cyclic dependencies.
+  - Failure scenario: simulated step failure triggers defined skill error recovery.
 
-#### 6. Acceptance Criteria
-- 100% of generated plans pass `PlanValidator.validate_or_raise()` with 0 circular dependencies.
-- Step dependencies properly serialize and deserialize to/from SQLite.
-- $\ge 90\%$ test coverage on `agent_core/planning/`.
+#### 6. Measurable Acceptance Criteria
+- `financial_ratio_analysis.yaml` successfully loads, validates, and compiles to a valid `TaskPlan`.
+- Zero dynamic code evaluation (`eval`, `exec`, shell) in the codebase.
+- $\ge 90\%$ test coverage on `src/docagent/skills/`.
 
-#### 7. Risks & Mitigations
-- *Risk:* Overly complex plans with unnecessary steps causing high latency.
-- *Mitigation:* Planner heuristic enforces minimal necessary DAG depth (maximum 8 steps for standard tasks).
+#### 7. Resource Constraints & Limits
+- Skill compilation time $\le 20\text{ ms}$ per skill.
+- Subprocess execution strictly offloaded to isolated tool runners.
 
-#### 8. Out-of-Scope
-- Step execution loop and tool running (deferred to 2F.4).
+#### 8. Risks & Mitigations
+- *Risk:* Complex variable bindings leading to runtime `KeyError` during step execution.
+- *Mitigation:* Static dry-run binding validation at skill compilation time.
+
+#### 9. Out-of-Scope
+- End-to-end task execution via natural language (deferred to Milestone 2F.3).
 
 ---
 
-### Milestone 2F.4: Hybrid Agent Orchestrator & Pipeline Step Adapter
+### Milestone 2F.3: Early End-to-End Vertical Slice: Governed Pipeline Execution via Natural Language
 
 #### 1. Objective
-Establish the execution bridge between `AgentRuntime` task plans and `DocumentIntelligencePipeline` instances, enabling seamless execution of deterministic tools, multi-stage pipelines, and procedural skills under strict governance.
+Demonstrate an early, fully functional end-to-end vertical slice connecting a user natural-language request to governed pipeline execution, deterministic validation, evidence-linked deliverable synthesis, and state persistence.
 
 #### 2. Scope
+- Implement `TaskIntentAnalyzer` in `src/docagent/agent_core/intent/analyzer.py`:
+  - Translates natural-language objective + document paths into `TaskSpecification`.
+  - Determines intent type, target domain, and deliverable format.
 - Implement `PipelineStepAdapter` in `src/docagent/agent_core/orchestrator/pipeline_adapter.py`:
-  - Allows a `PlanStep` with `operation="invoke_pipeline"` or `operation="invoke_recipe"` to execute a `DocumentIntelligencePipeline` seamlessly.
+  - Enables a `PlanStep` with `operation="invoke_pipeline"` to execute a `DocumentIntelligencePipeline`.
   - Maps `TaskContext` into `PipelineContext` and translates pipeline results back to step execution outputs.
-- Implement `AgentOrchestrator` in `src/docagent/agent_core/orchestrator/orchestrator.py`:
-  - Extends `AgentRuntime` to support dynamic plans, pipeline steps, skill steps, and tool steps.
-  - Integrates `GovernedStepExecutor` and `PermissionBroker` for Autonomy Level 1, 2, 3 verification.
-  - Checkpoints step results to SQLite WAL after every execution.
-  - Manages task lifecycle transitions (`CREATED` $\to$ `ACCEPTED` $\to$ `PLANNING` $\to$ `READY` $\to$ `RUNNING` $\to$ `COMPLETED` / `FAILED` / `WAITING_FOR_APPROVAL`).
+- Connect the end-to-end 8-stage vertical slice:
+  1. User submits a natural-language document task.
+  2. System interprets the objective into `TaskSpecification`.
+  3. Relevant capabilities and skills are discovered via `CapabilityCatalog`.
+  4. Appropriate existing document pipeline is selected (e.g. `standard_document_pipeline`).
+  5. Pipeline executes through governed interfaces (`PermissionBroker`, `PolicyEngine`).
+  6. Results are validated against document evidence.
+  7. Evidence-linked output is returned with source page references.
+  8. Task state and artifacts are persisted to SQLite WAL and `data/artifacts/`.
 
 #### 3. Modules Affected
+- `src/docagent/agent_core/intent/` (new package)
 - `src/docagent/agent_core/orchestrator/` (new package)
-- `src/docagent/agent_core/execution_loop/executor.py` (enhanced tool execution adapters)
+- `src/docagent/agent_core/runtime/runtime.py` (adapter integration)
 
 #### 4. Dependencies
-- `src/docagent/agent_core/runtime/runtime.py`
+- `src/docagent/agent_core/capabilities/catalog.py`
+- `src/docagent/agent_core/permissions/broker.py`
 - `src/docagent/document_intelligence/pipeline/pipeline.py`
+- `src/docagent/persistence/sqlite_repository.py`
+
+#### 5. Expected Tests
+- `tests/integration/test_phase2f_vertical_slice.py`:
+  - Full execution of 8-stage slice using a test PDF filing.
+  - Verify `TaskSpecification` properly captures user prompt.
+  - Verify pipeline executes via `PipelineStepAdapter` under `PermissionBroker`.
+  - Verify task status transitions from `CREATED` $\to$ `RUNNING` $\to$ `COMPLETED`.
+  - Verify artifacts are persisted to `data/artifacts/` within workspace boundaries.
+  - Negative test: submission with non-existent document path fails gracefully with descriptive error.
+  - Recovery test: interrupt execution at step 2, restart runtime, and verify resumption from last completed step.
+
+#### 6. Measurable Acceptance Criteria
+- 100% pass rate on end-to-end vertical slice integration test.
+- Zero manual intervention required; fully autonomous Level 1 & 2 execution.
+- All executed tools and stages pass through `PermissionBroker`.
+- $\ge 90\%$ test coverage on `intent/` and `orchestrator/`.
+
+#### 7. Resource Constraints & Limits
+- Execution completes within 60 seconds on Apple Silicon M5 baseline for a standard 3-page filing.
+- Model inference strictly serialized (`max_concurrent_inferences=1`).
+- Memory remains within 512MB per tool process.
+
+#### 8. Risks & Mitigations
+- *Risk:* Disconnect between pipeline stage output formats and step execution contexts.
+- *Mitigation:* Strict Pydantic serialization via `PipelineStepAdapter`.
+
+#### 9. Out-of-Scope
+- Complex 8-dimension grounding verification and formula audit trails (deferred to Milestone 2F.4).
+- Level 3 human approval pause/resume (deferred to Milestone 2F.5).
+
+---
+
+### Milestone 2F.4: Grounding, Provenance Contracts & Mathematical Verification Engine
+
+#### 1. Objective
+Establish the `GroundingVerifier` evaluating findings across the 8 validation dimensions, enforce the structured provenance hierarchy (`EXTRACTED`, `CALCULATED`, `INFERRED`, `CORRECTED`, `UNVERIFIED`), and build deterministic mathematical calculation audit trails.
+
+#### 2. Scope
+- Implement `GroundingVerifier` in `src/docagent/agent_core/grounding/verifier.py`:
+  - Evaluates the 8 validation dimensions:
+    1. Reference syntax validity (`validate_evidence_reference_format`).
+    2. Evidence existence and document identity in CDO.
+    3. Page, segment, and coordinate validity within page bounds.
+    4. Evidence-to-claim consistency (exact match for extractions; local LLM semantic check if available).
+    5. Extraction confidence thresholds (OCR / parser confidence).
+    6. Mathematical reproducibility (deterministic recalculation of formulas).
+    7. Cross-document consistency checking.
+    8. Human validation tracking.
+  - Explicitly documents and reports when semantic verification is unavailable or uncertain.
+  - Attaches calculation audit trails (formula, inputs, units, reporting period, tolerance).
+  - Flags ungrounded claims explicitly as `UNVERIFIED`.
+- Preserve existing `EvidenceIntegrityScorer` in `src/docagent/evaluation/scorers.py` without modifying its documented scope.
+
+#### 3. Modules Affected
+- `src/docagent/agent_core/grounding/` (new package)
+- `src/docagent/document_intelligence/transformation/` (grounded deliverable synthesis)
+
+#### 4. Dependencies
+- `src/docagent/document_intelligence/canonical_document/models.py`
+- `src/docagent/evaluation/metrics.py`
+- `src/docagent/models/gateway/gateway.py`
+
+#### 5. Expected Tests
+- `tests/unit/test_grounding_verifier.py`:
+  - Validate `EXTRACTED` finding: confirms page coordinates and exact text match against CDO.
+  - Validate `CALCULATED` finding: re-executes formula (e.g. Current Assets / Current Liabilities); passes if recalculated within tolerance.
+  - Negative test: calculated finding with incorrect math fails recalculation and is tagged `CORRECTED` or flagged.
+  - Negative test: citation with out-of-bounds coordinates tagged `UNVERIFIED`.
+  - Negative test: citation with non-existent document ID tagged `UNVERIFIED`.
+  - Offline test: when model gateway is offline, semantic consistency is skipped and limitation is explicitly recorded in `limitations` list.
+
+#### 6. Measurable Acceptance Criteria
+- 100% of numerical findings in deliverables carry explicit provenance tags.
+- 100% of calculated values retain verified formula audit trails.
+- Zero false claims of correctness based purely on citation string regex matching.
+- $\ge 90\%$ test coverage on `agent_core/grounding/`.
+
+#### 7. Resource Constraints & Limits
+- Deterministic verification overhead $\le 10\text{ ms}$ per finding.
+- Zero LLM calls required for dimensions 1, 2, 3, 5, 6.
+
+#### 8. Risks & Mitigations
+- *Risk:* Floating point rounding errors causing legitimate financial ratio calculations to fail recalculation.
+- *Mitigation:* Configurable tolerance ($\pm 10^{-4}$) in `CalculationAuditTrail`.
+
+#### 9. Out-of-Scope
+- Human approval workflows for low-confidence findings (deferred to Milestone 2F.5).
+
+---
+
+### Milestone 2F.5: Human Approval, Autonomy Enforcement & Checkpointing/Recovery
+
+#### 1. Objective
+Enforce the authoritative three-tier autonomy model and 6-tier policy precedence through `PolicyEngine` and `PermissionBroker`, implement the `WAITING_FOR_APPROVAL` lifecycle state for Level 3 actions, and verify crash resilience through SQLite WAL checkpoint recovery.
+
+#### 2. Scope
+- Enforce authoritative autonomy tiers:
+  - **Level 1 — Autonomous analysis:** Read documents, extract, calculate, compare, and report (approval required: false).
+  - **Level 2 — Controlled workspace operations:** Scoped modifications to authorized workspace roots (`data/artifacts/`, `data/temporary/`, `data/cache`; approval required: false).
+  - **Level 3 — Consequential or external actions:** External communications, permanent deletions, consequential financial transactions (approval required: true; disabled in initial POC).
+- Implement human approval gate in `AgentOrchestrator`:
+  - When an action returns `REQUIRE_APPROVAL` from `PolicyEngine`, transition task to `TaskStatus.WAITING_FOR_APPROVAL`.
+  - Persist snapshot checkpoint to SQLite WAL via `TaskCheckpoint`.
+  - Pause execution loop cleanly without thread locking.
+  - Resume execution from checkpoint when approval is recorded via `ApprovalManager`.
+- Implement crash injection and resumption verification:
+  - Recover in-flight steps left in `RUNNING` status upon application restart.
+  - Re-run or recover state from SQLite WAL without data loss.
+
+#### 3. Modules Affected
+- `src/docagent/agent_core/orchestrator/`
+- `src/docagent/agent_governance/engine.py`
+- `src/docagent/agent_governance/approval/manager.py`
+- `src/docagent/persistence/sqlite_repository.py`
+
+#### 4. Dependencies
+- `src/docagent/agent_core/domain.py`
 - `src/docagent/agent_core/permissions/broker.py`
 - `src/docagent/persistence/sqlite_repository.py`
 
 #### 5. Expected Tests
-- `tests/unit/test_agent_orchestrator.py`:
-  - End-to-end task execution containing a mix of direct tool steps and pipeline steps.
-  - Proper mapping of context variables across step boundaries.
-  - SQLite checkpoint verification after each step.
-  - Autonomy Level 3 pause when human approval is required (`WAITING_FOR_APPROVAL`).
-  - Safe recovery and resumption of in-flight tasks after process restart.
+- `tests/integration/test_autonomy_and_approval_lifecycle.py`:
+  - Level 1 analytical task executes autonomously to completion without pause.
+  - Level 2 workspace write executes within `data/artifacts/` without pause.
+  - Level 2 write attempting path traversal (`../`) is denied by `PolicyEngine`.
+  - Level 3 action pauses execution, transitions task to `WAITING_FOR_APPROVAL`, and creates approval request.
+  - Approval submission via `ApprovalManager` resumes task to `RUNNING` and completes successfully.
+  - Rejection of approval transitions task to `CANCELLED`.
+  - Crash injection test: kill process during step execution, instantiate fresh runtime, call `resume_task()`, verify clean completion.
 
-#### 6. Acceptance Criteria
-- Zero duplicate execution engines; declarative pipelines reused via `PipelineStepAdapter`.
-- Interrupted tasks resume cleanly from last completed step.
-- $\ge 90\%$ test coverage on `agent_core/orchestrator/`.
+#### 6. Measurable Acceptance Criteria
+- 100% compliance with authoritative autonomy tiers.
+- Zero directory traversal escapes from designated workspace roots.
+- Interrupted tasks resume cleanly from latest checkpoint with 0 duplicate executions.
+- $\ge 90\%$ test coverage on approval orchestration and recovery.
 
-#### 7. Risks & Mitigations
-- *Risk:* Context variable collisions between pipeline outputs and task context.
-- *Mitigation:* Explicit namespacing of step outputs using `output_keys` mapping.
+#### 7. Resource Constraints & Limits
+- Paused tasks consume 0 CPU cycles and 0 active threads (persisted in SQLite).
+- Checkpoint serialization and deserialization time $\le 15\text{ ms}$.
 
-#### 8. Out-of-Scope
-- Deliverable report formatting (deferred to 2F.5).
+#### 8. Risks & Mitigations
+- *Risk:* Database lock contention during high-frequency checkpointing.
+- *Mitigation:* SQLite configured with `PRAGMA journal_mode=WAL` and busy timeout of 5,000ms.
 
----
-
-### Milestone 2F.5: Grounded Deliverables, Outcome Evaluation & Bounded Replanning
-
-#### 1. Objective
-Ensure every analytical finding in generated deliverables carries verifiable provenance and mathematical audit trails, and implement post-execution task outcome evaluation with bounded replanning.
-
-#### 2. Scope
-- Implement `EvidenceGroundedDeliverableBuilder` in `src/docagent/document_intelligence/transformation/deliverable_builder.py`:
-  - Enforces provenance markers: `EXTRACTED`, `CALCULATED`, `INFERRED`, `CORRECTED`, `UNVERIFIED`.
-  - Attaches calculation audit trails (formula, inputs, units, reporting periods, citations).
-  - Emits formatted deliverables in Markdown, structured JSON, and CSV.
-- Implement `TaskResultEvaluator` and `ReplanningEngine` in `src/docagent/agent_core/evaluation/evaluator.py`:
-  - Evaluates final task outputs against `TaskSpecification.completion_criteria`.
-  - Determines outcome status: `COMPLETE`, `PARTIALLY_COMPLETE`, `NEEDS_USER_INPUT`, `NEEDS_APPROVAL`, `FAILED`.
-  - Triggers bounded dynamic replanning (maximum 2 replans, bound enforced by `RuntimeLimits`) to address missing data or failed steps.
-
-#### 3. Modules Affected
-- `src/docagent/document_intelligence/transformation/` (new builder module)
-- `src/docagent/agent_core/evaluation/` (new package)
-
-#### 4. Dependencies
-- `src/docagent/agent_core/domain.py`
-- `src/docagent/document_intelligence/canonical_document/models.py`
-- `src/docagent/evaluation/scorers.py`
-
-#### 5. Expected Tests
-- `tests/unit/test_grounded_deliverable_builder.py`:
-  - Generation of Markdown report containing explicit formula audit trails and citations.
-  - Verification that ungrounded claims are flagged as `UNVERIFIED`.
-- `tests/unit/test_task_result_evaluator_and_replanner.py`:
-  - Evaluation of completed task against criteria (returns `COMPLETE`).
-  - Detection of missing tabular data (returns `PARTIALLY_COMPLETE` $\to$ triggers replan).
-  - Enforcement of maximum replanning iteration limits (prevents infinite replanning loops).
-
-#### 6. Acceptance Criteria
-- 100% of numerical calculations in final deliverables include source citations and formula trails.
-- Replanning bounded strictly to configured iteration limits.
-- $\ge 90\%$ test coverage on deliverable builder and task evaluator.
-
-#### 7. Risks & Mitigations
-- *Risk:* Overly strict completion criteria causing infinite replanning loops.
-- *Mitigation:* Hard limit of 2 replan attempts per task; transitions to `FAILED` with explicit diagnostic explanation if budget exhausted.
-
-#### 8. Out-of-Scope
-- REST API endpoint exposure (deferred to 2F.6).
+#### 9. Out-of-Scope
+- Web UI frontend implementation (Phase 3).
 
 ---
 
-### Milestone 2F.6: High-Level REST API, Activity Monitoring & End-to-End Verification
+### Milestone 2F.6: Multi-Turn Sessions, Dual-Pane Artifact Store & Final Acceptance
 
 #### 1. Objective
-Expose high-level agent endpoints in the FastAPI layer, implement user-facing sanitized execution progress monitoring, and execute comprehensive end-to-end acceptance audits across the entire DocAgent stack.
+Implement persistent conversational sessions (`SessionStore`), establish the three-store memory boundaries (working, episodic, curated), construct the dual-pane visualization artifact data model, expose high-level REST API endpoints, and execute full project regression benchmarks.
 
 #### 2. Scope
+- Implement `SessionStore` in `src/docagent/agent_core/session/store.py`:
+  - Manages session lifecycle, TTL, document bindings, and compact context summaries.
+  - Enforces three-store memory boundaries (ADR-0006): prevents automatic promotion of raw confidential documents into curated memory.
+- Implement `ArtifactManager` in `src/docagent/agent_core/session/artifacts.py`:
+  - Manages deliverables and visual overlays supporting the Two-Pane Review Workspace (rendered page rasters, bounding-box coordinate maps, structured findings).
 - Implement `ExecutionMonitor` in `src/docagent/agent_core/monitoring/monitor.py`:
-  - Emits real-time, user-safe activity snapshots (current step, progress percent, duration, verified findings).
-  - Suppresses model chain-of-thought tokens and system prompts.
-- Extend `src/docagent/api/routes.py` and `service.py`:
-  - `POST /api/v1/tasks/submit`: Accept natural-language prompt + documents $\to$ returns task ID and initial plan.
-  - `GET /api/v1/tasks/{task_id}/status`: Poll task progress, current step, and sanitized activity stream.
-  - `GET /api/v1/tasks/{task_id}/deliverables`: Download verified deliverables.
-  - `POST /api/v1/tasks/{task_id}/approve`: Issue human approval for Level 3 paused steps.
-  - `POST /api/v1/tasks/{task_id}/cancel`: Cancel in-flight task execution cooperatively.
-- Perform comprehensive end-to-end integration verification and author Phase 2F completion report.
+  - Emits real-time, sanitized activity streams suppressing private model reasoning tokens (CoT).
+- Extend `src/docagent/api/routes.py` with agent endpoints:
+  - `POST /api/v1/tasks/submit`: Submit natural-language objective + documents.
+  - `GET /api/v1/tasks/{task_id}/status`: Poll task progress and sanitized activity stream.
+  - `GET /api/v1/tasks/{task_id}/deliverables`: Retrieve verified artifacts.
+  - `POST /api/v1/tasks/{task_id}/approve`: Approve Level 3 actions.
+  - `POST /api/v1/tasks/{task_id}/cancel`: Cancel in-flight task.
+  - `POST /api/v1/sessions`: Create and manage multi-turn sessions.
+- Execute full regression evaluation using Phase 2E benchmark datasets.
 
 #### 3. Modules Affected
-- `src/docagent/api/routes.py`
-- `src/docagent/api/service.py`
-- `src/docagent/api/models.py`
+- `src/docagent/agent_core/session/` (new package)
 - `src/docagent/agent_core/monitoring/` (new package)
+- `src/docagent/api/routes.py`, `service.py`, `models.py`
+- `src/docagent/memory/` (implement store contracts)
 
 #### 4. Dependencies
 - `src/docagent/agent_core/orchestrator/orchestrator.py`
-- `src/docagent/api/routes.py`
+- `src/docagent/persistence/sqlite_repository.py`
+- `src/docagent/evaluation/evaluation_runner.py`
 
 #### 5. Expected Tests
-- `tests/unit/test_task_api_integration.py` (FastAPI TestClient):
-  - Submit task with natural language prompt (returns HTTP 200 and initial plan).
-  - Query status and sanitized activity stream (verifies zero CoT tokens leaked).
-  - Approval submission for Level 3 tasks (transitions from `WAITING_FOR_APPROVAL` to `RUNNING`).
-  - Error sanitization on 400, 403, 404, 422, 500 without path or stack trace leakage.
-- `tests/integration/test_phase2f_end_to_end_agent.py`:
-  - End-to-end execution of a complete multi-document financial filing analysis task from prompt to verified report.
+- `tests/unit/test_session_store.py`:
+  - Multi-turn task continuity: session maintains document bindings across separate tasks.
+  - Memory isolation: working memory cleared after task; curated memory remains untouched without explicit curation.
+  - Token budget enforcement: session context selector bounds prompt to $\le 8,192$ tokens.
+- `tests/unit/test_task_api_routes.py` (FastAPI TestClient):
+  - Submit task, poll status, approve checkpoint, download deliverables.
+  - Verify activity stream contains 0 model reasoning/CoT tokens.
+  - Error response sanitization: verify 400/403/404 responses omit internal stack traces.
+- `tests/integration/test_phase2f_full_benchmark.py`:
+  - Run full benchmark suite across diverse documents (digital, scanned, multi-page financial).
+  - Compare accuracy metrics against Phase 2E baseline.
 
-#### 6. Acceptance Criteria
-- All 5 new/modified API endpoints verified with `TestClient`.
-- Full project test suite passes with zero failures.
+#### 6. Measurable Acceptance Criteria
+- All 6 new/modified API endpoints verified with `TestClient`.
+- Full project regression test suite passes with 0 failures ($\ge 550$ tests).
 - Overall test coverage across Phase 2F packages $\ge 90\%$.
 - All quality gates (Ruff format, Ruff check, Mypy strict, Phase 0 verification, Graphify update) pass cleanly.
 
-#### 7. Risks & Mitigations
-- *Risk:* Long-running tasks blocking synchronous API HTTP requests.
-- *Mitigation:* Background task execution with status polling endpoint or WebSocket/SSE activity streaming.
+#### 7. Resource Constraints & Limits
+- Peak memory under full pipeline + local LLM evaluation $\le 4.5\text{ GB}$ (well within 16GB limit).
+- Model concurrency strictly limited to 1 concurrent inference.
 
-#### 8. Out-of-Scope
-- Frontend React/Web interface implementation (Phase 3).
+#### 8. Risks & Mitigations
+- *Risk:* Model reasoning tokens leaking into user-facing API responses.
+- *Mitigation:* `ExecutionMonitor` applies strict regex and schema filtering on all emitted event payloads.
+
+#### 9. Out-of-Scope
+- Frontend React/HTML user interface code (Phase 3).
 
 ---
 
-## 3. Risk Assessment & Architectural Guardrails
+## 3. Risk Assessment & Architectural Guardrails Matrix
 
 | Risk Category | Specific Risk | Severity | Architectural Mitigation & Defense |
 |---|---|---|---|
-| **Resource Exhaustion** | Heavy model inference concurrent with OCR/parsing on 16GB unified memory causing system OOM crash. | **High** | `ResourceManager` enforces `max_concurrent_inferences=1`. Model inference and heavy OCR are serialized; subprocess memory capped at 512MB. |
+| **Resource Exhaustion** | Heavy model inference concurrent with OCR/parsing on 16GB unified memory causing system OOM crash. | **High** | `ModelResourceManager` enforces `max_concurrent_inferences=1`. Model inference and heavy OCR are serialized; subprocess memory capped at 512MB. |
 | **Hallucination** | Agent reporting fabricated financial figures or false compliance conclusions. | **High** | Mandatory provenance tags (`EXTRACTED`, `CALCULATED`, `INFERRED`). All numerical claims must have source bounding-box citations and formula audit trails. `UNVERIFIED` claims are explicitly flagged. |
 | **Autonomous Drift** | Agent entering infinite planning/replanning loops or executing unauthorized mutations. | **Critical** | Hard replanning limits (max 2). Fixed state transition state machine (ADR-0016). Autonomy Level 3 requires explicit human approval via `/tasks/{id}/approve`. |
 | **Security Leakage** | Exposing proprietary prompts, internal paths, or model reasoning tokens through API. | **Medium** | `ExecutionMonitor` provides filtered, sanitized summaries. FastAPI HTTPException handlers sanitize all error details. |
+| **Context Poisoning** | Storing raw confidential document text or unverified findings into long-term curated memory. | **High** | Strict three-store memory separation (ADR-0006). Curated memory promotion requires explicit administrator sign-off. |
 | **Code Regression** | Disrupting previously accepted Phase 2A–2E pipeline and tool behavior. | **High** | Zero refactoring of existing pipeline or extraction code. `PipelineStepAdapter` consumes existing pipeline engines as black-box components without modification. |
 
 ---
@@ -361,9 +405,11 @@ Expose high-level agent endpoints in the FastAPI layer, implement user-facing sa
 ## 4. Architectural Boundaries Checklist
 
 During all subsequent Phase 2F sub-milestones, the following boundaries **must remain unbroken**:
-- [x] **No Arbitrary Shell Calls:** Subprocess execution mediated strictly by `SubprocessRunner` with whitelisted Python entrypoints.
+- [x] **No Arbitrary Shell Calls:** Subprocess execution mediated strictly by `SubprocessRunner` with whitelisted Python entrypoints (ADR-0012).
 - [x] **No Mandatory Cloud APIs:** Local Ollama, MLX, and deterministic fallback engines functional offline.
 - [x] **No Automatic Model Downloads:** User controls model assets via local system tools.
 - [x] **No Microservices or Heavy Infrastructure:** Single modular monolith with SQLite WAL persistence.
+- [x] **No Dynamic Python Code Execution in Skills:** SkillEngine executes declarative steps referencing CapabilityCatalog.
 - [x] **No Frontend Code in Backend Milestones:** Deliverables limited to API contracts and wireframe specifications.
+- [x] **Strict Autonomy Definitions:** Level 1 (Autonomous analysis), Level 2 (Controlled workspace operations), Level 3 (Consequential/external actions).
 - [x] **Git Lineage Discipline:** Feature branch `feature/phase-2f-agent-intelligence` based strictly on verified baseline commit `ff03146`.
