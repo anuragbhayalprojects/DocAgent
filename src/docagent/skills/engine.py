@@ -44,6 +44,7 @@ from docagent.skills.models import (
     SkillExecutionResult,
     SkillExecutionStatus,
     SkillInputDefinition,
+    SkillStep,
     StepExecutionResult,
     StepExecutionStatus,
 )
@@ -373,8 +374,29 @@ class SkillEngine:
                     failed_mandatory_step = step.step_id
                 continue
 
-            # 4. Find matching adapter and dispatch execution
+            # 4. Check capability autonomy constraints & find matching adapter
             desc = self.catalog.get_descriptor(step.capability_id)
+            if desc and desc.autonomy_level == AutonomyLevel.LEVEL_3:
+                sec_err = (
+                    f"Security violation: Step '{step.step_id}' references Level 3 capability "
+                    f"'{step.capability_id}', which requires human approval and cannot be "
+                    "executed autonomously."
+                )
+                logger.error(sec_err)
+                skill_errors.append(sec_err)
+                step_results[step.step_id] = StepExecutionResult(
+                    step_id=step.step_id,
+                    capability_id=step.capability_id,
+                    status=StepExecutionStatus.FAILED,
+                    start_time=step_start,
+                    end_time=datetime.now(UTC),
+                    duration_ms=(time.monotonic() - step_mono) * 1000,
+                    error=sec_err,
+                )
+                if not step.optional:
+                    failed_mandatory_step = step.step_id
+                continue
+
             adapter = self._find_adapter(step.capability_id, desc)
             if not adapter:
                 err_msg = f"No execution adapter available for capability '{step.capability_id}'"
@@ -392,13 +414,25 @@ class SkillEngine:
                     failed_mandatory_step = step.step_id
                 continue
 
-            # 5. Execute with bounded retries
+            # 5. Execute with bounded retries (enforcing idempotency & transient checks)
             step_output: dict[str, Any] | None = None
             step_error: str | None = None
             retry_count = 0
-            max_retries = step.max_retries
 
-            for attempt in range(max_retries + 1):
+            can_retry = step.max_retries > 0 and self._is_step_safe_to_retry(
+                step, desc, resolved_params
+            )
+            effective_retries = step.max_retries if can_retry else 0
+            if step.max_retries > 0 and not can_retry:
+                logger.info(
+                    "Step '%s' declares max_retries=%d but capability '%s' is non-idempotent; "
+                    "retries suppressed for safety.",
+                    step.step_id,
+                    step.max_retries,
+                    step.capability_id,
+                )
+
+            for attempt in range(effective_retries + 1):
                 try:
                     step_output = adapter.execute_step(
                         step=step,
@@ -422,10 +456,17 @@ class SkillEngine:
                         "Step '%s' attempt %d/%d failed: %s",
                         step.step_id,
                         attempt + 1,
-                        max_retries + 1,
+                        effective_retries + 1,
                         exc,
                     )
-                    if attempt < max_retries:
+                    if not self._is_retryable_error(exc):
+                        logger.warning(
+                            "Step '%s' error (%s) is non-retryable; skipping remaining retries.",
+                            step.step_id,
+                            type(exc).__name__,
+                        )
+                        break
+                    if attempt < effective_retries:
                         time.sleep(0.1 * (2**attempt))
 
             step_duration_ms = (time.monotonic() - step_mono) * 1000
@@ -543,3 +584,48 @@ class SkillEngine:
             if adapter.can_handle(capability_id, descriptor):
                 return adapter
         return None
+
+    @staticmethod
+    def _is_retryable_error(exc: BaseException) -> bool:
+        """Determine whether an execution failure is transient and eligible for retry."""
+        non_retryable_types = (
+            ValueError,
+            TypeError,
+            KeyError,
+            FileNotFoundError,
+            FileExistsError,
+            PermissionError,
+            SkillValidationError,
+            SkillSecurityViolationError,
+        )
+        if isinstance(exc, non_retryable_types):
+            return False
+        if isinstance(exc, SkillExecutionError) and exc.__cause__:
+            return SkillEngine._is_retryable_error(exc.__cause__)
+        msg = str(exc).lower()
+        return not ("already exists and overwrite is false" in msg or "permission denied" in msg)
+
+    @staticmethod
+    def _is_step_safe_to_retry(
+        step: SkillStep,
+        desc: CapabilityDescriptor | None,
+        resolved_params: dict[str, Any],
+    ) -> bool:
+        """Determine whether a step is safe to retry based on capability idempotency."""
+        if desc is None:
+            # For mock or non-catalog steps, permit retries if requested
+            return True
+        from docagent.capabilities.models import CapabilityCategory
+
+        if desc.category in (CapabilityCategory.MODEL, CapabilityCategory.DOCUMENT_PIPELINE):
+            return True
+        if desc.category == CapabilityCategory.DOCUMENT_TOOL:
+            # Read-only tools are intrinsically idempotent
+            if desc.metadata.get("read_only", False):
+                return True
+            # Write/export tools are only safe if overwrite is explicitly enabled
+            options = resolved_params.get("options")
+            if isinstance(options, dict) and options.get("overwrite") is True:
+                return True
+            return resolved_params.get("overwrite") is True
+        return False

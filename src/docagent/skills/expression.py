@@ -124,15 +124,33 @@ def resolve_reference(path_str: str, context: dict[str, Any]) -> Any:
         token = tokens[i]
         if isinstance(token, str):
             if isinstance(current, dict):
-                if token not in current:
+                if token in current:
+                    val = current[token]
+                    if callable(val):
+                        raise ParameterBindingError(
+                            f"Security violation: Accessing callable method '{token}' "
+                            f"is prohibited in '${{{path_str}}}'."
+                        )
+                    current = val
+                else:
+                    if hasattr(current, token) and callable(getattr(current, token)):
+                        raise ParameterBindingError(
+                            f"Security violation: Accessing callable method '{token}' "
+                            f"is prohibited in '${{{path_str}}}'."
+                        )
                     available = list(current.keys())
                     raise ParameterBindingError(
                         f"Unresolved reference '${{{path_str}}}': Field '{token}' not found. "
                         f"Available fields: {available}"
                     )
-                current = current[token]
             elif hasattr(current, token) and not str(token).startswith("_"):
-                current = getattr(current, token)
+                val = getattr(current, token)
+                if callable(val):
+                    raise ParameterBindingError(
+                        f"Security violation: Accessing callable method '{token}' "
+                        f"is prohibited in '${{{path_str}}}'."
+                    )
+                current = val
             else:
                 raise ParameterBindingError(
                     f"Unresolved reference '${{{path_str}}}': Cannot traverse key '{token}' "

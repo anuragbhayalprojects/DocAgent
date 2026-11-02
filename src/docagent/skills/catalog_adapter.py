@@ -23,11 +23,14 @@ class SkillCapabilityAdapter(BaseCapabilityAdapter):
     def __init__(self, registry: SkillRegistry) -> None:
         self.registry = registry
 
-    def build_descriptors(self) -> list[CapabilityDescriptor]:
-        """Construct CapabilityDescriptor for every registered, active skill."""
+    def build_descriptors(self, enabled_only: bool = True) -> list[CapabilityDescriptor]:
+        """Construct CapabilityDescriptor for every registered, valid, and active skill."""
         descriptors: list[CapabilityDescriptor] = []
 
-        for skill in self.registry.list_skills(enabled_only=False):
+        for skill in self.registry.list_skills(enabled_only=enabled_only):
+            record = self.registry.get_record(skill.skill_id)
+            if record and not record.is_valid:
+                continue
             desc = self._skill_to_descriptor(skill)
             descriptors.append(desc)
 

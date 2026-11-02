@@ -77,6 +77,15 @@ class SkillValidator:
                             f"Security violation: Step '{step.step_id}' capability "
                             f"'{step.capability_id}' requires Autonomy Level 3 (prohibited)."
                         )
+                    # Validate step parameters against capability input_schema
+                    if desc.input_schema and isinstance(desc.input_schema, dict):
+                        required_props = desc.input_schema.get("required") or ()
+                        for req_prop in required_props:
+                            if req_prop not in step.parameters:
+                                errors.append(
+                                    f"Step '{step.step_id}' missing required parameter "
+                                    f"'{req_prop}' for capability '{step.capability_id}'."
+                                )
 
         # 4. Dependency Reference Validity
         for step in skill.steps:
@@ -87,10 +96,12 @@ class SkillValidator:
                     errors.append(f"Step '{step.step_id}' depends on unknown step '{dep}'.")
 
         # 5. DAG Cycle Detection and Topological Sort
+        ordered_steps: list[SkillStep] = []
         try:
-            self.topological_sort(skill.steps)
+            ordered_steps = self.topological_sort(skill.steps)
         except SkillDependencyError as e:
             errors.append(str(e))
+        step_order = {s.step_id: idx for idx, s in enumerate(ordered_steps)}
 
         # 6. Parameter Expression Validation against Inputs and Steps
         declared_inputs = set(skill.inputs.keys())
@@ -135,6 +146,14 @@ class SkillValidator:
                             errors.append(
                                 f"Step '{step.step_id}' cannot reference its own output "
                                 f"'${{{ref}}}'."
+                            )
+                        elif step_order and step_order.get(target_step_id, 0) >= step_order.get(
+                            step.step_id, 0
+                        ):
+                            errors.append(
+                                f"Step '{step.step_id}' references future or concurrent step "
+                                f"'{target_step_id}' output '${{{ref}}}'. "
+                                "References must point to preceding dependency steps."
                             )
                 else:
                     errors.append(

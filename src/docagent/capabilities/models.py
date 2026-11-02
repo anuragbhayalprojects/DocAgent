@@ -67,10 +67,21 @@ class FrozenDict(dict[str, Any]):
         raise TypeError("Cannot setdefault on immutable FrozenDict")
 
     def __copy__(self) -> FrozenDict:
-        return self
+        return FrozenDict(self)
 
-    def __deepcopy__(self, memo: Any = None) -> FrozenDict:
-        return self
+    def __deepcopy__(self, memo: dict[int, Any] | None = None) -> FrozenDict:
+        import copy
+
+        if memo is None:
+            memo = {}
+        if id(self) in memo:
+            cached = memo[id(self)]
+            if isinstance(cached, FrozenDict):
+                return cached
+            return self
+        res = FrozenDict({k: copy.deepcopy(v, memo) for k, v in self.items()})
+        memo[id(self)] = res
+        return res
 
 
 class CapabilityDescriptor(BaseModel):
