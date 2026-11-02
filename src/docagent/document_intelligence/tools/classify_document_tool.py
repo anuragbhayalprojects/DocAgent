@@ -35,7 +35,7 @@ class ClassifyDocumentTool(BaseTool):
                     "Classifies document business domain, type, subtype, multi-label profiles, "
                     "page-level classifications, and segment boundaries."
                 ),
-                timeout_seconds=30.0,
+                timeout_seconds=60.0,
                 read_only=True,
                 execution_mode=ToolExecutionMode.SUBPROCESS_ISOLATED,
                 input_schema=ClassifyDocumentInput,
@@ -52,7 +52,27 @@ class ClassifyDocumentTool(BaseTool):
         path = Path(file_path_str)
         doc_id = parameters.get("document_id")
 
-        extraction = self.extraction_service.extract_document(path, document_id=doc_id)
+        extraction = None
+        if doc_id:
+            for cand in [
+                Path(f"data/artifacts/extractions/{doc_id}.json"),
+                Path(f"data/artifacts/extractions/doc_{doc_id}.json"),
+            ]:
+                if cand.exists():
+                    try:
+                        from docagent.document_intelligence.extraction.models import (
+                            DocumentExtractionResult,
+                        )
+
+                        extraction = DocumentExtractionResult.model_validate_json(
+                            cand.read_text(encoding="utf-8")
+                        )
+                        break
+                    except Exception:
+                        pass
+
+        if extraction is None:
+            extraction = self.extraction_service.extract_document(path, document_id=doc_id)
         classification = self.classifier.classify_document(
             pages=extraction.pages,
             document_title=path.name,

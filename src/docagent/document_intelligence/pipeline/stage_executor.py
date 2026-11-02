@@ -99,7 +99,8 @@ class StageExecutor:
         start_time = datetime.now(UTC)
         start_mono = time.monotonic()
         timeout = stage_def.timeout_seconds
-        deadline = start_mono + timeout
+        deadline_mono = start_mono + timeout
+        epoch_deadline = time.time() + timeout
 
         if self.recorder and context.task_id:
             self.recorder.record(
@@ -121,7 +122,7 @@ class StageExecutor:
 
             # Check timeout deadline
             now_mono = time.monotonic()
-            if now_mono >= deadline:
+            if now_mono >= deadline_mono:
                 raise StageTimeoutError(
                     f"Stage '{stage_def.stage_id}' exceeded timeout of {timeout}s",
                     stage_id=stage_def.stage_id,
@@ -135,7 +136,7 @@ class StageExecutor:
                     attempt,
                 )
                 tool_result = self.engine.execute_tool(
-                    stage_def.tool_id, parameters=params, deadline=deadline
+                    stage_def.tool_id, parameters=params, deadline=epoch_deadline
                 )
 
                 if tool_result.success:
