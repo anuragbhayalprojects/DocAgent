@@ -164,6 +164,21 @@ class CapabilityCatalog:
         logger.info("Loaded %d model capability references into catalog", count)
         return count
 
+    def load_skills(self, registry: Any | None = None) -> int:
+        """Load declarative skills via SkillCapabilityAdapter (read-only discovery)."""
+        from docagent.skills.catalog_adapter import SkillCapabilityAdapter
+        from docagent.skills.registry import SkillRegistry
+
+        reg = registry or SkillRegistry(catalog=self, auto_load=True)
+        adapter = SkillCapabilityAdapter(registry=reg)
+        count = 0
+        for desc in adapter.build_descriptors():
+            self.register_descriptor(desc, overwrite=True)
+            self._builtin_ids.add(desc.capability_id)
+            count += 1
+        logger.info("Loaded %d skill capability references into catalog", count)
+        return count
+
     def load_all_builtins(self) -> dict[str, int]:
         """Reflect and load all tools, pipelines, recipes, and model references."""
         return {

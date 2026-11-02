@@ -1,0 +1,91 @@
+skill:
+  skill_id: "financial_document_analysis"
+  name: "Financial Document Analysis Procedure"
+  version: "1.0.0"
+  schema_version: "1.0.0"
+  description: "Ingests a financial document, classifies its structure, and exports an executive report."
+  status: "active"
+  autonomy_level: "level_2"
+
+  applicability:
+    domains:
+      - "financial"
+      - "accounting"
+    document_formats:
+      - "pdf"
+      - "application/pdf"
+    document_types:
+      - "annual_report"
+      - "financial_statement"
+
+  inputs:
+    document_path:
+      type: "string"
+      required: true
+      description: "Path to target financial document file."
+    export_format:
+      type: "string"
+      required: false
+      default: "json"
+      description: "Target deliverable format (json or markdown)."
+      enum:
+        - "json"
+        - "markdown"
+
+  steps:
+    - step_id: "ingest"
+      capability_id: "ingest_document"
+      name: "Ingest Document"
+      description: "Ingest source document into Canonical Document Object representation."
+      parameters:
+        source_path: "${inputs.document_path}"
+      timeout_seconds: 30
+
+    - step_id: "classify"
+      capability_id: "classify_document"
+      name: "Classify Document Structure"
+      description: "Classify document taxonomy and identify section types."
+      depends_on:
+        - "ingest"
+      parameters:
+        file_path: "${inputs.document_path}"
+        document_id: "${steps.ingest.output.document.document_id}"
+      timeout_seconds: 20
+
+    - step_id: "export_deliverable"
+      capability_id: "export_report"
+      name: "Export Deliverable"
+      description: "Export consolidated analysis report deliverable."
+      depends_on:
+        - "classify"
+      parameters:
+        format: "${inputs.export_format}"
+        output_path: "data/artifacts/financial_analysis_${steps.ingest.output.document.document_id}.${inputs.export_format}"
+        overwrite: true
+        options:
+          overwrite: true
+        report_data:
+          title: "Financial Analysis Report"
+          report_id: "rep_${steps.ingest.output.document.document_id}"
+          report_type: "general_summary"
+          template_name: "standard"
+          metadata:
+            title: "Financial Analysis Summary"
+          sections: []
+      timeout_seconds: 20
+
+  outputs:
+    deliverable_path:
+      source: "${steps.export_deliverable.output.output_path}"
+      description: "Path to generated deliverable report."
+    document_id:
+      source: "${steps.ingest.output.document.document_id}"
+      description: "Registered canonical document identifier."
+    document_type:
+      source: "${steps.classify.output.primary_label.document_type}"
+      description: "Classified document taxonomy type."
+
+  verification_requirements:
+    - "Source document ingestion must compute valid SHA-256 hash"
+    - "Classification must yield valid taxonomy type"
+    - "Export deliverable must exist on filesystem"

@@ -93,6 +93,17 @@ class EventTypes:
     BENCHMARK_STARTED = "BENCHMARK_STARTED"
     BENCHMARK_COMPLETED = "BENCHMARK_COMPLETED"
 
+    # Phase 2F: Declarative Skill Engine Telemetry
+    SKILL_LOADED = "SKILL_LOADED"
+    SKILL_VALIDATED = "SKILL_VALIDATED"
+    SKILL_STARTED = "SKILL_STARTED"
+    SKILL_STEP_STARTED = "SKILL_STEP_STARTED"
+    SKILL_STEP_COMPLETED = "SKILL_STEP_COMPLETED"
+    SKILL_STEP_FAILED = "SKILL_STEP_FAILED"
+    SKILL_STEP_SKIPPED = "SKILL_STEP_SKIPPED"
+    SKILL_COMPLETED = "SKILL_COMPLETED"
+    SKILL_FAILED = "SKILL_FAILED"
+
 
 # --- Typed Event Payload Allowlist Models ---
 
@@ -379,6 +390,30 @@ class BenchmarkTelemetryPayload(BaseEventPayload):
     duration_seconds: float | None = None
 
 
+# Phase 2F: Declarative Skill Engine Payload Models
+
+
+class SkillLifecyclePayload(BaseEventPayload):
+    skill_id: str | None = None
+    version: str | None = None
+    execution_id: str | None = None
+    status: str | None = None
+    step_count: int | None = None
+    duration_ms: float | None = None
+    error: str | None = None
+
+
+class SkillStepTelemetryPayload(BaseEventPayload):
+    skill_id: str | None = None
+    step_id: str
+    capability_id: str | None = None
+    status: str | None = None
+    duration_ms: float | None = None
+    error: str | None = None
+    retry_count: int = 0
+    optional: bool = False
+
+
 # Allowlist mapping of EventType to typed payload model
 EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.TASK_CREATED: TaskCreatedPayload,
@@ -446,6 +481,16 @@ EVENT_PAYLOAD_MODELS: dict[str, type[BaseEventPayload]] = {
     EventTypes.EVALUATION_COMPLETED: EvaluationTelemetryPayload,
     EventTypes.BENCHMARK_STARTED: BenchmarkTelemetryPayload,
     EventTypes.BENCHMARK_COMPLETED: BenchmarkTelemetryPayload,
+    # Phase 2F
+    EventTypes.SKILL_LOADED: SkillLifecyclePayload,
+    EventTypes.SKILL_VALIDATED: SkillLifecyclePayload,
+    EventTypes.SKILL_STARTED: SkillLifecyclePayload,
+    EventTypes.SKILL_STEP_STARTED: SkillStepTelemetryPayload,
+    EventTypes.SKILL_STEP_COMPLETED: SkillStepTelemetryPayload,
+    EventTypes.SKILL_STEP_FAILED: SkillStepTelemetryPayload,
+    EventTypes.SKILL_STEP_SKIPPED: SkillStepTelemetryPayload,
+    EventTypes.SKILL_COMPLETED: SkillLifecyclePayload,
+    EventTypes.SKILL_FAILED: SkillLifecyclePayload,
 }
 
 PROHIBITED_KEY_PATTERNS = {
