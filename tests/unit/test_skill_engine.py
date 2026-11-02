@@ -97,7 +97,13 @@ class TestSkillEngine:
                     type="string", required=False, default="a", enum=("a", "b")
                 ),
             },
-            steps=(SkillStep(step_id="s1", capability_id="ingest_document"),),
+            steps=(
+                SkillStep(
+                    step_id="s1",
+                    capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
+                ),
+            ),
         )
 
         # Missing required raises
@@ -250,11 +256,23 @@ class TestSkillEngine:
             version="1.0.0",
             description="Desc",
             steps=(
-                SkillStep(step_id="step1", capability_id="ingest_document"),
                 SkillStep(
-                    step_id="step2", capability_id="classify_document", depends_on=("step1",)
+                    step_id="step1",
+                    capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
                 ),
-                SkillStep(step_id="step3", capability_id="export_report", depends_on=("step2",)),
+                SkillStep(
+                    step_id="step2",
+                    capability_id="classify_document",
+                    depends_on=("step1",),
+                    parameters={"file_path": "data/sample.pdf"},
+                ),
+                SkillStep(
+                    step_id="step3",
+                    capability_id="export_report",
+                    depends_on=("step2",),
+                    parameters={"format": "json", "output_path": "data/artifacts/out.json"},
+                ),
             ),
         )
         registry.register_skill(skill)
@@ -285,17 +303,23 @@ class TestSkillEngine:
             version="1.0.0",
             description="Desc",
             steps=(
-                SkillStep(step_id="mandatory1", capability_id="ingest_document"),
+                SkillStep(
+                    step_id="mandatory1",
+                    capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
+                ),
                 SkillStep(
                     step_id="optional_inspect",
                     capability_id="inspect_pdf",
                     depends_on=("mandatory1",),
                     optional=True,
+                    parameters={"pdf_path": "data/sample.pdf"},
                 ),
                 SkillStep(
                     step_id="mandatory2",
                     capability_id="export_report",
                     depends_on=("mandatory1",),  # Depends only on mandatory1
+                    parameters={"format": "json", "output_path": "data/artifacts/out.json"},
                 ),
             ),
         )
@@ -326,8 +350,9 @@ class TestSkillEngine:
             steps=(
                 SkillStep(
                     step_id="flaky_step",
-                    capability_id="ingest_document",
+                    capability_id="classify_document",
                     max_retries=2,
+                    parameters={"file_path": "data/sample.pdf"},
                 ),
             ),
         )
@@ -353,7 +378,13 @@ class TestSkillEngine:
             version="1.0.0",
             description="Desc",
             enabled=False,
-            steps=(SkillStep(step_id="s1", capability_id="ingest_document"),),
+            steps=(
+                SkillStep(
+                    step_id="s1",
+                    capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
+                ),
+            ),
         )
         registry.register_skill(skill)
 
@@ -370,9 +401,17 @@ class TestSkillEngine:
             version="1.0.0",
             description="Desc",
             steps=(
-                SkillStep(step_id="step_a", capability_id="ingest_document", optional=True),
                 SkillStep(
-                    step_id="step_b", capability_id="classify_document", depends_on=("step_a",)
+                    step_id="step_a",
+                    capability_id="ingest_document",
+                    optional=True,
+                    parameters={"source_path": "data/sample.pdf"},
+                ),
+                SkillStep(
+                    step_id="step_b",
+                    capability_id="classify_document",
+                    depends_on=("step_a",),
+                    parameters={"file_path": "data/sample.pdf"},
                 ),
             ),
         )
@@ -397,12 +436,13 @@ class TestSkillEngine:
                 SkillStep(
                     step_id="step_1",
                     capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
                 ),
                 SkillStep(
                     step_id="step_2",
                     capability_id="classify_document",
                     depends_on=("step_1",),
-                    parameters={"file": "${steps.step_1.output.nonexistent_field}"},
+                    parameters={"file_path": "${steps.step_1.output.nonexistent_field}"},
                 ),
             ),
         )

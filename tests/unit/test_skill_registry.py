@@ -35,7 +35,13 @@ class TestSkillRegistry:
             name="Sample Audit",
             version="1.0.0",
             description="Sample skill for testing registry",
-            steps=(SkillStep(step_id="s1", capability_id="ingest_document"),),
+            steps=(
+                SkillStep(
+                    step_id="s1",
+                    capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
+                ),
+            ),
         )
 
         registry.register_skill(skill)
@@ -55,7 +61,13 @@ class TestSkillRegistry:
             name="Duplicate Test",
             version="1.0.0",
             description="Desc",
-            steps=(SkillStep(step_id="s1", capability_id="ingest_document"),),
+            steps=(
+                SkillStep(
+                    step_id="s1",
+                    capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
+                ),
+            ),
         )
 
         registry.register_skill(skill)
@@ -82,6 +94,8 @@ skill:
   steps:
     - step_id: "ingest"
       capability_id: "ingest_document"
+      parameters:
+        source_path: "data/sample.pdf"
 """
         yaml_file = tmp_path / "test_skill.yaml"
         yaml_file.write_text(yaml_content, encoding="utf-8")
@@ -110,7 +124,13 @@ skill:
             version="1.0.0",
             description="Desc",
             enabled=True,
-            steps=(SkillStep(step_id="s1", capability_id="ingest_document"),),
+            steps=(
+                SkillStep(
+                    step_id="s1",
+                    capability_id="ingest_document",
+                    parameters={"source_path": "data/sample.pdf"},
+                ),
+            ),
         )
         registry.register_skill(skill)
         assert len(registry.list_skills(enabled_only=True)) == 1
