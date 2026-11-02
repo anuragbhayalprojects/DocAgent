@@ -43,6 +43,7 @@ class CapabilityCatalog:
 
     def __init__(self, auto_load_builtins: bool = True) -> None:
         self._descriptors: dict[str, CapabilityDescriptor] = {}
+        self._builtin_ids: set[str] = set()
         self._discovery_engine = ProgressiveDiscoveryEngine(self)
 
         if auto_load_builtins:
@@ -101,8 +102,13 @@ class CapabilityCatalog:
         return len(self.list_descriptors(category))
 
     def clear(self) -> None:
-        """Clear all registered descriptors."""
+        """Clear all registered descriptors and built-in tracking."""
         self._descriptors.clear()
+        self._builtin_ids.clear()
+
+    def is_builtin(self, capability_id: str) -> bool:
+        """Check whether a capability is a protected built-in component."""
+        return capability_id in self._builtin_ids
 
     # -------------------------------------------------------------------------
     # Subsystem Reflection & Builtin Loaders
@@ -114,6 +120,7 @@ class CapabilityCatalog:
         count = 0
         for desc in adapter.build_descriptors():
             self.register_descriptor(desc, overwrite=True)
+            self._builtin_ids.add(desc.capability_id)
             count += 1
         logger.info("Loaded %d tool capabilities into catalog", count)
         return count
@@ -124,6 +131,7 @@ class CapabilityCatalog:
         count = 0
         for desc in adapter.build_descriptors():
             self.register_descriptor(desc, overwrite=True)
+            self._builtin_ids.add(desc.capability_id)
             count += 1
         logger.info("Loaded %d pipeline capabilities into catalog", count)
         return count
@@ -134,6 +142,7 @@ class CapabilityCatalog:
         count = 0
         for desc in adapter.build_descriptors():
             self.register_descriptor(desc, overwrite=True)
+            self._builtin_ids.add(desc.capability_id)
             count += 1
         logger.info("Loaded %d recipe capabilities into catalog", count)
         return count
@@ -144,6 +153,7 @@ class CapabilityCatalog:
         count = 0
         for desc in adapter.build_descriptors():
             self.register_descriptor(desc, overwrite=True)
+            self._builtin_ids.add(desc.capability_id)
             count += 1
         logger.info("Loaded %d model capability references into catalog", count)
         return count
@@ -158,7 +168,7 @@ class CapabilityCatalog:
         }
 
     def load_from_yaml(self, path: Path | str) -> int:
-        """Load external capability descriptors from a YAML file."""
+        """Load external capability descriptors from a YAML file with strict security controls."""
         p = Path(path)
         if not p.exists():
             raise FileNotFoundError(f"Capability configuration file not found: {p}")
@@ -173,15 +183,49 @@ class CapabilityCatalog:
         if isinstance(capabilities_list, dict):
             capabilities_list = list(capabilities_list.values())
 
+        if not isinstance(capabilities_list, list):
+            raise CapabilityValidationError(
+                f"Invalid YAML content in {p}: 'capabilities' must be a list or mapping"
+            )
+
+        seen_ids: set[str] = set()
         count = 0
         for cap_entry in capabilities_list:
-            if isinstance(cap_entry, dict):
-                try:
-                    desc = CapabilityDescriptor.model_validate(cap_entry)
-                    self.register_descriptor(desc, overwrite=True)
-                    count += 1
-                except Exception as e:
-                    raise CapabilityValidationError(f"Malformed descriptor in {p}: {e}") from e
+            if not isinstance(cap_entry, dict):
+                raise CapabilityValidationError(f"Malformed entry in {p}: expected dictionary")
+
+            try:
+                desc = CapabilityDescriptor.model_validate(cap_entry)
+            except Exception as e:
+                raise CapabilityValidationError(f"Malformed descriptor in {p}: {e}") from e
+
+            cid = desc.capability_id
+
+            # 1. Reject duplicate capability IDs defined within the same YAML file
+            if cid in seen_ids:
+                raise DuplicateCapabilityError(
+                    f"Duplicate capability ID '{cid}' defined in YAML file {p}"
+                )
+            seen_ids.add(cid)
+
+            # 2. Prevent custom YAML from overwriting protected built-in capabilities
+            if cid in self._builtin_ids:
+                raise CapabilityValidationError(
+                    f"Security violation: custom YAML in {p} cannot overwrite "
+                    f"protected built-in capability '{cid}'"
+                )
+
+            # 3. Disallow Level 3 privilege declaration in custom declarative YAML
+            if desc.autonomy_level == AutonomyLevel.LEVEL_3:
+                raise CapabilityValidationError(
+                    f"Security violation: custom capability '{cid}' in {p} cannot declare "
+                    f"Autonomy Level 3 (disabled in POC and prohibited from custom elevation)"
+                )
+
+            # 4. Register with overwrite=False
+            self.register_descriptor(desc, overwrite=False)
+            count += 1
+
         return count
 
     # -------------------------------------------------------------------------
@@ -205,10 +249,14 @@ class CapabilityCatalog:
         capability_id: str,
         proposed_parameters: dict[str, Any],
         strict_unknown: bool = False,
+        strict_unsupported: bool = False,
     ) -> ParameterBindingResult:
         """Stage C: Validate proposed parameters against the capability's input schema."""
         return self._discovery_engine.stage_c_bind_parameters(
-            capability_id, proposed_parameters, strict_unknown=strict_unknown
+            capability_id,
+            proposed_parameters,
+            strict_unknown=strict_unknown,
+            strict_unsupported=strict_unsupported,
         )
 
     # -------------------------------------------------------------------------

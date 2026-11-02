@@ -10,6 +10,7 @@ from docagent.capabilities.models import CapabilityCategory, CapabilityDescripto
 from docagent.capabilities.schema_resolver import resolve_json_schema
 from docagent.document_intelligence.tools import register_all_document_tools
 from docagent.tools.base import BaseTool
+from docagent.tools.models import ToolCategory, ToolExecutionMode
 from docagent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -375,6 +376,18 @@ class ToolCapabilityAdapter(BaseCapabilityAdapter):
 
         for meta in self.registry.list_tools(enabled_only=False):
             tool_id = meta.tool_id
+
+            # Exclude prohibited tools (e.g. execute_shell_command) per ADR-0012 & Constitution
+            if meta.execution_mode == ToolExecutionMode.PROHIBITED:
+                continue
+
+            # Exclude non-document tools lacking verified Phase 2 document intelligence contracts
+            if (
+                meta.category != ToolCategory.DOCUMENT_TOOLS
+                or tool_id not in TOOL_SPECIFIC_METADATA
+            ):
+                continue
+
             tool = self.registry.get_tool(tool_id)
 
             extra_meta = TOOL_SPECIFIC_METADATA.get(tool_id, {})

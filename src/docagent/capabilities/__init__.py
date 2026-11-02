@@ -1,7 +1,11 @@
 """Unified Capability Catalog and Discovery Bridge for DocAgent (Phase 2F)."""
 
 from docagent.capabilities.catalog import CapabilityCatalog
-from docagent.capabilities.discovery import CapabilityProvider, ProgressiveDiscoveryEngine
+from docagent.capabilities.discovery import (
+    CapabilityProvider,
+    ProgressiveDiscoveryEngine,
+    calculate_discovery_token_budget,
+)
 from docagent.capabilities.exceptions import (
     CapabilityCatalogError,
     CapabilityNotFoundError,
@@ -20,6 +24,7 @@ from docagent.capabilities.models import (
     ParameterBindingResult,
 )
 from docagent.capabilities.schema_resolver import (
+    UNSUPPORTED_KEYWORDS,
     resolve_json_schema,
     validate_parameters_against_schema,
 )
@@ -41,6 +46,8 @@ __all__ = [
     "ParameterBindingResult",
     "PrerequisiteNotMetError",
     "ProgressiveDiscoveryEngine",
+    "UNSUPPORTED_KEYWORDS",
+    "calculate_discovery_token_budget",
     "resolve_json_schema",
     "validate_parameters_against_schema",
 ]

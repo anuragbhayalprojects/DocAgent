@@ -65,30 +65,73 @@ class TestCapabilityCatalogIntegration:
         tool_descriptors = catalog.list_descriptors(CapabilityCategory.DOCUMENT_TOOL)
         discovered_ids = {d.capability_id for d in tool_descriptors}
 
-        for expected_tool in EXPECTED_16_DOCUMENT_TOOLS:
-            assert expected_tool in discovered_ids, (
-                f"Expected tool '{expected_tool}' missing from catalog"
-            )
+        # Exact reconciliation: exactly the 16 Phase 2 document tools
+        assert len(discovered_ids) == 16, f"Expected exactly 16 tools, found {len(discovered_ids)}"
+        assert discovered_ids == set(EXPECTED_16_DOCUMENT_TOOLS)
+
+        # Prohibited shell command must NEVER be in document tools
+        assert "execute_shell_command" not in discovered_ids
 
     def test_all_4_document_pipelines_discovered(self, catalog: CapabilityCatalog) -> None:
         pipeline_descriptors = catalog.list_descriptors(CapabilityCategory.DOCUMENT_PIPELINE)
         discovered_ids = {d.capability_id for d in pipeline_descriptors}
 
-        assert len(discovered_ids) >= 4
-        for expected_pipe in EXPECTED_4_PIPELINES:
-            assert expected_pipe in discovered_ids, (
-                f"Expected pipeline '{expected_pipe}' missing from catalog"
-            )
+        assert len(discovered_ids) == 4
+        assert discovered_ids == set(EXPECTED_4_PIPELINES)
 
     def test_all_8_task_recipes_discovered(self, catalog: CapabilityCatalog) -> None:
         recipe_descriptors = catalog.list_descriptors(CapabilityCategory.TASK_RECIPE)
         discovered_ids = {d.capability_id for d in recipe_descriptors}
 
-        assert len(discovered_ids) >= 8
-        for expected_recipe in EXPECTED_8_RECIPES:
-            assert expected_recipe in discovered_ids, (
-                f"Expected recipe '{expected_recipe}' missing from catalog"
+        assert len(discovered_ids) == 8
+        assert discovered_ids == set(EXPECTED_8_RECIPES)
+
+    def test_exact_total_inventory_reconciliation(self, catalog: CapabilityCatalog) -> None:
+        """Verify the exact total inventory of 37 capabilities across all categories."""
+        assert catalog.count() == 37
+
+    def test_recipe_autonomy_levels_reconciled(self, catalog: CapabilityCatalog) -> None:
+        """Verify export recipes are Level 2 and analytical recipes are Level 1."""
+        export_recipes = [
+            "export_structured_findings",
+            "compare_documents_structurally",
+            "generate_analytical_report",
+            "generate_extraction_report",
+            "summarise_document",
+        ]
+        for r_id in export_recipes:
+            desc = catalog.get_descriptor(r_id)
+            assert desc is not None
+            assert desc.autonomy_level == AutonomyLevel.LEVEL_2, (
+                f"Recipe '{r_id}' should be Level 2"
             )
+
+        analytical_recipes = [
+            "extract_document_text",
+            "extract_tables_and_values",
+            "identify_type_and_sections",
+        ]
+        for r_id in analytical_recipes:
+            desc = catalog.get_descriptor(r_id)
+            assert desc is not None
+            assert desc.autonomy_level == AutonomyLevel.LEVEL_1, (
+                f"Recipe '{r_id}' should be Level 1"
+            )
+
+    def test_pipeline_constituent_stages_and_tools_reconciled(
+        self, catalog: CapabilityCatalog
+    ) -> None:
+        """Verify pipeline descriptors reflect their stages and tool dependencies."""
+        std_pipe = catalog.get_descriptor("standard_document_pipeline")
+        assert std_pipe is not None
+        assert "ingest_document" in std_pipe.dependencies
+        assert "parse_digital_pdf" in std_pipe.dependencies
+        assert "construct_canonical_document" in std_pipe.dependencies
+
+        analysis_pipe = catalog.get_descriptor("document_analysis_pipeline")
+        assert analysis_pipe is not None
+        assert "export_report" in analysis_pipe.dependencies
+        assert "generate_report" in analysis_pipe.dependencies
 
     def test_model_capabilities_reflected_as_read_only_references(
         self, catalog: CapabilityCatalog

@@ -131,6 +131,28 @@ class CapabilityDescriptor(BaseModel):
             raise ValueError(f"Version '{v}' must begin with semver digits (e.g. '1.0.0')")
         return trimmed
 
+    @field_validator("implementation_reference")
+    @classmethod
+    def validate_implementation_reference(cls, v: str) -> str:
+        trimmed = v.strip()
+        if not trimmed:
+            return ""
+        if ".." in trimmed or trimmed.startswith(("/", "\\")):
+            raise ValueError(
+                f"Security violation: implementation reference '{v}' contains "
+                f"directory traversal or absolute path"
+            )
+        lowered = trimmed.lower()
+        prohibited = ["os.system", "subprocess", "eval", "exec", "__import__", "shutil"]
+        if any(p in lowered for p in prohibited):
+            raise ValueError(
+                f"Security violation: implementation reference '{v}' "
+                f"references prohibited execution module"
+            )
+        if not re.match(r"^[a-zA-Z0-9_./-]+$", trimmed):
+            raise ValueError(f"Implementation reference '{v}' contains invalid characters")
+        return trimmed
+
     @field_validator("metadata")
     @classmethod
     def validate_metadata_security(cls, v: dict[str, Any]) -> dict[str, Any]:
@@ -186,6 +208,14 @@ class CapabilityQuery(BaseModel):
     operations: list[str] = Field(default_factory=list)
     max_autonomy_level: AutonomyLevel = Field(default=AutonomyLevel.LEVEL_2)
     only_enabled: bool = True
+    max_candidates: int | None = Field(
+        default=None, ge=1, description="Maximum number of candidate summaries to return"
+    )
+    token_budget: int | None = Field(
+        default=None,
+        ge=50,
+        description="Maximum estimated token budget for all returned candidates",
+    )
 
 
 class ParameterBindingResult(BaseModel):

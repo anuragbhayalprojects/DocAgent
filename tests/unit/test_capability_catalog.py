@@ -388,6 +388,15 @@ class TestSchemaResolver:
         assert sorted(res["set"]) == [1, 2, 3]
         assert res["tuple"] == [4, 5]
         assert res["none"] is None
+        assert sanitize_json_serializable(None) is None
+
+        # Test non-string required item in schema
+        s_weird_req = {
+            "type": "object",
+            "required": [123, "valid_field"],
+            "properties": {"valid_field": {"type": "string"}},
+        }
+        assert validate_parameters_against_schema({"valid_field": "ok"}, s_weird_req)[0] is True
 
     def test_validate_parameters_non_dict_rejected(self) -> None:
         valid, errors, _, _ = validate_parameters_against_schema("not-a-dict", {})  # type: ignore[arg-type]
@@ -413,6 +422,195 @@ class TestSchemaResolver:
         # Invalid number type
         valid, errors, _, _ = validate_parameters_against_schema({"num": "not_a_num"}, schema)
         assert valid is False
+
+    def test_validate_parameters_enum_constraints(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "format": {"type": "string", "enum": ["pdf", "xlsx", "csv"]},
+            },
+        }
+        valid, errors, _, _ = validate_parameters_against_schema({"format": "xlsx"}, schema)
+        assert valid is True
+
+        valid, errors, _, _ = validate_parameters_against_schema({"format": "exe"}, schema)
+        assert valid is False
+        assert any("not in allowed enum values" in err for err in errors)
+
+    def test_validate_parameters_numeric_boundaries(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "score": {
+                    "type": "number",
+                    "minimum": 0.0,
+                    "maximum": 100.0,
+                    "exclusiveMinimum": -0.01,
+                    "exclusiveMaximum": 100.01,
+                },
+            },
+        }
+        assert validate_parameters_against_schema({"score": 50.0}, schema)[0] is True
+        assert validate_parameters_against_schema({"score": -1.0}, schema)[0] is False
+        assert validate_parameters_against_schema({"score": 105.0}, schema)[0] is False
+
+        # Exclusive boundaries check
+        ex_schema = {
+            "type": "object",
+            "properties": {
+                "val": {"type": "integer", "exclusiveMinimum": 10, "exclusiveMaximum": 20},
+            },
+        }
+        assert validate_parameters_against_schema({"val": 15}, ex_schema)[0] is True
+        assert validate_parameters_against_schema({"val": 10}, ex_schema)[0] is False
+        assert validate_parameters_against_schema({"val": 20}, ex_schema)[0] is False
+
+    def test_validate_parameters_string_and_array_constraints(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "code": {"type": "string", "minLength": 2, "maxLength": 5, "pattern": r"^[A-Z]+$"},
+                "tags": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 3,
+                    "items": {"type": "string"},
+                },
+            },
+        }
+        assert (
+            validate_parameters_against_schema({"code": "ABC", "tags": ["tag1", "tag2"]}, schema)[0]
+            is True
+        )
+        # String length too short
+        assert (
+            validate_parameters_against_schema({"code": "A", "tags": ["tag1"]}, schema)[0] is False
+        )
+        # String pattern mismatch
+        assert (
+            validate_parameters_against_schema({"code": "abc", "tags": ["tag1"]}, schema)[0]
+            is False
+        )
+        # Array empty (minItems 1)
+        assert validate_parameters_against_schema({"code": "ABC", "tags": []}, schema)[0] is False
+        # Array item wrong type
+        assert (
+            validate_parameters_against_schema({"code": "ABC", "tags": [123]}, schema)[0] is False
+        )
+
+    def test_validate_parameters_nested_object_constraints(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "config": {
+                    "type": "object",
+                    "properties": {
+                        "host": {"type": "string"},
+                        "port": {"type": "integer", "minimum": 1, "maximum": 65535},
+                    },
+                    "required": ["host", "port"],
+                },
+            },
+        }
+        assert (
+            validate_parameters_against_schema(
+                {"config": {"host": "localhost", "port": 8080}}, schema
+            )[0]
+            is True
+        )
+        # Missing required in nested object
+        assert (
+            validate_parameters_against_schema({"config": {"host": "localhost"}}, schema)[0]
+            is False
+        )
+        # Invalid nested type
+        assert (
+            validate_parameters_against_schema(
+                {"config": {"host": "localhost", "port": "eighty"}}, schema
+            )[0]
+            is False
+        )
+
+    def test_validate_parameters_nullable_handling(self) -> None:
+        # Non-nullable string
+        schema_strict = {
+            "type": "object",
+            "properties": {"note": {"type": "string"}},
+        }
+        valid, errors, _, _ = validate_parameters_against_schema({"note": None}, schema_strict)
+        assert valid is False
+        assert any("cannot be null" in err for err in errors)
+
+        # Nullable string
+        schema_nullable = {
+            "type": "object",
+            "properties": {"note": {"type": ["string", "null"]}},
+        }
+        assert validate_parameters_against_schema({"note": None}, schema_nullable)[0] is True
+
+    def test_validate_parameters_unsupported_keywords(self) -> None:
+        schema = {
+            "type": "object",
+            "properties": {
+                "field": {"type": "string", "$ref": "#/definitions/SomeType"},
+            },
+        }
+        # Tolerant mode (default) does not fail solely on unrecognized keyword
+        assert validate_parameters_against_schema({"field": "val"}, schema)[0] is True
+
+        # Strict mode flags unsupported validation keyword
+        valid, errors, _, _ = validate_parameters_against_schema(
+            {"field": "val"}, schema, strict_unsupported=True
+        )
+        assert valid is False
+        assert any("unsupported" in err for err in errors)
+
+    def test_schema_resolver_comprehensive_edge_cases(self) -> None:
+        from pydantic import BaseModel as PyBaseModel
+
+        class DummyModel(PyBaseModel):
+            title: str
+            count: int = 1
+
+        # Test BaseModel instance passed to resolve_json_schema
+        inst = DummyModel(title="test")
+        schema1 = resolve_json_schema(inst)
+        assert "title" in schema1["properties"]
+
+        # Test non-Pydantic, non-dict object
+        schema2 = resolve_json_schema(42)
+        assert schema2["type"] == "object"
+
+        # Test simple key-value description dict wrapped as schema
+        schema3 = resolve_json_schema({"query": "Search query text"})
+        assert "query" in schema3["properties"]
+
+        # Test maxLength violation
+        s_len = {"type": "object", "properties": {"s": {"type": "string", "maxLength": 3}}}
+        assert validate_parameters_against_schema({"s": "toolong"}, s_len)[0] is False
+
+        # Test maxItems violation
+        s_arr = {"type": "object", "properties": {"a": {"type": "array", "maxItems": 2}}}
+        assert validate_parameters_against_schema({"a": [1, 2, 3]}, s_arr)[0] is False
+
+        # Test invalid regex pattern in schema
+        s_pat = {"type": "object", "properties": {"p": {"type": "string", "pattern": "["}}}
+        valid, errs, _, _ = validate_parameters_against_schema({"p": "abc"}, s_pat)
+        assert valid is False
+        assert any("Invalid regex pattern" in e for e in errs)
+
+        # Test top-level unsupported keyword with strict_unsupported
+        s_top = {
+            "type": "object",
+            "properties": {},
+            "$schema": "http://json-schema.org/draft-07/schema#",
+        }
+        valid, errs, _, _ = validate_parameters_against_schema({}, s_top, strict_unsupported=True)
+        assert valid is False
+        assert any("unsupported" in e for e in errs)
+
+    def test_validate_parameters_malformed_schemas(self) -> None:
+        assert validate_parameters_against_schema({"k": "v"}, "not-a-dict")[0] is False  # type: ignore[arg-type]
 
 
 class TestCapabilityFiltersExtended:

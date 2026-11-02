@@ -64,6 +64,18 @@ class RecipeCapabilityAdapter(BaseCapabilityAdapter):
                 "additionalProperties": True,
             }
 
+            # Constitution-aligned autonomy classification:
+            # Level 1: In-memory analytical operations (read, parse, extract, structure)
+            # Level 2: Scoped workspace modifications (exporting artifact files to workspace)
+            is_workspace_export = (
+                "export" in recipe.target_stages
+                or "export_result" in recipe.expected_deliverables
+                or "primary_export" in recipe.expected_deliverables
+            )
+            recipe_autonomy = (
+                AutonomyLevel.LEVEL_2 if is_workspace_export else AutonomyLevel.LEVEL_1
+            )
+
             desc = CapabilityDescriptor(
                 capability_id=recipe.recipe_id,
                 name=recipe.name,
@@ -86,7 +98,7 @@ class RecipeCapabilityAdapter(BaseCapabilityAdapter):
                 ],
                 supported_document_types=[],
                 required_permissions=[],
-                autonomy_level=AutonomyLevel.LEVEL_1,
+                autonomy_level=recipe_autonomy,
                 resource_requirements={
                     "pipeline_id": recipe.pipeline_id,
                     "target_stages_count": len(recipe.target_stages),

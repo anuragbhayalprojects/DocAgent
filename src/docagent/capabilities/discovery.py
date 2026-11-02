@@ -35,6 +35,21 @@ class CapabilityProvider(Protocol):
         ...
 
 
+def calculate_discovery_token_budget(
+    model_context_window: int,
+    reserved_for_prompt: int = 2048,
+    reserved_for_history: int = 2048,
+    reserved_for_completion: int = 1024,
+) -> int:
+    """Derive safe Stage A candidate discovery token budget from model specifications.
+
+    Ensures context budgeting is derived from model capabilities rather than hardcoded limits.
+    """
+    reserved_total = reserved_for_prompt + reserved_for_history + reserved_for_completion
+    available = model_context_window - reserved_total
+    return max(200, available)
+
+
 class ProgressiveDiscoveryEngine:
     """Implements 3-stage progressive capability discovery for Agent Core planning.
 
@@ -64,8 +79,26 @@ class ProgressiveDiscoveryEngine:
                 cand = CapabilityFilter.to_candidate(desc, reason, score)
                 candidates.append(cand)
 
-        # Sort candidates by relevance score descending, then by name
+        # Sort candidates by relevance score descending, then by name for stable ordering
         candidates.sort(key=lambda c: (-c.relevance_score, c.name))
+
+        # Enforce configurable token budget if requested
+        if query.token_budget is not None:
+            budget_limited: list[CapabilityCandidate] = []
+            used_tokens = 0.0
+            for cand in candidates:
+                cand_json = cand.model_dump_json()
+                cand_tokens = len(cand_json) / 4.0
+                if used_tokens + cand_tokens > query.token_budget and budget_limited:
+                    break
+                budget_limited.append(cand)
+                used_tokens += cand_tokens
+            candidates = budget_limited
+
+        # Enforce max candidates cap if requested
+        if query.max_candidates is not None:
+            candidates = candidates[: query.max_candidates]
+
         return candidates
 
     def stage_b_resolve_schemas(
@@ -93,6 +126,7 @@ class ProgressiveDiscoveryEngine:
         capability_id: str,
         proposed_parameters: dict[str, Any],
         strict_unknown: bool = False,
+        strict_unsupported: bool = False,
     ) -> ParameterBindingResult:
         """Stage C: Validate proposed execution parameters against the capability's input schema.
 
@@ -104,7 +138,10 @@ class ProgressiveDiscoveryEngine:
 
         schema = desc.input_schema or {}
         is_valid, errors, missing, unknown = validate_parameters_against_schema(
-            proposed_parameters, schema, strict_unknown=strict_unknown
+            proposed_parameters,
+            schema,
+            strict_unknown=strict_unknown,
+            strict_unsupported=strict_unsupported,
         )
 
         return ParameterBindingResult(
