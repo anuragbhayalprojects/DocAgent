@@ -13,6 +13,7 @@ Covers:
 from __future__ import annotations
 
 from typing import Any
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -352,3 +353,113 @@ def test_pipeline_execution_partial_completion_on_optional_failure(
     assert exec_res.stages[2].status == StageStatus.COMPLETED
     assert len(exec_res.errors) == 1
     assert "Simulated failure" in exec_res.errors[0]
+
+
+def test_pipeline_checkpoint_persistence_and_crash_resumption(tmp_path: Any) -> None:
+    """Verify stage checkpoints serialize outputs and resume stages (Finding 2E-04)."""
+    from datetime import UTC, datetime
+
+    from docagent.document_intelligence.ingestion.models import DocumentRecord, DocumentStatus
+    from docagent.persistence.sqlite_repository import SQLiteTaskRepository
+
+    db_path = tmp_path / "resume_test.db"
+    repo = SQLiteTaskRepository(str(db_path))
+
+    # Pre-register document so foreign key constraints pass
+    doc_id = "doc_resume_test_001"
+    doc_rec = DocumentRecord(
+        document_id=doc_id,
+        file_hash="hash_resume_123",
+        original_filename="resume_doc.pdf",
+        file_size_bytes=2048,
+        mime_type="application/pdf",
+        detected_format="pdf",
+        storage_path="data/raw/resume_doc.pdf",
+        status=DocumentStatus.INGESTED,
+        created_at=datetime.now(UTC).isoformat(),
+        updated_at=datetime.now(UTC).isoformat(),
+    )
+    repo.save_document(doc_rec)
+
+    # Tool registry with two mock tools
+    registry = ToolRegistry()
+    t1 = MockSimpleTool("tool_stage_1", output_data={"extracted_data": "val_1"})
+    t2 = MockSimpleTool("tool_stage_2", output_data={"final_data": "val_2"})
+    registry.register(t1)
+    registry.register(t2)
+    engine = ToolExecutionEngine(registry)
+
+    stages = [
+        PipelineStageDefinition(
+            stage_id="stage_1",
+            name="Stage 1",
+            stage_category=StageCategory.INGESTION,
+            tool_id="tool_stage_1",
+            output_keys=["extracted_data"],
+            optional=False,
+        ),
+        PipelineStageDefinition(
+            stage_id="stage_2",
+            name="Stage 2",
+            stage_category=StageCategory.REPORTING,
+            tool_id="tool_stage_2",
+            required_inputs=["extracted_data"],
+            output_keys=["final_data"],
+            dependencies=["stage_1"],
+            optional=False,
+        ),
+    ]
+
+    p_def = PipelineDefinition(
+        pipeline_id="resume_test_pipeline",
+        version="1.0.0",
+        name="Resume Test Pipeline",
+        description="Testing checkpoint resumption",
+        stages=stages,
+    )
+
+    # Run 1: execute stage 1 only
+    p_def_stage1 = p_def.model_copy(update={"stages": [stages[0]]})
+    executor_1 = StageExecutor(engine)
+    pipeline_1 = DocumentIntelligencePipeline(p_def_stage1, executor_1, repository=repo)
+
+    ctx_1 = PipelineContext(
+        execution_id="exec_run_1",
+        initial_inputs={"source_path": "data/raw/resume_doc.pdf", "document_id": doc_id},
+    )
+    exec_res_1 = pipeline_1.execute(ctx_1)
+    assert exec_res_1.status == PipelineStatus.COMPLETED
+
+    # Verify stage 1 was checkpointed with serialized output
+    job_1 = repo.get_document_job("job_exec_run_1_stage_1")
+    assert job_1 is not None
+    assert job_1.status == "COMPLETED"
+    assert job_1.result_json is not None
+    assert "extracted_data" in job_1.result_json
+
+    # Reset call count on tool 1 to verify it does NOT execute again
+    t1_mock = MockSimpleTool("tool_stage_1", output_data={"extracted_data": "val_1"})
+    t1_mock.execute = MagicMock(return_value={"extracted_data": "val_1"})  # type: ignore[method-assign]
+    registry_resumed = ToolRegistry()
+    registry_resumed.register(t1_mock)
+    registry_resumed.register(t2)
+    engine_resumed = ToolExecutionEngine(registry_resumed)
+
+    # Run 2: resume full pipeline for the same document
+    executor_2 = StageExecutor(engine_resumed)
+    pipeline_2 = DocumentIntelligencePipeline(p_def, executor_2, repository=repo)
+
+    ctx_2 = PipelineContext(
+        execution_id="exec_run_2",
+        initial_inputs={"source_path": "data/raw/resume_doc.pdf", "document_id": doc_id},
+    )
+    exec_res_2 = pipeline_2.execute(ctx_2, resume=True)
+
+    # Verify pipeline completed successfully
+    assert exec_res_2.status == PipelineStatus.COMPLETED
+    assert len(exec_res_2.stages) == 2
+    # Verify stage 1 tool was skipped and not called
+    t1_mock.execute.assert_not_called()
+    # Verify stage 2 successfully read the restored extracted_data
+    assert ctx_2.get("extracted_data") == "val_1"
+    assert ctx_2.get("final_data") == "val_2"

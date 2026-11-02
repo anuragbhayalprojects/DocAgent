@@ -236,9 +236,43 @@ class TableExtractionScorer(BaseScorer):
                 if hasattr(t, "rows"):
                     res.append({"headers": getattr(t, "headers", []), "rows": t.rows})
                 elif hasattr(t, "cells"):
-                    # Table from CDO
-                    headers = getattr(t, "headers", [])
-                    res.append({"headers": headers, "rows": []})
+                    # Reconstruct table grid from CDOTable or ExtractedTable cells
+                    headers = list(getattr(t, "headers", []))
+                    cells = getattr(t, "cells", [])
+                    if cells:
+                        row_dict: dict[int, dict[int, str]] = {}
+                        row_is_header: dict[int, bool] = {}
+                        for c in cells:
+                            is_dict = isinstance(c, dict)
+                            r_idx = c.get("row_index", 0) if is_dict else getattr(c, "row_index", 0)
+                            c_idx = c.get("col_index", 0) if is_dict else getattr(c, "col_index", 0)
+                            txt = c.get("text", "") if is_dict else getattr(c, "text", "")
+                            is_hdr = (
+                                c.get("is_header", False)
+                                if is_dict
+                                else getattr(c, "is_header", False)
+                            )
+                            row_dict.setdefault(r_idx, {})[c_idx] = str(txt)
+                            if r_idx not in row_is_header:
+                                row_is_header[r_idx] = is_hdr
+                            else:
+                                row_is_header[r_idx] = row_is_header[r_idx] and is_hdr
+
+                        sorted_row_indices = sorted(row_dict.keys())
+                        reconstructed_rows: list[list[str]] = []
+                        for r_idx in sorted_row_indices:
+                            cols = row_dict[r_idx]
+                            max_c = max(cols.keys()) if cols else -1
+                            row_cells = [cols.get(ci, "") for ci in range(max_c + 1)]
+                            if row_is_header.get(r_idx, False) and len(sorted_row_indices) > 1:
+                                if not headers:
+                                    headers = row_cells
+                            else:
+                                reconstructed_rows.append(row_cells)
+
+                        res.append({"headers": headers, "rows": reconstructed_rows})
+                    else:
+                        res.append({"headers": headers, "rows": []})
             return res
         return []
 
@@ -286,16 +320,31 @@ class StructuredValueScorer(BaseScorer):
         ]
 
     def _extract_values(self, candidate: Any) -> list[dict[str, Any]]:
-        if isinstance(candidate, dict) and "values" in candidate:
-            raw_vals = candidate["values"]
-            return [v for v in raw_vals if isinstance(v, dict)]
+        if isinstance(candidate, dict):
+            if "values" in candidate and isinstance(candidate["values"], list):
+                return [v for v in candidate["values"] if isinstance(v, dict)]
+            if "extracted_values" in candidate and isinstance(candidate["extracted_values"], list):
+                return [v for v in candidate["extracted_values"] if isinstance(v, dict)]
+            return []
         if hasattr(candidate, "values"):
             res = []
-            for v in candidate.values:
-                if hasattr(v, "model_dump"):
-                    res.append(v.model_dump())
-                elif isinstance(v, dict):
-                    res.append(v)
+            vals = candidate.values
+            if isinstance(vals, (list, tuple)):
+                for v in vals:
+                    if hasattr(v, "model_dump"):
+                        res.append(v.model_dump())
+                    elif isinstance(v, dict):
+                        res.append(v)
+            return res
+        if hasattr(candidate, "extracted_values"):
+            res = []
+            vals = candidate.extracted_values
+            if isinstance(vals, (list, tuple)):
+                for v in vals:
+                    if hasattr(v, "model_dump"):
+                        res.append(v.model_dump())
+                    elif isinstance(v, dict):
+                        res.append(v)
             return res
         return []
 
@@ -342,21 +391,52 @@ class EvidenceIntegrityScorer(BaseScorer):
         ]
 
     def _extract_evidence_refs(self, candidate: Any) -> list[str]:
-        refs = []
+        refs: list[str] = []
         if isinstance(candidate, dict):
             if "evidence_refs" in candidate:
-                return [str(r) for r in candidate["evidence_refs"]]
+                refs.extend(str(r) for r in candidate["evidence_refs"])
             if "citations" in candidate:
                 for c in candidate["citations"]:
                     if isinstance(c, dict) and "evidence_ref" in c:
                         refs.append(str(c["evidence_ref"]))
-        if hasattr(candidate, "citations"):
-            for c in candidate.citations:
-                ref = getattr(c, "evidence_ref", None)
-                if ref:
-                    refs.append(str(ref))
-        if hasattr(candidate, "evidence_refs"):
-            refs.extend([str(r) for r in candidate.evidence_refs])
+            for key in ("tables", "values", "entities", "figures"):
+                if key in candidate and isinstance(candidate[key], list):
+                    for item in candidate[key]:
+                        if isinstance(item, dict) and item.get("evidence_ref"):
+                            refs.append(str(item["evidence_ref"]))
+            if "structure" in candidate and isinstance(candidate["structure"], dict):
+                st = candidate["structure"]
+                for subkey in ("sections", "headings", "clauses"):
+                    if subkey in st and isinstance(st[subkey], list):
+                        for el in st[subkey]:
+                            if isinstance(el, dict) and el.get("evidence_ref"):
+                                refs.append(str(el["evidence_ref"]))
+        else:
+            if hasattr(candidate, "citations"):
+                for c in candidate.citations:
+                    ref = getattr(c, "evidence_ref", None)
+                    if ref:
+                        refs.append(str(ref))
+            if hasattr(candidate, "evidence_refs"):
+                refs.extend([str(r) for r in candidate.evidence_refs])
+            for attr in ("tables", "values", "extracted_values", "entities", "figures"):
+                if hasattr(candidate, attr):
+                    val = getattr(candidate, attr)
+                    if isinstance(val, (list, tuple)):
+                        for item in val:
+                            ref = getattr(item, "evidence_ref", None)
+                            if ref:
+                                refs.append(str(ref))
+            if hasattr(candidate, "structure") and candidate.structure is not None:
+                st = candidate.structure
+                for sub_attr in ("sections", "headings", "clauses"):
+                    if hasattr(st, sub_attr):
+                        val = getattr(st, sub_attr)
+                        if isinstance(val, (list, tuple)):
+                            for el in val:
+                                ref = getattr(el, "evidence_ref", None)
+                                if ref:
+                                    refs.append(str(ref))
         return refs
 
 

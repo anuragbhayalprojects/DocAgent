@@ -38,7 +38,6 @@ from docagent.evaluation.scorers import (
 )
 from docagent.evaluation.tracking import RunTracker
 
-
 # -----------------------------------------------------------------------------
 # Metric Calculations Tests
 # -----------------------------------------------------------------------------

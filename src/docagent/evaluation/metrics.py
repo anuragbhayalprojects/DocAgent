@@ -151,14 +151,19 @@ def calculate_table_cell_accuracy(
     ref_rows: list[list[Any]],
     hyp_rows: list[list[Any]],
 ) -> float:
-    """Measure exact and numeric-normalized matching accuracy across tabular cells."""
+    """Measure exact and numeric-normalized matching accuracy across tabular cells.
+
+    Penalizes both missed reference cells and spurious/hallucinated candidate cells.
+    """
     if not ref_rows and not hyp_rows:
         return 1.0
     if not ref_rows or not hyp_rows:
         return 0.0
 
-    total_cells = sum(len(r) for r in ref_rows)
-    if total_cells == 0:
+    total_ref_cells = sum(len(r) for r in ref_rows)
+    total_hyp_cells = sum(len(r) for r in hyp_rows)
+    denominator = max(total_ref_cells, total_hyp_cells)
+    if denominator == 0:
         return 1.0
 
     matched = 0
@@ -171,7 +176,7 @@ def calculate_table_cell_accuracy(
             if _cells_match(val_r, val_h):
                 matched += 1
 
-    return matched / total_cells
+    return matched / denominator
 
 
 def _cells_match(val1: Any, val2: Any) -> bool:
@@ -189,6 +194,17 @@ def _cells_match(val1: Any, val2: Any) -> bool:
         return math.isclose(n1, n2, rel_tol=1e-4, abs_tol=1e-4)
     except ValueError:
         return False
+
+
+def _raw_texts_match(s1: str, s2: str) -> bool:
+    """Compare raw extracted text using normalized token sequences."""
+    if not s1 or not s2:
+        return False
+    tokens1 = re.findall(r"\w+", s1.lower())
+    tokens2 = re.findall(r"\w+", s2.lower())
+    if not tokens1 or not tokens2:
+        return s1.strip().lower() == s2.strip().lower()
+    return tokens1 == tokens2
 
 
 def calculate_structured_value_accuracy(
@@ -229,7 +245,7 @@ def calculate_structured_value_accuracy(
                         break
                 except (ValueError, TypeError):
                     pass
-            elif r_raw and h_raw and (r_raw in h_raw or h_raw in r_raw):
+            elif r_raw and h_raw and _raw_texts_match(r_raw, h_raw):
                 matched_count += 1
                 matched_hyp_indices.add(idx)
                 break

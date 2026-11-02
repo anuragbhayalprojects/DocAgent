@@ -21,7 +21,7 @@ from docagent.tools.isolation.runner import SubprocessRunner
 
 
 @pytest.fixture
-def raw_test_pdf() -> Generator[Path, None, None]:
+def raw_test_pdf() -> Generator[Path]:
     """Fixture providing a valid digital test PDF in data/raw within workspace boundary."""
     raw_dir = Path("data/raw")
     raw_dir.mkdir(parents=True, exist_ok=True)

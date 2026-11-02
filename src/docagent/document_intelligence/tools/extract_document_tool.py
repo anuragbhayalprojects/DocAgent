@@ -20,6 +20,10 @@ class ExtractDocumentInput(BaseModel):
     document_id: str | None = Field(default=None, description="Optional unique document identifier")
     start_page: int | None = Field(default=None, description="Optional starting page (1-based)")
     end_page: int | None = Field(default=None, description="Optional ending page (1-based)")
+    ocr_strategy: str | None = Field(
+        default=None,
+        description="Optional OCR routing strategy: native_first, ocr_first, hybrid, auto",
+    )
     db_path: str | None = Field(default=None, description="Optional database path for persistence")
 
 
@@ -69,6 +73,7 @@ class ExtractDocumentTool(BaseTool):
             file_path=path,
             document_id=doc_id,
             page_range=page_range,
+            ocr_strategy=parameters.get("ocr_strategy"),
         )
 
         return {

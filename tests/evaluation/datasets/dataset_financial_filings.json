@@ -101,6 +101,115 @@
           "opinion_type": "unmodified"
         }
       }
+    },
+    {
+      "entry_id": "doc_scanned_001",
+      "filename": "scanned_balance_sheet_fy25.pdf",
+      "file_path": "files/scanned_balance_sheet_fy25.pdf",
+      "file_hash": "",
+      "category": "financial",
+      "modality": "scanned",
+      "description": "Scanned balance sheet with rasterized financial tables and Indian numeral formatting.",
+      "license": "Synthetic Benchmark Reference",
+      "limitations": ["Synthetic data; no real PII"],
+      "ground_truth": {
+        "document_id": "doc_scanned_001",
+        "page_count": 1,
+        "modality": "scanned",
+        "primary_classification": "financial.balance_sheet",
+        "secondary_classifications": ["corporate.filing"],
+        "full_text": "Balance Sheet as at 31st March 2025. Total Assets stood at ₹ 45,67,890.00 while Current Liabilities were ₹ 12,34,000.00.",
+        "sections": ["Assets", "Liabilities & Equity"],
+        "tables": [
+          {
+            "table_id": "tbl_bs_01",
+            "page_number": 1,
+            "headers": ["Particulars", "31-Mar-2025 (INR)", "31-Mar-2024 (INR)"],
+            "rows": [
+              ["Total Non-Current Assets", "25,00,000.00", "20,00,000.00"],
+              ["Total Current Assets", "20,67,890.00", "18,50,000.00"],
+              ["Total Current Liabilities", "12,34,000.00", "11,00,000.00"]
+            ]
+          }
+        ],
+        "entities": [
+          {
+            "name": "Apex Manufacturing Ltd",
+            "entity_type": "organization",
+            "page_number": 1
+          }
+        ],
+        "values": [
+          {
+            "raw_text": "₹ 45,67,890.00",
+            "normalized_value": 4567890.0,
+            "currency": "INR",
+            "page_number": 1
+          },
+          {
+            "raw_text": "₹ 12,34,000.00",
+            "normalized_value": 1234000.0,
+            "currency": "INR",
+            "page_number": 1
+          }
+        ],
+        "evidence_refs": ["page:1#tbl_bs_01", "page:1#assets_01"],
+        "metadata": {
+          "fiscal_year": "FY25",
+          "jurisdiction": "IN"
+        }
+      }
+    },
+    {
+      "entry_id": "doc_mixed_001",
+      "filename": "mixed_quarterly_filing_q3.pdf",
+      "file_path": "files/mixed_quarterly_filing_q3.pdf",
+      "file_hash": "",
+      "category": "financial",
+      "modality": "mixed",
+      "description": "Mixed modality document with digital commentary and scanned cash flow schedule.",
+      "license": "Synthetic Benchmark Reference",
+      "limitations": ["Synthetic data; no real PII"],
+      "ground_truth": {
+        "document_id": "doc_mixed_001",
+        "page_count": 2,
+        "modality": "mixed",
+        "primary_classification": "financial.quarterly_filing",
+        "secondary_classifications": [],
+        "full_text": "Quarterly Financial Results Q3 FY25. Operating Cash Flow generated was ₹ 8,90,123.00. Capital expenditure amounted to ₹ 2,50,000.00.",
+        "sections": ["Management Discussion", "Cash Flow Statement"],
+        "tables": [
+          {
+            "table_id": "tbl_cf_01",
+            "page_number": 2,
+            "headers": ["Cash Flow Activity", "Q3 FY25 (INR)"],
+            "rows": [
+              ["Operating Activities", "8,90,123.00"],
+              ["Investing Activities", "-2,50,000.00"]
+            ]
+          }
+        ],
+        "entities": [
+          {
+            "name": "Crestline Technologies Ltd",
+            "entity_type": "organization",
+            "page_number": 1
+          }
+        ],
+        "values": [
+          {
+            "raw_text": "₹ 8,90,123.00",
+            "normalized_value": 890123.0,
+            "currency": "INR",
+            "page_number": 1
+          }
+        ],
+        "evidence_refs": ["page:2#tbl_cf_01"],
+        "metadata": {
+          "fiscal_year": "FY25",
+          "quarter": "Q3"
+        }
+      }
     }
   ]
 }

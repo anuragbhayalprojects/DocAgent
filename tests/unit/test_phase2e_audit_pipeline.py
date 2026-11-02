@@ -50,6 +50,7 @@ from docagent.document_intelligence.pipeline.exceptions import (
 from docagent.document_intelligence.pipeline.factory import PipelineFactory
 from docagent.document_intelligence.pipeline.models import (
     PipelineDefinition,
+    PipelineExecution,
     PipelineStageDefinition,
     PipelineStatus,
     StageCategory,
@@ -207,15 +208,15 @@ def test_audit_dag_duplicate_stage_ids() -> None:
     assert any("Duplicate stage_id 'stage_x'" in err for err in result["errors"])
 
 
-def test_audit_dag_missing_tool_warning_limitation() -> None:
-    """Document that PipelineValidator only warns, rather than failing, on non-existent tools."""
+def test_audit_dag_missing_tool_error_enforcement() -> None:
+    """Verify PipelineValidator treats missing tools as errors (Remediated Finding 2E-03)."""
     tool_registry = register_all_document_tools()
     validator = PipelineValidator(tool_registry=tool_registry)
     pipeline = PipelineDefinition(
         pipeline_id="unknown_tool_pipeline",
         version="1.0.0",
         name="Unknown Tool Pipeline",
-        description="Testing unknown tool warning",
+        description="Testing unknown tool error enforcement",
         stages=[
             PipelineStageDefinition(
                 stage_id="stage_a",
@@ -226,9 +227,9 @@ def test_audit_dag_missing_tool_warning_limitation() -> None:
         ],
     )
     result = validator.validate(pipeline, raise_on_error=False)
-    # Finding 2E-03: tool missing in registry is only in warnings, not errors
-    assert any("not found in registry" in w for w in result["warnings"])
-    assert result["valid"] is True  # Allowed through despite invalid tool!
+    # Remediated Finding 2E-03: tool missing in registry is recorded in errors
+    assert any("not found in registry" in err for err in result["errors"])
+    assert result["valid"] is False
 
 
 # =============================================================================
@@ -353,19 +354,20 @@ def test_audit_persistence_checkpoint_empty_result_limitation(tmp_path: Path) ->
     assert job is not None
     assert job.stage == "ingest"
     assert job.status == "COMPLETED"
-    # Finding 2E-04: result_json is hardcoded to empty string
-    assert job.result_json == ""
+    # Remediated Finding 2E-04: result_json serializes stage outputs into repository
+    assert job.result_json is not None
+    assert "doc_audit_100" in job.result_json
 
 
-def test_audit_service_restart_loses_execution_status(tmp_path: Path) -> None:
-    """Verify restarting PipelineAPIService loses in-memory execution history (Finding 2E-04)."""
+def test_audit_service_restart_reloads_persisted_execution_status(tmp_path: Path) -> None:
+    """Verify restarting PipelineAPIService reloads persisted history (Finding 2E-04)."""
     db_file = tmp_path / "audit_restart.db"
     repo = SQLiteTaskRepository(str(db_file))
+    exec_dir = tmp_path / "executions"
 
-    service_instance_1 = PipelineAPIService(repository=repo)
-    # Manually populate execution history
+    service_instance_1 = PipelineAPIService(repository=repo, executions_dir=exec_dir)
     exec_id = "exec_audit_restart_test"
-    service_instance_1._execution_history[exec_id] = MagicMock(
+    execution_record = PipelineExecution(
         execution_id=exec_id,
         pipeline_id="standard_document_pipeline",
         pipeline_version="1.0.0",
@@ -377,14 +379,21 @@ def test_audit_service_restart_loses_execution_status(tmp_path: Path) -> None:
         errors=[],
         warnings=[],
     )
+    service_instance_1._persist_execution(execution_record)
+    service_instance_1._execution_history[exec_id] = execution_record
 
-    # First instance finds it in-memory
+    # First instance finds it
     assert service_instance_1.get_execution_status(exec_id).execution_id == exec_id
 
-    # Simulated server restart creates fresh service with the same persistent DB
-    service_instance_2 = PipelineAPIService(repository=repo)
-    with pytest.raises(KeyError, match=f"Execution ID '{exec_id}' not found"):
-        service_instance_2.get_execution_status(exec_id)
+    # Simulated server restart creates fresh service with the same executions directory
+    service_instance_2 = PipelineAPIService(repository=repo, executions_dir=exec_dir)
+    status_resp = service_instance_2.get_execution_status(exec_id)
+    assert status_resp.execution_id == exec_id
+    assert status_resp.status == "COMPLETED"
+
+    # Missing ID raises KeyError
+    with pytest.raises(KeyError, match="Execution ID 'non_existent' not found"):
+        service_instance_2.get_execution_status("non_existent")
 
 
 # =============================================================================
@@ -450,32 +459,33 @@ def test_audit_metric_cer_wer_edge_cases() -> None:
     assert wer_score == pytest.approx(2 / 3)
 
 
-def test_audit_metric_table_cell_accuracy_hallucinated_rows_vulnerability() -> None:
-    """Demonstrate table cell accuracy ignores extra hallucinated rows (Finding 2E-07)."""
+def test_audit_metric_table_cell_accuracy_penalizes_hallucinated_rows() -> None:
+    """Verify table cell accuracy penalizes extra hallucinated rows (Remediated Finding 2E-07)."""
     ref_rows = [["Revenue", "1000"], ["Profit", "200"]]
-    # Hypothesis contains correct rows PLUS 10 hallucinated extra rows
+    # Hypothesis contains correct rows PLUS 10 hallucinated rows (24 vs 4 ref cells)
     hyp_rows = [["Revenue", "1000"], ["Profit", "200"]] + [
         ["SPURIOUS_ROW", "SPURIOUS_VAL"] for _ in range(10)
     ]
 
-    # Finding 2E-07: The metric returns 1.0 despite 10 spurious hallucinated rows
+    # Remediated Finding 2E-07: The metric strongly penalizes spurious hallucinated rows
     acc = calculate_table_cell_accuracy(ref_rows, hyp_rows)
-    assert acc == 1.0
+    assert acc == pytest.approx(4 / 24)
+    assert acc < 0.20
 
 
-def test_audit_metric_structured_value_substring_vulnerability() -> None:
-    """Demonstrate substring matching in calculate_structured_value_accuracy (Finding 2E-07)."""
-    # A short token like 'in' or 'a' matches any string containing that substring
+def test_audit_metric_structured_value_substring_prevention() -> None:
+    """Verify substring matching false positives are prevented (Remediated Finding 2E-07)."""
+    # A short token like 'in' should NOT match 'Audit Horizons Limited Financial Statement'
     ref_values = [{"raw_text": "in", "normalized_value": None}]
     hyp_values = [
         {"raw_text": "Audit Horizons Limited Financial Statement", "normalized_value": None}
     ]
 
     prec, rec, f1 = calculate_structured_value_accuracy(ref_values, hyp_values)
-    # Finding 2E-07: False positive match because 'in' is in 'Financial'
-    assert prec == 1.0
-    assert rec == 1.0
-    assert f1 == 1.0
+    # Remediated Finding 2E-07: False positive match is prevented
+    assert prec == 0.0
+    assert rec == 0.0
+    assert f1 == 0.0
 
 
 def test_audit_table_extraction_scorer_cdo_cells_reconstruction_bug() -> None:
@@ -571,12 +581,12 @@ def test_audit_table_extraction_scorer_cdo_cells_reconstruction_bug() -> None:
     cell_result = next(r for r in results if r.metric_name == "table_cell_accuracy")
 
     assert det_result.score == 1.0  # Detected 1/1 table
-    # Finding 2E-05: Cell accuracy is 0.0 because scorer fails to build rows from cells
-    assert cell_result.score == 0.0
+    # Remediated Finding 2E-05: Cell accuracy is 1.0 because scorer reconstructs rows from cells
+    assert cell_result.score == 1.0
 
 
-def test_audit_evidence_integrity_scorer_cdo_limitation() -> None:
-    """Verify EvidenceIntegrityScorer returns 0.0 for CDOs with nested citations (Finding 2E-06)."""
+def test_audit_evidence_integrity_scorer_cdo_support() -> None:
+    """Verify EvidenceIntegrityScorer extracts citations from CDO tables (Finding 2E-06)."""
     entry = DatasetEntry(
         entry_id="test_ev_entry",
         filename="test.pdf",
@@ -590,6 +600,18 @@ def test_audit_evidence_integrity_scorer_cdo_limitation() -> None:
             full_text="text",
             evidence_refs=["page:1#tbl_1"],
         ),
+    )
+
+    cdo_table = CDOTable(
+        table_id="tbl_1",
+        page_number=1,
+        bbox=BoundingBox(l=0, b=0, r=100, t=100),
+        row_count=1,
+        col_count=1,
+        headers=["Col1"],
+        cells=[TableCell(cell_id="c0", row_index=0, col_index=0, text="Val")],
+        evidence_ref="page:1#tbl_1",
+        validation_status=ValidationStatus.VALID,
     )
 
     cdo = CanonicalDocumentObject(
@@ -613,13 +635,14 @@ def test_audit_evidence_integrity_scorer_cdo_limitation() -> None:
                 "evidence": [],
             }
         ),
+        tables=[cdo_table],
     )
 
     scorer = EvidenceIntegrityScorer()
     results = scorer.score(entry, cdo)
     assert len(results) == 1
-    # Finding 2E-06: Scorer checks only candidate.evidence_refs or candidate.citations
-    assert results[0].score == 0.0
+    # Remediated Finding 2E-06: Scorer correctly extracts nested citations from CDO tables
+    assert results[0].score == 1.0
 
 
 # =============================================================================
@@ -662,25 +685,24 @@ def test_audit_macos_ru_maxrss_accuracy() -> None:
 # =============================================================================
 
 
-def test_audit_pipeline_api_service_default_runner_vulnerability() -> None:
-    """Demonstrate PipelineAPIService default engine fails on isolated tools (Finding 2E-01)."""
+def test_audit_pipeline_api_service_default_runner_subprocess_support() -> None:
+    """Verify PipelineAPIService runs isolated tools via SubprocessRunner (Finding 2E-01)."""
     raw_dir = Path("data/raw")
     raw_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = raw_dir / "audit_api_default_test.pdf"
-    create_minimal_digital_pdf(pdf_path, text="Testing default runner failure")
+    create_minimal_digital_pdf(pdf_path, text="Testing default runner with subprocess isolation")
 
     try:
-        # Default service uses ToolExecutionEngine(self.tool_registry) without SubprocessRunner
+        # Default service now automatically configures SubprocessRunner
         service = PipelineAPIService()
         req = SubmitPipelineRequest(
             source_path=str(pdf_path),
             pipeline_id="standard_document_pipeline",
         )
-        # Finding 2E-01: Fails immediately with FAILED status due to missing SubprocessRunner
+        # Remediated Finding 2E-01: Execution succeeds with COMPLETED status
         resp = service.submit_pipeline_execution(req)
-        assert resp.status == "FAILED"
-        assert len(resp.errors) > 0
-        assert "requires subprocess isolation" in resp.errors[0]
+        assert resp.status == "COMPLETED"
+        assert len(resp.errors) == 0
     finally:
         if pdf_path.exists():
             pdf_path.unlink()
@@ -793,8 +815,8 @@ def test_audit_scenario_1_digital_pdf_end_to_end() -> None:
             pdf_path.unlink()
 
 
-def test_audit_scenario_2_scanned_pdf_tool_id_failure() -> None:
-    """Scenario 2: Scanned PDF pipeline reproduces tool_id failure on build_cdo (Finding 2E-02)."""
+def test_audit_scenario_2_scanned_pdf_success() -> None:
+    """Scenario 2: Scanned PDF pipeline completes successfully (Remediated Finding 2E-02)."""
     raw_dir = Path("data/raw")
     raw_dir.mkdir(parents=True, exist_ok=True)
     pdf_path = raw_dir / "audit_scenario_2_scanned.pdf"
@@ -818,12 +840,11 @@ def test_audit_scenario_2_scanned_pdf_tool_id_failure() -> None:
         )
 
         exec_res = pipeline.execute(ctx)
-        # Finding 2E-02: Fails at stage 'cdo' because tool_id is 'build_cdo' (not canonical)
-        assert exec_res.status == PipelineStatus.FAILED
+        # Remediated Finding 2E-02: Scanned document pipeline succeeds with COMPLETED status
+        assert exec_res.status == PipelineStatus.COMPLETED
         cdo_stage = next((s for s in exec_res.stages if s.stage_id == "cdo"), None)
         assert cdo_stage is not None
-        assert cdo_stage.status == StageStatus.FAILED
-        assert "Tool 'build_cdo' not found in registry" in str(cdo_stage.error_message)
+        assert cdo_stage.status == StageStatus.COMPLETED
     finally:
         if pdf_path.exists():
             pdf_path.unlink()

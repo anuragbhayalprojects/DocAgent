@@ -50,16 +50,28 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
         try:
             return svc.submit_pipeline_execution(req)
         except PermissionError as e:
-            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e)) from e
+            logger.warning("Pipeline execution denied: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Access denied: Workspace boundary violation",
+            ) from e
         except Exception as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+            logger.error("Pipeline execution failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Pipeline execution failed",
+            ) from e
 
     @router.get("/pipelines/executions/{execution_id}", response_model=PipelineExecutionResponse)  # type: ignore[untyped-decorator]
     def get_execution(execution_id: str) -> PipelineExecutionResponse:
         try:
             return svc.get_execution_status(execution_id)
         except KeyError as e:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+            logger.debug("Execution not found: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Execution ID '{execution_id}' not found",
+            ) from e
 
     @router.post(  # type: ignore[untyped-decorator]
         "/pipelines/executions/{execution_id}/cancel", response_model=CancelExecutionResponse
@@ -76,20 +88,38 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
         try:
             return svc.submit_evaluation(req)
         except Exception as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+            logger.error("Evaluation submission failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Evaluation submission failed",
+            ) from e
 
     @router.post("/benchmarks/run", response_model=BenchmarkResponse)  # type: ignore[untyped-decorator]
     def run_benchmark(req: SubmitBenchmarkRequest) -> BenchmarkResponse:
         try:
             return svc.submit_benchmark(req)
         except Exception as e:
-            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+            logger.error("Benchmark submission failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Benchmark submission failed",
+            ) from e
 
     @router.get("/workspace/{execution_id}/view", response_model=WorkspaceViewResponse)  # type: ignore[untyped-decorator]
     def get_workspace_view(execution_id: str) -> WorkspaceViewResponse:
         try:
             return svc.get_workspace_view(execution_id)
         except KeyError as e:
-            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+            logger.debug("Workspace view not found: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=f"Execution ID '{execution_id}' not found",
+            ) from e
+        except Exception as e:
+            logger.error("Workspace view retrieval failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Workspace view retrieval failed",
+            ) from e
 
     return router

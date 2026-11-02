@@ -81,7 +81,7 @@ class PipelineValidator:
             for s in pipeline_def.stages:
                 meta = self.tool_registry.get_metadata(s.tool_id)
                 if not meta:
-                    warnings.append(
+                    errors.append(
                         f"Stage '{s.stage_id}' references tool '{s.tool_id}' not found in registry"
                     )
 

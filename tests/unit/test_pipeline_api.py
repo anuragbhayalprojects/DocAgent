@@ -1,6 +1,7 @@
 """Unit tests for Phase 2E REST API Models, Service Layer, and Routing."""
 
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -22,7 +23,6 @@ from docagent.api.models import (
 )
 from docagent.api.routes import create_api_router
 from docagent.api.service import PipelineAPIService
-
 
 # -----------------------------------------------------------------------------
 # Pydantic Schemas Tests
@@ -238,3 +238,135 @@ def test_create_api_router_with_fastapi_mock() -> None:
         assert router == mock_router
         assert mock_router.post.call_count >= 4
         assert mock_router.get.call_count >= 3
+
+
+def test_fastapi_route_handlers_execution_and_sanitization() -> None:
+    """Directly execute all 7 route handlers and assert sanitized HTTPException error messages."""
+    registered_handlers = {}
+
+    def mock_post(path: str, **kwargs: Any) -> Any:
+        def decorator(fn: Any) -> Any:
+            registered_handlers[path] = fn
+            return fn
+
+        return decorator
+
+    def mock_get(path: str, **kwargs: Any) -> Any:
+        def decorator(fn: Any) -> Any:
+            registered_handlers[path] = fn
+            return fn
+
+        return decorator
+
+    class FakeHTTPException(Exception):
+        def __init__(self, status_code: int, detail: str) -> None:
+            self.status_code = status_code
+            self.detail = detail
+
+    mock_fastapi = MagicMock()
+    mock_router = MagicMock()
+    mock_router.post.side_effect = mock_post
+    mock_router.get.side_effect = mock_get
+    mock_fastapi.APIRouter.return_value = mock_router
+    mock_fastapi.HTTPException = FakeHTTPException
+    mock_fastapi.status.HTTP_200_OK = 200
+    mock_fastapi.status.HTTP_400_BAD_REQUEST = 400
+    mock_fastapi.status.HTTP_403_FORBIDDEN = 403
+    mock_fastapi.status.HTTP_404_NOT_FOUND = 404
+    mock_fastapi.status.HTTP_500_INTERNAL_SERVER_ERROR = 500
+
+    with patch.dict("sys.modules", {"fastapi": mock_fastapi}):
+        mock_svc = MagicMock()
+        create_api_router(mock_svc)
+
+        assert len(registered_handlers) == 7
+
+        # 1. execute_pipeline happy path
+        handler_exec = registered_handlers["/pipelines/execute"]
+        req = SubmitPipelineRequest(pipeline_id="p1", source_path="data/raw/doc.pdf")
+        handler_exec(req)
+        mock_svc.submit_pipeline_execution.assert_called_with(req)
+
+        # 1b. execute_pipeline PermissionError sanitization
+        mock_svc.submit_pipeline_execution.side_effect = PermissionError("sensitive internal path")
+        with pytest.raises(FakeHTTPException) as exc_info:
+            handler_exec(req)
+        assert exc_info.value.status_code == 403
+        assert exc_info.value.detail == "Access denied: Workspace boundary violation"
+        assert "sensitive internal path" not in exc_info.value.detail
+
+        # 1c. execute_pipeline generic Exception sanitization
+        mock_svc.submit_pipeline_execution.side_effect = RuntimeError("database secret error")
+        with pytest.raises(FakeHTTPException) as exc_info:
+            handler_exec(req)
+        assert exc_info.value.status_code == 400
+        assert exc_info.value.detail == "Pipeline execution failed"
+
+        # 2. get_execution happy path
+        mock_svc.submit_pipeline_execution.side_effect = None
+        handler_get_exec = registered_handlers["/pipelines/executions/{execution_id}"]
+        handler_get_exec("exec_123")
+        mock_svc.get_execution_status.assert_called_with("exec_123")
+
+        # 2b. get_execution KeyError
+        mock_svc.get_execution_status.side_effect = KeyError("missing")
+        with pytest.raises(FakeHTTPException) as exc_info:
+            handler_get_exec("exec_missing")
+        assert exc_info.value.status_code == 404
+        assert exc_info.value.detail == "Execution ID 'exec_missing' not found"
+
+        # 3. cancel_execution
+        handler_cancel = registered_handlers["/pipelines/executions/{execution_id}/cancel"]
+        handler_cancel("exec_456")
+        assert mock_svc.cancel_execution.called
+
+        # 4. list_pipelines
+        handler_list = registered_handlers["/pipelines"]
+        handler_list()
+        mock_svc.list_pipelines.assert_called()
+
+        # 5. run_evaluation happy path
+        handler_eval = registered_handlers["/evaluations/run"]
+        req_eval = SubmitEvaluationRequest(dataset_id="ds_1")
+        handler_eval(req_eval)
+        mock_svc.submit_evaluation.assert_called_with(req_eval)
+
+        # 5b. run_evaluation error sanitization
+        mock_svc.submit_evaluation.side_effect = ValueError("corrupted weights")
+        with pytest.raises(FakeHTTPException) as exc_info:
+            handler_eval(req_eval)
+        assert exc_info.value.status_code == 400
+        assert exc_info.value.detail == "Evaluation submission failed"
+
+        # 6. run_benchmark happy path
+        handler_bench = registered_handlers["/benchmarks/run"]
+        req_bench = SubmitBenchmarkRequest(pipeline_id="p1")
+        handler_bench(req_bench)
+        mock_svc.submit_benchmark.assert_called_with(req_bench)
+
+        # 6b. run_benchmark error sanitization
+        mock_svc.submit_benchmark.side_effect = RuntimeError("memory overflow")
+        with pytest.raises(FakeHTTPException) as exc_info:
+            handler_bench(req_bench)
+        assert exc_info.value.status_code == 400
+        assert exc_info.value.detail == "Benchmark submission failed"
+
+        # 7. get_workspace_view happy path
+        mock_svc.get_workspace_view.side_effect = None
+        handler_ws = registered_handlers["/workspace/{execution_id}/view"]
+        handler_ws("exec_789")
+        mock_svc.get_workspace_view.assert_called_with("exec_789")
+
+        # 7b. get_workspace_view KeyError
+        mock_svc.get_workspace_view.side_effect = KeyError("missing")
+        with pytest.raises(FakeHTTPException) as exc_info:
+            handler_ws("exec_missing_ws")
+        assert exc_info.value.status_code == 404
+        assert exc_info.value.detail == "Execution ID 'exec_missing_ws' not found"
+
+        # 7c. get_workspace_view generic Exception
+        mock_svc.get_workspace_view.side_effect = RuntimeError("rendering crashed")
+        with pytest.raises(FakeHTTPException) as exc_info:
+            handler_ws("exec_err_ws")
+        assert exc_info.value.status_code == 500
+        assert exc_info.value.detail == "Workspace view retrieval failed"

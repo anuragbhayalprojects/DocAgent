@@ -40,6 +40,7 @@ from docagent.evaluation.evaluation_runner import EvaluationRunner
 from docagent.evaluation.tracking import RunTracker
 from docagent.persistence.repository import DocumentRepository
 from docagent.tools.executor import ToolExecutionEngine
+from docagent.tools.isolation.runner import SubprocessRunner
 from docagent.tools.registry import ToolRegistry
 
 logger = logging.getLogger("docagent.api.service")
@@ -56,15 +57,19 @@ class PipelineAPIService:
         recipe_registry: RecipeRegistry | None = None,
         dataset_registry: DatasetRegistry | None = None,
         repository: DocumentRepository | None = None,
+        executions_dir: Path | None = None,
     ) -> None:
         self.tool_registry = tool_registry or register_all_document_tools()
-        self.tool_engine = tool_engine or ToolExecutionEngine(self.tool_registry)
+        self.tool_engine = tool_engine or ToolExecutionEngine(
+            self.tool_registry, subprocess_runner=SubprocessRunner()
+        )
         self.pipeline_factory = pipeline_factory or PipelineFactory(
             tool_registry=self.tool_registry
         )
         self.recipe_registry = recipe_registry or RecipeRegistry()
         self.dataset_registry = dataset_registry or DatasetRegistry()
         self.repository = repository
+        self.executions_dir = executions_dir or Path("data/artifacts/pipeline_executions")
         self.run_tracker = RunTracker()
         self._lock = threading.RLock()
         self._active_contexts: dict[str, PipelineContext] = {}
@@ -115,6 +120,7 @@ class PipelineAPIService:
             exec_res = pipeline.execute(context)
             with self._lock:
                 self._execution_history[context.execution_id] = exec_res
+                self._persist_execution(exec_res)
             return self._build_execution_response(exec_res)
         finally:
             with self._lock:
@@ -123,8 +129,9 @@ class PipelineAPIService:
     def get_execution_status(self, execution_id: str) -> PipelineExecutionResponse:
         """Retrieve execution outcome or running status for an execution ID."""
         with self._lock:
-            if execution_id in self._execution_history:
-                return self._build_execution_response(self._execution_history[execution_id])
+            record = self._get_execution_record(execution_id)
+            if record is not None:
+                return self._build_execution_response(record)
             if execution_id in self._active_contexts:
                 ctx = self._active_contexts[execution_id]
                 return PipelineExecutionResponse(
@@ -167,7 +174,7 @@ class PipelineAPIService:
         pipeline = None
         if req.pipeline_id:
             p_def = self.pipeline_factory.get_pipeline(req.pipeline_id)
-            stage_exec = StageExecutor(self.tool_engine)
+            stage_exec = StageExecutor(self.tool_engine, stage_registry=StageRegistry())
             pipeline = DocumentIntelligencePipeline(p_def, stage_exec, repository=self.repository)
 
         runner = EvaluationRunner()
@@ -220,9 +227,9 @@ class PipelineAPIService:
     def get_workspace_view(self, execution_id: str) -> WorkspaceViewResponse:
         """Construct the two-pane workspace representation payload."""
         with self._lock:
-            if execution_id not in self._execution_history:
+            exec_res = self._get_execution_record(execution_id)
+            if exec_res is None:
                 raise KeyError(f"Execution ID '{execution_id}' not found")
-            exec_res = self._execution_history[execution_id]
 
         doc_id = exec_res.document_id or "doc_unknown"
         stage_statuses = {s.stage_id: s.status.value for s in exec_res.stages}
@@ -282,3 +289,26 @@ class PipelineAPIService:
             errors=exec_res.errors,
             warnings=exec_res.warnings,
         )
+
+    def _persist_execution(self, exec_res: PipelineExecution) -> None:
+        """Persist execution record to disk for durability across process restarts."""
+        try:
+            self.executions_dir.mkdir(parents=True, exist_ok=True)
+            p = self.executions_dir / f"{exec_res.execution_id}.json"
+            p.write_text(exec_res.model_dump_json(indent=2), encoding="utf-8")
+        except Exception as e:
+            logger.warning("Failed to persist execution record '%s': %s", exec_res.execution_id, e)
+
+    def _get_execution_record(self, execution_id: str) -> PipelineExecution | None:
+        """Fetch execution record from in-memory cache or persisted storage."""
+        if execution_id in self._execution_history:
+            return self._execution_history[execution_id]
+        p = self.executions_dir / f"{execution_id}.json"
+        if p.exists():
+            try:
+                record = PipelineExecution.model_validate_json(p.read_text(encoding="utf-8"))
+                self._execution_history[execution_id] = record
+                return record
+            except Exception as e:
+                logger.warning("Failed to load persisted execution '%s': %s", execution_id, e)
+        return None

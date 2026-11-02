@@ -93,7 +93,7 @@ stages:
   - stage_id: "cdo"
     name: "CDO Assembly"
     stage_category: "canonicalization"
-    tool_id: "build_cdo"
+    tool_id: "construct_canonical_document"
     required_inputs:
       - "file_path"
     output_keys:
@@ -107,7 +107,7 @@ stages:
   - stage_id: "validate"
     name: "CDO Multi-layer Verification"
     stage_category: "validation"
-    tool_id: "validate_cdo"
+    tool_id: "validate_canonical_document"
     required_inputs:
       - "cdo"
     output_keys:

@@ -901,6 +901,34 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
                 updated_at=row["updated_at"],
             )
 
+    def get_document_jobs(self, document_id: str) -> list[DocumentJobRecord]:
+        """Retrieve all document processing jobs for a document_id."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT * FROM document_jobs WHERE document_id = ? ORDER BY started_at ASC",
+                (document_id,),
+            )
+            rows = cursor.fetchall()
+            return [
+                DocumentJobRecord(
+                    job_id=row["job_id"],
+                    document_id=row["document_id"],
+                    task_id=row["task_id"],
+                    stage=row["stage"],
+                    status=row["status"],
+                    started_at=row["started_at"],
+                    completed_at=row["completed_at"],
+                    error_json=row["error_json"],
+                    retry_count=row["retry_count"],
+                    config_version=row["config_version"],
+                    result_json=row["result_json"],
+                    created_at=row["created_at"],
+                    updated_at=row["updated_at"],
+                )
+                for row in rows
+            ]
+
     def update_document_job_status(
         self,
         job_id: str,

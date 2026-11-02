@@ -15,7 +15,6 @@ from docagent.document_intelligence.pipeline.models import (
 from docagent.evaluation.benchmark.models import (
     BenchmarkSummary,
     DocumentBenchmarkResult,
-    LatencyDistribution,
 )
 from docagent.evaluation.benchmark.runner import (
     BenchmarkRunner,

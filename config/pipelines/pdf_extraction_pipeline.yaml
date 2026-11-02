@@ -76,7 +76,7 @@ stages:
   - stage_id: "cdo"
     name: "CDO Assembly"
     stage_category: "canonicalization"
-    tool_id: "build_cdo"
+    tool_id: "construct_canonical_document"
     required_inputs:
       - "file_path"
     output_keys:

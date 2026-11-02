@@ -21,6 +21,7 @@ from docagent.document_intelligence.extraction.models import (
     ExtractionStatus,
 )
 from docagent.document_intelligence.figures.extractor import FigureExtractor
+from docagent.document_intelligence.identification.models import DocumentModality
 from docagent.document_intelligence.identification.modality import PDFModalityDetector
 from docagent.document_intelligence.layout.analyzer import LayoutAnalyzer
 from docagent.document_intelligence.ocr.base import BaseOCRAdapter
@@ -81,6 +82,7 @@ class DocumentExtractionService:
         file_path: Path | str,
         document_id: str | None = None,
         page_range: tuple[int, int] | None = None,
+        ocr_strategy: str | None = None,
     ) -> DocumentExtractionResult:
         """Execute full extraction workflow on a document.
 
@@ -122,6 +124,14 @@ class DocumentExtractionService:
         for p_num in range(start_page, end_page + 1):
             p_start = time.perf_counter()
             p_modality = page_modalities.get(p_num, overall_modality)
+            if ocr_strategy:
+                strat = ocr_strategy.lower().strip()
+                if strat in ("ocr_first", "force_ocr"):
+                    p_modality = DocumentModality.SCANNED
+                elif strat in ("native_first", "native_only"):
+                    p_modality = DocumentModality.DIGITAL
+                elif strat == "hybrid":
+                    p_modality = DocumentModality.MIXED
 
             try:
                 # Text extraction via OCRRouter

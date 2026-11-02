@@ -179,6 +179,11 @@ class DocumentRepository(ABC):
         ...
 
     @abstractmethod
+    def get_document_jobs(self, document_id: str) -> list[DocumentJobRecord]:
+        """Retrieve all document processing jobs for a document_id."""
+        ...
+
+    @abstractmethod
     def update_document_job_status(
         self,
         job_id: str,

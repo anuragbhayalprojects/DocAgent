@@ -36,7 +36,7 @@ def test_task_recipe_model_validation() -> None:
 
     # Immutability check
     with pytest.raises(ValidationError):
-        setattr(recipe, "name", "Modified")
+        recipe.name = "Modified"
 
 
 def test_default_recipes_loaded_in_registry() -> None:
@@ -56,9 +56,9 @@ def test_default_recipes_loaded_in_registry() -> None:
     }
 
     loaded_ids = {r.recipe_id for r in recipes}
-    assert expected_recipe_ids.issubset(
-        loaded_ids
-    ), f"Missing recipes: {expected_recipe_ids - loaded_ids}"
+    assert expected_recipe_ids.issubset(loaded_ids), (
+        f"Missing recipes: {expected_recipe_ids - loaded_ids}"
+    )
 
 
 def test_find_by_intent_all_recipes() -> None:
