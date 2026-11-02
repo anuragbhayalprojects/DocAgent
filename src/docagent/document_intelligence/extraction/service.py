@@ -21,8 +21,8 @@ from docagent.document_intelligence.extraction.models import (
     ExtractionStatus,
 )
 from docagent.document_intelligence.figures.extractor import FigureExtractor
-from docagent.document_intelligence.identification.models import DocumentModality
 from docagent.document_intelligence.identification.modality import PDFModalityDetector
+from docagent.document_intelligence.identification.models import DocumentModality
 from docagent.document_intelligence.layout.analyzer import LayoutAnalyzer
 from docagent.document_intelligence.ocr.base import BaseOCRAdapter
 from docagent.document_intelligence.ocr.mock import MockOCRAdapter

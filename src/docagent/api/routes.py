@@ -41,7 +41,7 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
 
     router = APIRouter(prefix="/api/v1", tags=["Document Intelligence Pipelines"])
 
-    @router.post(  # type: ignore[untyped-decorator]
+    @router.post(
         "/pipelines/execute",
         response_model=PipelineExecutionResponse,
         status_code=status.HTTP_200_OK,
@@ -62,7 +62,7 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
                 detail="Pipeline execution failed",
             ) from e
 
-    @router.get("/pipelines/executions/{execution_id}", response_model=PipelineExecutionResponse)  # type: ignore[untyped-decorator]
+    @router.get("/pipelines/executions/{execution_id}", response_model=PipelineExecutionResponse)
     def get_execution(execution_id: str) -> PipelineExecutionResponse:
         try:
             return svc.get_execution_status(execution_id)
@@ -73,17 +73,17 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
                 detail=f"Execution ID '{execution_id}' not found",
             ) from e
 
-    @router.post(  # type: ignore[untyped-decorator]
+    @router.post(
         "/pipelines/executions/{execution_id}/cancel", response_model=CancelExecutionResponse
     )
     def cancel_execution(execution_id: str) -> CancelExecutionResponse:
         return svc.cancel_execution(CancelExecutionRequest(execution_id=execution_id))
 
-    @router.get("/pipelines", response_model=ListPipelinesResponse)  # type: ignore[untyped-decorator]
+    @router.get("/pipelines", response_model=ListPipelinesResponse)
     def list_pipelines() -> ListPipelinesResponse:
         return svc.list_pipelines()
 
-    @router.post("/evaluations/run", response_model=EvaluationResponse)  # type: ignore[untyped-decorator]
+    @router.post("/evaluations/run", response_model=EvaluationResponse)
     def run_evaluation(req: SubmitEvaluationRequest) -> EvaluationResponse:
         try:
             return svc.submit_evaluation(req)
@@ -94,7 +94,7 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
                 detail="Evaluation submission failed",
             ) from e
 
-    @router.post("/benchmarks/run", response_model=BenchmarkResponse)  # type: ignore[untyped-decorator]
+    @router.post("/benchmarks/run", response_model=BenchmarkResponse)
     def run_benchmark(req: SubmitBenchmarkRequest) -> BenchmarkResponse:
         try:
             return svc.submit_benchmark(req)
@@ -105,7 +105,7 @@ def create_api_router(service: PipelineAPIService | None = None) -> Any:
                 detail="Benchmark submission failed",
             ) from e
 
-    @router.get("/workspace/{execution_id}/view", response_model=WorkspaceViewResponse)  # type: ignore[untyped-decorator]
+    @router.get("/workspace/{execution_id}/view", response_model=WorkspaceViewResponse)
     def get_workspace_view(execution_id: str) -> WorkspaceViewResponse:
         try:
             return svc.get_workspace_view(execution_id)
