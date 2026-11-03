@@ -12,6 +12,7 @@ export interface BoundingBox {
   top_pct?: number;
   width_pct?: number;
   height_pct?: number;
+  label?: string;
 }
 
 export interface DocumentUploadResponse {
@@ -115,5 +116,13 @@ export interface DocumentResolveElementResponse {
   element_id?: string | null;
   title_or_preview?: string | null;
   bounding_box?: BoundingBox | null;
+  cell?: {
+    row: number;
+    col: number;
+    text: string;
+    cell_id?: string | null;
+  } | null;
+  candidates_count?: number;
+  is_ambiguous?: boolean;
 }
 

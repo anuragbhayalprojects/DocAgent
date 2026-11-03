@@ -699,6 +699,7 @@ class PipelineAPIService:
                     "rows": rows,
                     "bounding_box": norm_bbox,
                     "csv_repr": t.get("csv_repr", ""),
+                    "cells": t.get("cells", []),
                 }
             )
 
@@ -792,10 +793,40 @@ class PipelineAPIService:
     def resolve_element(
         self, document_id: str, page_number: int, x_pct: float, y_pct: float
     ) -> DocumentResolveElementResponse:
-        """Resolve a visual coordinate (Direction B) back to a CDO section, table, or block."""
-        ext_content = self.get_extracted_content(document_id)
+        """Resolve visual coordinate (Direction B) back to CDO element or cell."""
+        # 0. Out of bounds check
+        if x_pct < 0.0 or x_pct > 100.0 or y_pct < 0.0 or y_pct > 100.0:
+            return DocumentResolveElementResponse(
+                document_id=document_id,
+                page_number=page_number,
+                x_pct=x_pct,
+                y_pct=y_pct,
+                resolved=False,
+                candidates_count=0,
+                is_ambiguous=False,
+            )
 
-        # 1. Check Tables on this page
+        ext_content = self.get_extracted_content(document_id)
+        candidates: list[dict[str, Any]] = []
+
+        # Find page dimensions if available
+        ext_path = self._find_extraction_path(document_id)
+        page_dims: dict[int, tuple[float, float]] = {}
+        ext_data: dict[str, Any] = {}
+        if ext_path and ext_path.exists():
+            try:
+                ext_data = json.loads(ext_path.read_text(encoding="utf-8"))
+                for p in ext_data.get("pages") or []:
+                    p_num = p.get("page_number", 1)
+                    w_pts = p.get("width_pts") or 595.28
+                    h_pts = p.get("height_pts") or 841.89
+                    page_dims[p_num] = (w_pts, h_pts)
+            except Exception:
+                pass
+
+        w_pts, h_pts = page_dims.get(page_number, (595.28, 841.89))
+
+        # 1. Check Tables and Table Cells on this page
         for tbl in ext_content.tables:
             if tbl.get("page_number") == page_number:
                 bbox = tbl.get("bounding_box")
@@ -807,18 +838,68 @@ class PipelineAPIService:
                     if (bx_l - 2.0) <= x_pct <= (bx_l + bx_w + 2.0) and (bx_t - 2.0) <= y_pct <= (
                         bx_t + bx_h + 2.0
                     ):
+                        # Coordinate falls within table boundaries. Check for specific cell hit.
+                        cells = tbl.get("cells") or []
+                        for c in cells:
+                            if not isinstance(c, dict):
+                                continue
+                            raw_cb = c.get("bbox")
+                            if raw_cb and isinstance(raw_cb, dict):
+                                cl = raw_cb.get("l", 0.0)
+                                cb = raw_cb.get("b", 0.0)
+                                cr = raw_cb.get("r", 0.0)
+                                ct = raw_cb.get("t", 0.0)
+                                c_lp = (cl / w_pts) * 100
+                                c_tp = ((h_pts - ct) / h_pts) * 100
+                                c_wp = ((cr - cl) / w_pts) * 100
+                                c_hp = ((ct - cb) / h_pts) * 100
+                                if (c_lp - 0.75) <= x_pct <= (c_lp + c_wp + 0.75) and (
+                                    c_tp - 0.75
+                                ) <= y_pct <= (c_tp + c_hp + 0.75):
+                                    cell_norm_b = {
+                                        "l": cl,
+                                        "b": cb,
+                                        "r": cr,
+                                        "t": ct,
+                                        "left_pct": round(c_lp, 2),
+                                        "top_pct": round(c_tp, 2),
+                                        "width_pct": round(c_wp, 2),
+                                        "height_pct": round(c_hp, 2),
+                                    }
+                                    c_row = c.get("row_index", 0)
+                                    c_col = c.get("col_index", 0)
+                                    c_text = str(c.get("text", "")).strip()
+                                    candidates.append(
+                                        {
+                                            "element_type": "table_cell",
+                                            "element_id": c.get("cell_id")
+                                            or f"{tbl.get('table_id')}_r{c_row}_c{c_col}",
+                                            "title_or_preview": (
+                                                f"Cell [R{c_row}, C{c_col}]: {c_text[:50]}"
+                                            ),
+                                            "bounding_box": cell_norm_b,
+                                            "cell": {
+                                                "row": c_row,
+                                                "col": c_col,
+                                                "text": c_text,
+                                                "cell_id": c.get("cell_id"),
+                                            },
+                                            "priority": 1,
+                                        }
+                                    )
+                                    break
+
                         num_r = tbl.get("num_rows", 0)
                         num_c = tbl.get("num_cols", 0)
-                        return DocumentResolveElementResponse(
-                            document_id=document_id,
-                            page_number=page_number,
-                            x_pct=x_pct,
-                            y_pct=y_pct,
-                            resolved=True,
-                            element_type="table",
-                            element_id=tbl.get("table_id"),
-                            title_or_preview=f"Table ({num_r}x{num_c})",
-                            bounding_box=bbox,
+                        candidates.append(
+                            {
+                                "element_type": "table",
+                                "element_id": tbl.get("table_id"),
+                                "title_or_preview": f"Table ({num_r}x{num_c})",
+                                "bounding_box": bbox,
+                                "cell": None,
+                                "priority": 2,
+                            }
                         )
 
         # 2. Check Sections on this page
@@ -833,86 +914,87 @@ class PipelineAPIService:
                     if (bx_l - 4.0) <= x_pct <= (bx_l + bx_w + 4.0) and (bx_t - 4.0) <= y_pct <= (
                         bx_t + bx_h + 8.0
                     ):
-                        return DocumentResolveElementResponse(
-                            document_id=document_id,
-                            page_number=page_number,
-                            x_pct=x_pct,
-                            y_pct=y_pct,
-                            resolved=True,
-                            element_type="section",
-                            element_id=sec.get("section_id"),
-                            title_or_preview=sec.get("title"),
-                            bounding_box=bbox,
+                        candidates.append(
+                            {
+                                "element_type": "section",
+                                "element_id": sec.get("section_id"),
+                                "title_or_preview": sec.get("title"),
+                                "bounding_box": bbox,
+                                "cell": None,
+                                "priority": 3,
+                            }
                         )
 
-        # 3. Check Text Blocks
-        ext_path = self._find_extraction_path(document_id)
-        if ext_path and ext_path.exists():
-            try:
-                ext_data = json.loads(ext_path.read_text(encoding="utf-8"))
-                for p in ext_data.get("pages") or []:
-                    if p.get("page_number") == page_number:
-                        w_pts = p.get("width_pts") or 595.28
-                        h_pts = p.get("height_pts") or 841.89
-                        for b in p.get("blocks") or []:
-                            raw_b = b.get("bbox")
-                            if raw_b and isinstance(raw_b, dict):
-                                bl = raw_b.get("l", 0.0)
-                                bb = raw_b.get("b", 0.0)
-                                br = raw_b.get("r", 0.0)
-                                bt = raw_b.get("t", 0.0)
-                                b_lp = (bl / w_pts) * 100
-                                b_tp = ((h_pts - bt) / h_pts) * 100
-                                b_wp = ((br - bl) / w_pts) * 100
-                                b_hp = ((bt - bb) / h_pts) * 100
-                                in_x = (b_lp - 1.0) <= x_pct <= (b_lp + b_wp + 1.0)
-                                in_y = (b_tp - 1.0) <= y_pct <= (b_tp + b_hp + 1.0)
-                                if in_x and in_y:
-                                    norm_b = {
-                                        "l": bl,
-                                        "b": bb,
-                                        "r": br,
-                                        "t": bt,
-                                        "left_pct": round(b_lp, 2),
-                                        "top_pct": round(b_tp, 2),
-                                        "width_pct": round(b_wp, 2),
-                                        "height_pct": round(b_hp, 2),
+        # 3. Check Text Blocks on this page
+        if ext_data:
+            for p in ext_data.get("pages") or []:
+                if p.get("page_number") == page_number:
+                    for b in p.get("blocks") or []:
+                        raw_b = b.get("bbox")
+                        if raw_b and isinstance(raw_b, dict):
+                            bl = raw_b.get("l", 0.0)
+                            bb = raw_b.get("b", 0.0)
+                            br = raw_b.get("r", 0.0)
+                            bt = raw_b.get("t", 0.0)
+                            b_lp = (bl / w_pts) * 100
+                            b_tp = ((h_pts - bt) / h_pts) * 100
+                            b_wp = ((br - bl) / w_pts) * 100
+                            b_hp = ((bt - bb) / h_pts) * 100
+                            in_x = (b_lp - 1.0) <= x_pct <= (b_lp + b_wp + 1.0)
+                            in_y = (b_tp - 1.0) <= y_pct <= (b_tp + b_hp + 1.0)
+                            if in_x and in_y:
+                                norm_b = {
+                                    "l": bl,
+                                    "b": bb,
+                                    "r": br,
+                                    "t": bt,
+                                    "left_pct": round(b_lp, 2),
+                                    "top_pct": round(b_tp, 2),
+                                    "width_pct": round(b_wp, 2),
+                                    "height_pct": round(b_hp, 2),
+                                }
+                                b_txt = b.get("text", "")
+                                candidates.append(
+                                    {
+                                        "element_type": "text_block",
+                                        "element_id": b.get("block_id"),
+                                        "title_or_preview": b_txt[:80],
+                                        "bounding_box": norm_b,
+                                        "cell": None,
+                                        "priority": 4,
                                     }
-                                    # Correlate with section if text matches
-                                    b_txt = b.get("text", "")
-                                    for sec in ext_content.sections:
-                                        if b_txt and b_txt in sec.get("content", ""):
-                                            return DocumentResolveElementResponse(
-                                                document_id=document_id,
-                                                page_number=page_number,
-                                                x_pct=x_pct,
-                                                y_pct=y_pct,
-                                                resolved=True,
-                                                element_type="section",
-                                                element_id=sec.get("section_id"),
-                                                title_or_preview=sec.get("title"),
-                                                bounding_box=sec.get("bounding_box") or norm_b,
-                                            )
-                                    return DocumentResolveElementResponse(
-                                        document_id=document_id,
-                                        page_number=page_number,
-                                        x_pct=x_pct,
-                                        y_pct=y_pct,
-                                        resolved=True,
-                                        element_type="text_block",
-                                        element_id=b.get("block_id"),
-                                        title_or_preview=b_txt[:80],
-                                        bounding_box=norm_b,
-                                    )
-            except Exception:
-                pass
+                                )
+
+        if not candidates:
+            return DocumentResolveElementResponse(
+                document_id=document_id,
+                page_number=page_number,
+                x_pct=x_pct,
+                y_pct=y_pct,
+                resolved=False,
+                candidates_count=0,
+                is_ambiguous=False,
+            )
+
+        # Sort candidates by priority (cell > table > section > block)
+        candidates.sort(key=lambda c: c["priority"])
+        best = candidates[0]
+        distinct_elements = len({c["element_id"] for c in candidates if c.get("element_id")})
+        is_ambiguous = distinct_elements > 1
 
         return DocumentResolveElementResponse(
             document_id=document_id,
             page_number=page_number,
             x_pct=x_pct,
             y_pct=y_pct,
-            resolved=False,
+            resolved=True,
+            element_type=best["element_type"],
+            element_id=best["element_id"],
+            title_or_preview=best["title_or_preview"],
+            bounding_box=best["bounding_box"],
+            cell=best.get("cell"),
+            candidates_count=len(candidates),
+            is_ambiguous=is_ambiguous,
         )
 
     def chat_with_document(self, req: DocumentChatRequest) -> DocumentChatResponse:

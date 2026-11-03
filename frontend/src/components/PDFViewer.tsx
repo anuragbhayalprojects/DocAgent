@@ -170,8 +170,8 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
                 onClick={onClearHighlight}
                 title="Active Citation Highlight (Click to clear)"
               >
-                <span className="absolute -top-5 left-0 bg-amber-500 text-slate-900 text-[10px] font-bold px-1.5 py-0.5 rounded shadow">
-                  Evidence Citation
+                <span className="absolute -top-5 left-0 bg-amber-500 text-slate-900 text-[10px] font-bold px-1.5 py-0.5 rounded shadow whitespace-nowrap">
+                  {activeHighlight.label || 'Evidence Citation'}
                 </span>
               </div>
             )}

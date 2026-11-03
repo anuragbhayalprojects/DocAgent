@@ -37,7 +37,77 @@ export const App: React.FC = () => {
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [documentList, setDocumentList] = useState(PRELOADED_DOCUMENTS);
 
+  const [splitRatio, setSplitRatio] = useState<number>(50); // percentage for left pane
+  const [bottomHeight, setBottomHeight] = useState<number>(260); // px for chatbot
+  const [resolveNotice, setResolveNotice] = useState<{
+    message: string;
+    type: 'info' | 'warning' | 'error';
+  } | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const mainContainerRef = useRef<HTMLDivElement>(null);
+  const topSplitRef = useRef<HTMLDivElement>(null);
+  const isDraggingH = useRef(false);
+  const isDraggingV = useRef(false);
+
+  // Auto-dismiss resolution notice
+  useEffect(() => {
+    if (!resolveNotice) return;
+    const timer = setTimeout(() => setResolveNotice(null), 3500);
+    return () => clearTimeout(timer);
+  }, [resolveNotice]);
+
+  // Horizontal pane resizing
+  const startHorizontalDrag = (e: React.MouseEvent) => {
+    e.preventDefault();
+    isDraggingH.current = true;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+
+    const handleMouseMove = (ev: MouseEvent) => {
+      if (!isDraggingH.current || !topSplitRef.current) return;
+      const rect = topSplitRef.current.getBoundingClientRect();
+      const newRatio = ((ev.clientX - rect.left) / rect.width) * 100;
+      setSplitRatio(Math.max(20, Math.min(80, newRatio)));
+    };
+
+    const handleMouseUp = () => {
+      isDraggingH.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
+
+  // Vertical pane resizing
+  const startVerticalDrag = (e: React.MouseEvent) => {
+    e.preventDefault();
+    isDraggingV.current = true;
+    document.body.style.cursor = 'row-resize';
+    document.body.style.userSelect = 'none';
+
+    const handleMouseMove = (ev: MouseEvent) => {
+      if (!isDraggingV.current || !mainContainerRef.current) return;
+      const rect = mainContainerRef.current.getBoundingClientRect();
+      const newHeight = rect.bottom - ev.clientY;
+      setBottomHeight(Math.max(140, Math.min(520, newHeight)));
+    };
+
+    const handleMouseUp = () => {
+      isDraggingV.current = false;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleMouseUp);
+    };
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleMouseUp);
+  };
 
   // Load document metadata and extracted content whenever activeDocId changes
   useEffect(() => {
@@ -90,11 +160,47 @@ export const App: React.FC = () => {
       if (!res.ok) return;
       const data: DocumentResolveElementResponse = await res.json();
       if (data.resolved) {
+        let label = 'Evidence Citation';
+        if (data.element_type === 'table_cell' && data.cell) {
+          label = `Cell [R${data.cell.row}, C${data.cell.col}]`;
+        } else if (data.element_type === 'table') {
+          label = 'Table Element';
+        } else if (data.element_type === 'section') {
+          label = 'Document Section';
+        } else if (data.element_type === 'text_block') {
+          label = 'Text Block';
+        }
+
         if (data.bounding_box) {
-          setActiveHighlight(data.bounding_box);
+          setActiveHighlight({ ...data.bounding_box, label });
         }
         setSelectedElementId(data.element_id || null);
         setSelectedElementType(data.element_type || null);
+
+        if (data.is_ambiguous) {
+          setResolveNotice({
+            type: 'warning',
+            message: `Ambiguous coordinate (${data.candidates_count} elements). Selected: ${data.element_type}`,
+          });
+        } else if (data.element_type === 'table_cell') {
+          setResolveNotice({
+            type: 'info',
+            message: `Matched ${label}: "${data.cell?.text?.slice(0, 35) || ''}"`,
+          });
+        } else {
+          setResolveNotice({
+            type: 'info',
+            message: `Matched ${data.element_type}: "${data.title_or_preview?.slice(0, 35) || ''}"`,
+          });
+        }
+      } else {
+        setActiveHighlight(null);
+        setSelectedElementId(null);
+        setSelectedElementType(null);
+        setResolveNotice({
+          type: 'warning',
+          message: `No extracted element at coordinate (X: ${Math.round(xPct)}%, Y: ${Math.round(yPct)}%)`,
+        });
       }
     } catch (e) {
       console.error('Failed to resolve clicked element:', e);
@@ -206,12 +312,36 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Main Workspace (Desktop 3-Pane Layout) */}
-      <main className="flex-1 flex flex-col overflow-hidden">
+      {/* Direction B Visual Feedback Banner */}
+      {resolveNotice && (
+        <div
+          className={`px-4 py-1.5 text-xs font-medium flex items-center justify-between border-b transition-all duration-200 shrink-0 ${
+            resolveNotice.type === 'warning'
+              ? 'bg-amber-950/80 border-amber-800 text-amber-200'
+              : resolveNotice.type === 'error'
+              ? 'bg-rose-950/80 border-rose-800 text-rose-200'
+              : 'bg-indigo-950/80 border-indigo-800 text-indigo-200'
+          }`}
+        >
+          <div className="flex items-center space-x-2">
+            <span>{resolveNotice.type === 'warning' ? '⚠️' : '📍'}</span>
+            <span>{resolveNotice.message}</span>
+          </div>
+          <button
+            onClick={() => setResolveNotice(null)}
+            className="text-slate-400 hover:text-white text-xs ml-3"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* Main Workspace (Desktop 3-Pane Layout with Interactive Dividers) */}
+      <main ref={mainContainerRef} className="flex-1 flex flex-col overflow-hidden">
         {/* Top Split: Left Pane (PDF Viewer) & Right Pane (Extracted Content) */}
-        <div className="flex-1 flex overflow-hidden">
-          {/* Left Pane (50%): Original Document Viewer */}
-          <div className="w-1/2 h-full flex flex-col">
+        <div ref={topSplitRef} className="flex-1 flex overflow-hidden">
+          {/* Left Pane: Original Document Viewer */}
+          <div style={{ width: `${splitRatio}%` }} className="h-full flex flex-col">
             <PDFViewer
               documentId={activeDocId}
               currentPage={currentPage}
@@ -232,8 +362,17 @@ export const App: React.FC = () => {
             />
           </div>
 
-          {/* Right Pane (50%): Extracted Structured & Raw Content */}
-          <div className="w-1/2 h-full flex flex-col">
+          {/* Draggable Vertical Splitter */}
+          <div
+            onMouseDown={startHorizontalDrag}
+            className="w-1.5 hover:w-2 bg-slate-800 hover:bg-indigo-500 active:bg-indigo-600 cursor-col-resize select-none shrink-0 transition-all z-10 flex items-center justify-center group"
+            title="Drag horizontally to resize Left & Right panes"
+          >
+            <div className="w-0.5 h-8 bg-slate-600 group-hover:bg-white rounded"></div>
+          </div>
+
+          {/* Right Pane: Extracted Structured & Raw Content */}
+          <div style={{ width: `${100 - splitRatio}%` }} className="h-full flex flex-col">
             <ExtractedContent
               content={extractedContent}
               loading={isLoading}
@@ -244,8 +383,17 @@ export const App: React.FC = () => {
           </div>
         </div>
 
-        {/* Bottom Pane (Fixed Height 260px): Document-Aware Chatbot */}
-        <div className="h-64 shrink-0">
+        {/* Draggable Horizontal Splitter */}
+        <div
+          onMouseDown={startVerticalDrag}
+          className="h-1.5 hover:h-2 bg-slate-800 hover:bg-indigo-500 active:bg-indigo-600 cursor-row-resize select-none shrink-0 transition-all z-10 flex items-center justify-center group"
+          title="Drag vertically to resize Workspace & Chatbot"
+        >
+          <div className="h-0.5 w-12 bg-slate-600 group-hover:bg-white rounded"></div>
+        </div>
+
+        {/* Bottom Pane: Document-Aware Chatbot */}
+        <div style={{ height: `${bottomHeight}px` }} className="shrink-0 overflow-hidden">
           <ChatBot
             documentId={activeDocId}
             onCitationClick={handleNavigateToCitation}

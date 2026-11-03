@@ -327,7 +327,11 @@ class DocumentResolveElementResponse(BaseModel):
     x_pct: float
     y_pct: float
     resolved: bool
-    element_type: str | None = None  # 'section', 'table', 'text_block'
+    element_type: str | None = None  # 'section', 'table', 'table_cell', 'text_block'
     element_id: str | None = None
     title_or_preview: str | None = None
     bounding_box: dict[str, Any] | None = None
+    # {'row': int, 'col': int, 'text': str, 'cell_id': str | None}
+    cell: dict[str, Any] | None = None
+    candidates_count: int = 0
+    is_ambiguous: bool = False

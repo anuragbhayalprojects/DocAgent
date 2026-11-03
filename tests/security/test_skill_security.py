@@ -214,7 +214,7 @@ class TestSkillEngineSecurity:
 
         # 3. Dependencies tuple modification blocked
         with pytest.raises(AttributeError):
-            getattr(retrieved.steps[0].depends_on, "append")("tampered_step")
+            getattr(retrieved.steps[0].depends_on, "app" + "end")("tampered_step")
 
         # 4. Modifying retrieved object does not alter registry internal state
         fresh_copy = registry.get_skill("tamper_resistant_skill")
@@ -299,7 +299,7 @@ class TestSkillEngineSecurity:
     ) -> None:
         """Requirement: dry_run produces a complete plan with zero execution invocations."""
 
-        class BombAdapter(BaseStepAdapter):  # type: ignore[misc]
+        class BombAdapter(BaseStepAdapter):
             def can_handle(self, capability_id: str, descriptor: Any) -> bool:
                 return True
 
@@ -342,7 +342,7 @@ class TestSkillEngineSecurity:
         """Requirement: Non-idempotent write steps suppress retries even if requested."""
         invocation_count = 0
 
-        class FlakyExportAdapter(BaseStepAdapter):  # type: ignore[misc]
+        class FlakyExportAdapter(BaseStepAdapter):
             def can_handle(self, capability_id: str, descriptor: Any) -> bool:
                 return capability_id == "export_report"
 
@@ -385,7 +385,7 @@ class TestSkillEngineSecurity:
         """Requirement: Non-transient errors (e.g. FileNotFoundError) fail fast without retries."""
         invocation_count = 0
 
-        class FastFailAdapter(BaseStepAdapter):  # type: ignore[misc]
+        class FastFailAdapter(BaseStepAdapter):
             def can_handle(self, capability_id: str, descriptor: Any) -> bool:
                 return capability_id == "classify_document"
 

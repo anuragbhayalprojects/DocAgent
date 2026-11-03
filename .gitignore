@@ -90,3 +90,6 @@ frontend/**/build/
 .vscode/
 *.sublime-project
 *.sublime-workspace
+
+# Temporary Scratch Scripts
+scratch/
