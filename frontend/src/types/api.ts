@@ -68,6 +68,8 @@ export interface ExtractedTableItem {
   bounding_box?: BoundingBox | null;
   csv_repr?: string;
   cells?: Record<string, any>[];
+  caption?: string;
+  footnotes?: string[];
 }
 
 export interface ExtractedBlockItem {
@@ -194,6 +196,56 @@ export interface ExtractedPageContent {
   processing_plan?: PageProcessingPlanItem | null;
   quality_assessment?: PageQualityAssessmentItem | null;
   ruling_lines?: RulingLineItem[];
+  reconciled_sequence?: ReconstructedSequenceElement[];
+  reconciliation_audit?: ReconciliationAuditItem[];
+  routing_decision?: Record<string, any> | null;
+  processor_outputs?: Record<string, any>;
+}
+
+export interface ReconstructedSequenceElement {
+  element_id: string;
+  element_type: string; // 'heading' | 'paragraph' | 'table' | 'footnote' | 'header' | 'footer'
+  reading_order: number;
+  text?: string;
+  level?: number | null;
+  table_data?: ExtractedTableItem | null;
+  bounding_box?: BoundingBox | null;
+  confidence?: number;
+  evidence_ref?: string | null;
+}
+
+export interface ReconciliationAuditItem {
+  element_id: string;
+  element_type: string;
+  selected_processor: string;
+  candidate_processors: string[];
+  agreement_score: number;
+  rationale: string;
+  bounding_box?: BoundingBox | null;
+  disagreement_details?: Record<string, any>;
+}
+
+export interface ProcessorStatusInfo {
+  name?: string;
+  status: string;
+  blocks_count?: number;
+  tables_count?: number;
+  ruling_lines_count?: number;
+  duration_ms?: number;
+  memory_mb?: number;
+  backend?: string;
+  is_local?: boolean;
+}
+
+export interface PageProcessorComparisonResponse {
+  document_id: string;
+  page_number: number;
+  routing_decision: Record<string, any>;
+  processors: Record<string, ProcessorStatusInfo>;
+  reconciled_sequence: ReconstructedSequenceElement[];
+  audit_entries: ReconciliationAuditItem[];
+  agreement_percentage: number;
+  ruling_lines_count: number;
 }
 
 export interface ExtractedContentResponse {

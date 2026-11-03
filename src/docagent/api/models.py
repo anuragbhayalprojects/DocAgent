@@ -253,6 +253,19 @@ class ExtractedPageContent(BaseModel):
     processing_plan: dict[str, Any] | None = None
     quality_assessment: dict[str, Any] | None = None
     ruling_lines: list[dict[str, Any]] = Field(default_factory=list)
+    reconciled_sequence: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Strict sequential element list for structural reconstruction",
+    )
+    reconciliation_audit: list[dict[str, Any]] = Field(
+        default_factory=list,
+        description="Multi-processor agreement scores and rationales",
+    )
+    routing_decision: dict[str, Any] | None = None
+    processor_outputs: dict[str, Any] = Field(
+        default_factory=dict,
+        description="Individual processor outputs for comparative inspection",
+    )
 
 
 class PageLayoutResponse(BaseModel):
@@ -282,6 +295,21 @@ class PagePlanResponse(BaseModel):
     available_operations_count: int = 0
     unavailable_operations_count: int = 0
     plan_confidence: float = 1.0
+
+
+class PageProcessorComparisonResponse(BaseModel):
+    """Comparative multi-processor extraction results and reconciliation audit for a page."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    page_number: int
+    routing_decision: dict[str, Any]
+    processors: dict[str, dict[str, Any]] = Field(default_factory=dict)
+    reconciled_sequence: list[dict[str, Any]] = Field(default_factory=list)
+    audit_entries: list[dict[str, Any]] = Field(default_factory=list)
+    agreement_percentage: float = 1.0
+    ruling_lines_count: int = 0
 
 
 class ExtractedContentResponse(BaseModel):

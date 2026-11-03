@@ -34,6 +34,7 @@ from docagent.api.models import (
     ListPipelinesResponse,
     PageLayoutResponse,
     PagePlanResponse,
+    PageProcessorComparisonResponse,
     PipelineExecutionResponse,
     SubmitBenchmarkRequest,
     SubmitEvaluationRequest,
@@ -301,6 +302,23 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
             raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
         except Exception as e:
             logger.error("Page plan retrieval failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            ) from e
+
+    @router.get(
+        "/documents/{document_id}/pages/{page_number}/comparison",
+        response_model=PageProcessorComparisonResponse,
+    )
+    def get_page_comparison(
+        document_id: str, page_number: int
+    ) -> PageProcessorComparisonResponse:
+        try:
+            return svc.get_page_comparison(document_id, page_number)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            logger.error("Page comparison retrieval failed: %s", e)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
             ) from e

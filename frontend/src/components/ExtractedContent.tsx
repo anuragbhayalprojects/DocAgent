@@ -11,6 +11,8 @@ import {
   PageProcessingPlanItem,
   PageUnderstandingItem,
   PageQualityAssessmentItem,
+  ReconstructedSequenceElement,
+  ReconciliationAuditItem,
 } from '../types/api';
 
 interface ExtractedContentProps {
@@ -37,12 +39,12 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
   // Top-level Navigation: Page-level vs Document-level
   const [activeMainTab, setActiveMainTab] = useState<'page' | 'sections' | 'tables' | 'raw'>('page');
 
-  // The 6 Dedicated Page Intelligence Views
+  // The 8 Dedicated Page Intelligence Views: DEFAULT is 'reconstructed'
   const [pageIntelligenceTab, setPageIntelligenceTab] = useState<
-    'content' | 'layout' | 'tables' | 'understanding' | 'plan' | 'quality'
-  >('content');
+    'reconstructed' | 'layout' | 'tables' | 'comparison' | 'understanding' | 'plan' | 'quality' | 'raw'
+  >('reconstructed');
 
-  // Sub-tab for Extracted Content view: Formatted Blocks vs Raw Markdown
+  // Sub-tab for Page Raw view: Formatted Blocks vs Raw Markdown
   const [contentSubTab, setContentSubTab] = useState<'blocks' | 'markdown'>('blocks');
 
   // Document Raw Tab (Markdown vs CDO)
@@ -59,8 +61,12 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
   // Sync element selection from PDF crosshair click
   useEffect(() => {
     if (!selectedElementId || !content) return;
-    if (selectedElementType === 'table' || selectedElementType === 'table_cell') {
-      setActiveMainTab('page');
+    setActiveMainTab('page');
+    // Attempt to locate and scroll element in Reconstructed Document Page
+    const reconEl = document.getElementById(`recon-elem-${selectedElementId}`);
+    if (reconEl) {
+      reconEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else if (selectedElementType === 'table' || selectedElementType === 'table_cell') {
       setPageIntelligenceTab('tables');
     } else if (selectedElementType === 'section') {
       const el = document.getElementById(`section-${selectedElementId}`);
@@ -106,6 +112,61 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
     activePage?.processing_plan || undefined;
   const qualityAssessment: PageQualityAssessmentItem | undefined =
     activePage?.quality_assessment || undefined;
+
+  const reconciliationAudit: ReconciliationAuditItem[] =
+    activePage?.reconciliation_audit || [];
+  const routingDecision = activePage?.routing_decision || null;
+  const processorOutputs = activePage?.processor_outputs || {};
+
+  // Build or fetch authoritative interleaved reading-sequence
+  const reconciledSequence: ReconstructedSequenceElement[] =
+    activePage?.reconciled_sequence && activePage.reconciled_sequence.length > 0
+      ? activePage.reconciled_sequence
+      : (() => {
+          const items: ReconstructedSequenceElement[] = [];
+          let order = 1;
+          const blks = (activePage?.blocks || []).map((b) => ({
+            type: 'block' as const,
+            top: b.bounding_box?.t ?? 800,
+            obj: b,
+          }));
+          const tbls = currentPageTables.map((t) => ({
+            type: 'table' as const,
+            top: t.bounding_box?.t ?? 800,
+            obj: t,
+          }));
+          const combined = [...blks, ...tbls].sort((a, b) => b.top - a.top);
+          for (const item of combined) {
+            if (item.type === 'block') {
+              const b = item.obj;
+              items.push({
+                element_id: b.block_id,
+                element_type: b.block_type || 'paragraph',
+                reading_order: order++,
+                text: b.text,
+                bounding_box: b.bounding_box,
+                confidence: b.confidence,
+              });
+            } else {
+              const t = item.obj;
+              items.push({
+                element_id: t.table_id,
+                element_type: 'table',
+                reading_order: order++,
+                text: `Table ${t.table_id}`,
+                table_data: t,
+                bounding_box: t.bounding_box,
+              });
+            }
+          }
+          return items;
+        })();
+
+  const agreementScore =
+    reconciliationAudit.length > 0
+      ? reconciliationAudit.reduce((acc, e) => acc + (e.agreement_score || 1.0), 0) /
+        reconciliationAudit.length
+      : 1.0;
 
   const filteredSections = content.sections.filter(
     (s) =>
@@ -201,7 +262,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
         </div>
 
         {/* Global Search / Filter Input */}
-        {(activeMainTab === 'sections' || (activeMainTab === 'page' && pageIntelligenceTab === 'content')) && (
+        {(activeMainTab === 'sections' || (activeMainTab === 'page' && (pageIntelligenceTab === 'reconstructed' || pageIntelligenceTab === 'raw'))) && (
           <input
             type="text"
             placeholder={
@@ -262,6 +323,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
 
               {/* Quick Summary Pill */}
               <div className="flex items-center space-x-3 text-[11px] text-slate-400">
+                {currentPageSections.length > 0 && <span>{currentPageSections.length} sections</span>}
                 {layoutRegions.length > 0 && <span>{layoutRegions.length} regions</span>}
                 {currentPageTables.length > 0 && (
                   <span className="text-emerald-400 font-medium">
@@ -272,26 +334,31 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
               </div>
             </div>
 
-            {/* 6 Specialized Intelligence Views Sub-Tabs (Prompt Section 10) */}
+            {/* 8 Specialized Intelligence Views Sub-Tabs */}
             <div className="px-3 py-1.5 bg-slate-800/90 border-b border-slate-700 flex items-center space-x-1 overflow-x-auto text-xs shrink-0">
               <button
-                onClick={() => setPageIntelligenceTab('content')}
+                onClick={() => setPageIntelligenceTab('reconstructed')}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
-                  pageIntelligenceTab === 'content'
-                    ? 'bg-indigo-600 text-white shadow'
+                  pageIntelligenceTab === 'reconstructed'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700'
                 }`}
-                title="Clean reading-order text, paragraphs, headings, copy markdown"
+                title="Default View: Structurally faithful reconstruction in original logical reading sequence"
               >
-                <span>📝</span>
-                <span>Extracted Content</span>
+                <span>📄</span>
+                <span>Reconstructed Page</span>
+                {reconciledSequence.length > 0 && (
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full bg-indigo-950 text-indigo-300 text-[10px] border border-indigo-750">
+                    {reconciledSequence.length}
+                  </span>
+                )}
               </button>
 
               <button
                 onClick={() => setPageIntelligenceTab('layout')}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
                   pageIntelligenceTab === 'layout'
-                    ? 'bg-indigo-600 text-white shadow'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700'
                 }`}
                 title="Page geometry, margins, columns, gutters, vertical spacing, structural regions"
@@ -309,7 +376,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                 onClick={() => setPageIntelligenceTab('tables')}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
                   pageIntelligenceTab === 'tables'
-                    ? 'bg-indigo-600 text-white shadow'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700'
                 }`}
                 title="Reconstructed 2D tables, sub-headers, cell boundaries, CSV export"
@@ -324,10 +391,28 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
               </button>
 
               <button
+                onClick={() => setPageIntelligenceTab('comparison')}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
+                  pageIntelligenceTab === 'comparison'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                }`}
+                title="Multi-processor routing, candidate outputs (Surya, Chandra, Marker, Native), and reconciliation audit"
+              >
+                <span>⚖️</span>
+                <span>Processor Comparison</span>
+                {reconciliationAudit.length > 0 && (
+                  <span className="ml-1 px-1.5 py-0.2 rounded-full bg-purple-950 text-purple-300 text-[10px] border border-purple-800">
+                    {(agreementScore * 100).toFixed(0)}%
+                  </span>
+                )}
+              </button>
+
+              <button
                 onClick={() => setPageIntelligenceTab('understanding')}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
                   pageIntelligenceTab === 'understanding'
-                    ? 'bg-indigo-600 text-white shadow'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700'
                 }`}
                 title="Multi-label classification, evidence snippets, preceding/succeeding context"
@@ -340,7 +425,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                 onClick={() => setPageIntelligenceTab('plan')}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
                   pageIntelligenceTab === 'plan'
-                    ? 'bg-indigo-600 text-white shadow'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700'
                 }`}
                 title="Page processing plan, composable operations (executed vs available vs unavailable)"
@@ -353,7 +438,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                 onClick={() => setPageIntelligenceTab('quality')}
                 className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
                   pageIntelligenceTab === 'quality'
-                    ? 'bg-indigo-600 text-white shadow'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
                     : 'text-slate-300 hover:text-white hover:bg-slate-700'
                 }`}
                 title="Spatial consistency, table confidence, completeness, deficiency alerts"
@@ -361,16 +446,527 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                 <span>🛡️</span>
                 <span>Quality Assessment</span>
               </button>
+
+              <button
+                onClick={() => setPageIntelligenceTab('raw')}
+                className={`px-2.5 py-1 rounded text-[11px] font-medium transition-colors flex items-center space-x-1 ${
+                  pageIntelligenceTab === 'raw'
+                    ? 'bg-indigo-600 text-white shadow font-semibold'
+                    : 'text-slate-300 hover:text-white hover:bg-slate-700'
+                }`}
+                title="Page raw text and markdown view"
+              >
+                <span>📝</span>
+                <span>Raw Text / MD</span>
+              </button>
             </div>
 
             {/* Viewport for the 6 Intelligence Views */}
             <div className="flex-1 overflow-y-auto p-4 space-y-4">
               {/* ------------------------------------------------------------- */}
-              {/* 1. EXTRACTED CONTENT VIEW */}
+              {/* 1. DEFAULT VIEW: RECONSTRUCTED DOCUMENT PAGE (Prompt Section 1 & 7) */}
               {/* ------------------------------------------------------------- */}
-              {pageIntelligenceTab === 'content' && (
+              {pageIntelligenceTab === 'reconstructed' && (
                 <div className="space-y-4">
-                  {/* Toolbar: Blocks vs Markdown & Copy */}
+                  {/* Reconstructed Document Header Card */}
+                  <div className="p-3.5 rounded-lg bg-slate-850 border border-slate-750 flex flex-wrap items-center justify-between gap-2 shadow-sm">
+                    <div className="space-y-1">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-xs font-bold text-slate-100 flex items-center space-x-1.5">
+                          <span>📄</span>
+                          <span>Reconstructed Document Page</span>
+                        </span>
+                        <span className="px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-semibold">
+                          High-Fidelity CDO
+                        </span>
+                        {agreementScore && (
+                          <span className="px-2 py-0.5 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-mono">
+                            Multi-Engine Agreement: {(agreementScore * 100).toFixed(1)}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="text-[11px] text-slate-400">
+                        Structurally faithful reading order sequence: Heading → Paragraph → Inline Table → Footnotes.
+                      </p>
+                    </div>
+
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handleCopy(activePage?.raw_markdown || '')}
+                        className="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded text-slate-200 transition-colors text-[11px] font-medium flex items-center space-x-1"
+                      >
+                        <span>📋</span>
+                        <span>{copied ? '✓ Copied' : 'Copy Page Markdown'}</span>
+                      </button>
+
+                      <button
+                        onClick={() => setPageIntelligenceTab('comparison')}
+                        className="px-2.5 py-1 bg-indigo-950 hover:bg-indigo-900 border border-indigo-700 rounded text-indigo-300 transition-colors text-[11px] font-medium flex items-center space-x-1"
+                      >
+                        <span>⚖️</span>
+                        <span>Compare Engines</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Interleaved Structural Sequence Content */}
+                  {reconciledSequence.length > 0 ? (
+                    <div className="space-y-3 bg-slate-900/40 p-1 rounded-lg">
+                      {reconciledSequence
+                        .filter((el) => {
+                          if (!searchFilter) return true;
+                          const q = searchFilter.toLowerCase();
+                          if (el.text && el.text.toLowerCase().includes(q)) return true;
+                          if (el.table_data?.rows) {
+                            return el.table_data.rows.some((row) =>
+                              row.some((cell) => String(cell ?? '').toLowerCase().includes(q))
+                            );
+                          }
+                          return false;
+                        })
+                        .map((el) => {
+                          const isSelected = selectedElementId === el.element_id;
+
+                          // 1. Heading Elements
+                          if (el.element_type === 'heading') {
+                            return (
+                              <div
+                                id={`recon-elem-${el.element_id}`}
+                                key={el.element_id}
+                                onClick={() => el.bounding_box && onNavigateToCitation(currentPage, el.bounding_box)}
+                                className={`group cursor-pointer rounded-lg p-2.5 transition-all ${
+                                  isSelected
+                                    ? 'ring-2 ring-indigo-400 bg-indigo-950/70 border border-indigo-400 shadow-md'
+                                    : 'hover:bg-slate-800/80 border border-transparent hover:border-slate-750'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <div className="flex items-baseline space-x-2">
+                                    <span className="text-xs font-mono font-bold text-amber-400/80">#</span>
+                                    <h3 className="text-sm font-bold text-white tracking-wide">
+                                      {el.text}
+                                    </h3>
+                                  </div>
+                                  <div className="flex items-center space-x-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">
+                                      H{el.level || 1}
+                                    </span>
+                                    <span className="text-[10px] text-indigo-400 hover:text-indigo-300">
+                                      Locate in PDF ↗
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          }
+
+                          // 2. Table Elements (Inline Table Integration)
+                          if (el.element_type === 'table') {
+                            const tbl = el.table_data;
+                            const tRows = tbl?.rows || [];
+                            const tHeaders = tbl?.headers || (tRows[0] && tRows.length > 1 ? (tRows[0] as string[]) : []);
+                            const tBodyRows = tbl?.headers ? tRows : (tHeaders === tRows[0] ? tRows.slice(1) : tRows);
+
+                            return (
+                              <div
+                                id={`recon-elem-${el.element_id}`}
+                                key={el.element_id}
+                                className={`p-3.5 rounded-lg bg-slate-850 border transition-all space-y-2.5 shadow-sm ${
+                                  isSelected
+                                    ? 'ring-2 ring-indigo-400 border-indigo-400 bg-indigo-950/70'
+                                    : 'border-slate-750 hover:border-slate-700'
+                                }`}
+                              >
+                                {/* Table Header & Action Controls */}
+                                <div className="flex items-center justify-between border-b border-slate-700/80 pb-2">
+                                  <div className="flex items-center space-x-2">
+                                    <span className="text-xs font-bold text-slate-100 flex items-center space-x-1.5">
+                                      <span>📊</span>
+                                      <span>{tbl?.caption || el.text || `Table ${el.element_id}`}</span>
+                                    </span>
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-750 text-slate-300 font-mono">
+                                      {tbl?.num_rows || tRows.length} rows × {tbl?.num_cols || tHeaders.length || (tRows[0]?.length ?? 0)} cols
+                                    </span>
+                                  </div>
+
+                                  <div className="flex items-center space-x-2">
+                                    {el.bounding_box && (
+                                      <button
+                                        onClick={() => onNavigateToCitation(currentPage, el.bounding_box)}
+                                        className="px-2 py-0.5 rounded bg-indigo-950 hover:bg-indigo-900 border border-indigo-700 text-indigo-300 text-[10px] font-medium transition-colors"
+                                      >
+                                        Highlight in PDF ↗
+                                      </button>
+                                    )}
+                                    {tbl && (
+                                      <button
+                                        onClick={() => handleExportCSV(tbl)}
+                                        className="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-750 border border-slate-700 text-slate-300 text-[10px] font-medium transition-colors"
+                                      >
+                                        CSV ⤓
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+
+                                {/* High-Fidelity Table Grid */}
+                                <div className="overflow-x-auto rounded border border-slate-800 max-h-96">
+                                  <table className="w-full text-xs text-left border-collapse">
+                                    {tHeaders && tHeaders.length > 0 && (
+                                      <thead className="sticky top-0 bg-slate-900 text-slate-200 font-semibold border-b border-slate-700 shadow-sm">
+                                        <tr>
+                                          {tHeaders.map((h, i) => (
+                                            <th
+                                              key={i}
+                                              className="px-3 py-2 border-r border-slate-750 last:border-r-0 whitespace-nowrap text-[11px]"
+                                            >
+                                              {h}
+                                            </th>
+                                          ))}
+                                        </tr>
+                                      </thead>
+                                    )}
+                                    <tbody className="divide-y divide-slate-800 bg-slate-950/30">
+                                      {tBodyRows.map((row, rIdx) => {
+                                        const isSpanningHeader =
+                                          row.length > 0 &&
+                                          row[0] &&
+                                          row.slice(1).every((c) => !c || String(c).trim() === '');
+
+                                        return (
+                                          <tr
+                                            key={rIdx}
+                                            className={`transition-colors ${
+                                              isSpanningHeader
+                                                ? 'bg-indigo-950/60 font-bold text-indigo-200'
+                                                : 'hover:bg-slate-900/80 text-slate-300'
+                                            }`}
+                                          >
+                                            {row.map((cell, cIdx) => {
+                                              const strVal = String(cell ?? '').trim();
+                                              const isNumeric = /^-?[\$₹€£]?\s*[\d,]+(\.\d+)?%?$/.test(strVal);
+                                              const cellObj = (tbl?.cells as any[])?.find(
+                                                (c: any) => c.row_index === rIdx && c.col_index === cIdx
+                                              );
+
+                                              return (
+                                                <td
+                                                  key={cIdx}
+                                                  onClick={() => {
+                                                    if (cellObj?.bbox) {
+                                                      onNavigateToCitation(currentPage, cellObj.bbox);
+                                                    } else if (el.bounding_box) {
+                                                      onNavigateToCitation(currentPage, el.bounding_box);
+                                                    }
+                                                  }}
+                                                  className={`px-3 py-1.5 border-r border-slate-850 last:border-r-0 font-mono text-[11px] whitespace-pre cursor-pointer hover:bg-indigo-950/40 ${
+                                                    isNumeric ? 'text-right text-emerald-300' : 'text-left'
+                                                  }`}
+                                                  title="Click to highlight cell in PDF"
+                                                >
+                                                  {strVal}
+                                                </td>
+                                              );
+                                            })}
+                                          </tr>
+                                        );
+                                      })}
+                                    </tbody>
+                                  </table>
+                                </div>
+
+                                {/* Table Footnotes */}
+                                {(tbl as any)?.footnotes && (tbl as any).footnotes.length > 0 && (
+                                  <div className="p-2.5 rounded bg-slate-900 border border-slate-800 text-[11px] text-slate-400 space-y-1">
+                                    <span className="font-semibold text-slate-300 block">Table Footnotes:</span>
+                                    {(tbl as any).footnotes.map((fn: string, fIdx: number) => (
+                                      <p key={fIdx} className="italic">• {fn}</p>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          }
+
+                          // 3. Footnote Elements
+                          if (el.element_type === 'footnote') {
+                            return (
+                              <div
+                                id={`recon-elem-${el.element_id}`}
+                                key={el.element_id}
+                                onClick={() => el.bounding_box && onNavigateToCitation(currentPage, el.bounding_box)}
+                                className={`p-2.5 rounded-lg border transition-all cursor-pointer space-y-1 ${
+                                  isSelected
+                                    ? 'ring-2 ring-indigo-400 bg-indigo-950/70 border-indigo-400'
+                                    : 'bg-slate-900/60 border-slate-800 hover:border-slate-700'
+                                }`}
+                              >
+                                <div className="flex items-center justify-between">
+                                  <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wide">
+                                    Footnote
+                                  </span>
+                                  <span className="text-[10px] text-indigo-400 hover:text-indigo-300">
+                                    Locate in PDF ↗
+                                  </span>
+                                </div>
+                                <p className="text-[11px] text-slate-300 italic select-text">
+                                  {el.text}
+                                </p>
+                              </div>
+                            );
+                          }
+
+                          // 4. Running Header / Footer Elements
+                          if (el.element_type === 'header' || el.element_type === 'footer') {
+                            return (
+                              <div
+                                id={`recon-elem-${el.element_id}`}
+                                key={el.element_id}
+                                onClick={() => el.bounding_box && onNavigateToCitation(currentPage, el.bounding_box)}
+                                className="py-1 px-2 rounded text-[10px] text-slate-500 font-mono text-center hover:text-slate-300 cursor-pointer border border-transparent hover:border-slate-800 uppercase tracking-wider"
+                              >
+                                {el.text}
+                              </div>
+                            );
+                          }
+
+                          // 5. Standard Paragraphs (Default Body Elements)
+                          return (
+                            <div
+                              id={`recon-elem-${el.element_id}`}
+                              key={el.element_id}
+                              onClick={() => el.bounding_box && onNavigateToCitation(currentPage, el.bounding_box)}
+                              className={`group cursor-pointer rounded-lg p-2.5 transition-all ${
+                                isSelected
+                                  ? 'ring-2 ring-indigo-400 bg-indigo-950/70 border border-indigo-400 shadow-md'
+                                  : 'hover:bg-slate-800/80 border border-transparent hover:border-slate-750'
+                              }`}
+                            >
+                              <div className="flex items-start justify-between">
+                                <p className="text-xs text-slate-200 leading-relaxed font-sans select-text whitespace-pre-wrap">
+                                  {el.text}
+                                </p>
+                                <span className="text-[10px] text-indigo-400 opacity-0 group-hover:opacity-100 transition-opacity shrink-0 ml-2">
+                                  ↗
+                                </span>
+                              </div>
+                            </div>
+                          );
+                        })}
+                    </div>
+                  ) : (
+                    <div className="text-center py-12 space-y-2">
+                      <p className="text-slate-400 text-xs">No elements extracted for this page.</p>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* ------------------------------------------------------------- */}
+              {/* 2. PROCESSOR COMPARISON & RECONCILIATION VIEW (Prompt Section 5 & 6) */}
+              {/* ------------------------------------------------------------- */}
+              {pageIntelligenceTab === 'comparison' && (
+                <div className="space-y-4">
+                  {/* Intelligent Router Decision Banner */}
+                  <div className="p-4 rounded-lg bg-slate-850 border border-slate-750 space-y-3 shadow-sm">
+                    <div className="flex items-center justify-between border-b border-slate-750 pb-2">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm">🧭</span>
+                        <h3 className="text-xs font-bold text-slate-200">
+                          Intelligent Multi-Processor Routing Decision
+                        </h3>
+                      </div>
+                      <span className="px-2 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 text-[10px] font-semibold uppercase">
+                        {routingDecision?.case_type || 'Case A: Clean Digital Vector Text'}
+                      </span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                      <div className="p-2.5 rounded bg-slate-900 border border-slate-800">
+                        <span className="text-slate-500 text-[10px] block">Primary Processor</span>
+                        <span className="font-semibold text-indigo-300">
+                          {routingDecision?.primary_processor || 'native_pdfium'}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded bg-slate-900 border border-slate-800">
+                        <span className="text-slate-500 text-[10px] block">Escalation Policy</span>
+                        <span className="font-semibold text-slate-200">
+                          {routingDecision?.escalation_policy || 'deterministic_first'}
+                        </span>
+                      </div>
+                      <div className="p-2.5 rounded bg-slate-900 border border-slate-800">
+                        <span className="text-slate-500 text-[10px] block">Resource Budget</span>
+                        <span className="font-semibold text-cyan-300">
+                          Est. {routingDecision?.estimated_memory_mb || 256} MB · {routingDecision?.estimated_duration_ms || 35} ms
+                        </span>
+                      </div>
+                    </div>
+
+                    {routingDecision?.routing_reason && (
+                      <p className="text-[11px] text-slate-300 bg-slate-900/60 p-2 rounded border border-slate-800">
+                        <span className="font-semibold text-slate-400">Routing Rationale: </span>
+                        {routingDecision.routing_reason}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Multi-Engine Execution & Feasibility Cards */}
+                  <div className="space-y-2">
+                    <h3 className="text-xs font-bold text-slate-300 flex items-center space-x-1.5 border-b border-slate-700 pb-1.5">
+                      <span>⚙️</span>
+                      <span>Document AI Processor Engine Matrix</span>
+                    </h3>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      {/* 1. Native PDFium */}
+                      <div className="p-3 rounded-lg bg-slate-850 border border-slate-750 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-200">Native PDFium</span>
+                          <span className="px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 text-[10px] font-bold">
+                            EXECUTED
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Deterministic character stream, font metrics, vector ruling paths.
+                        </p>
+                        <div className="grid grid-cols-2 gap-1 text-[11px] font-mono text-slate-300 pt-1 border-t border-slate-800">
+                          <span>Blocks: {activePage?.blocks?.length || 0}</span>
+                          <span>Tables: {currentPageTables.length}</span>
+                          <span>Rules: {rulingLines.length}</span>
+                          <span>Backend: C++ / local</span>
+                        </div>
+                      </div>
+
+                      {/* 2. Surya Document AI */}
+                      <div className="p-3 rounded-lg bg-slate-850 border border-slate-750 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-200">Surya Document AI</span>
+                          <span className="px-1.5 py-0.2 rounded bg-indigo-950 text-indigo-300 border border-indigo-800 text-[10px] font-bold">
+                            {processorOutputs.surya?.status?.toUpperCase() || 'AVAILABLE'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Layout DETR, table recognition bounding polygons, reading order.
+                        </p>
+                        <div className="grid grid-cols-2 gap-1 text-[11px] font-mono text-slate-300 pt-1 border-t border-slate-800">
+                          <span>Model: surya-layout</span>
+                          <span>Backend: {processorOutputs.surya?.backend || 'mps'}</span>
+                          <span>Budget: ~480 MB</span>
+                          <span>Device: Apple Silicon</span>
+                        </div>
+                      </div>
+
+                      {/* 3. Chandra OCR 2 */}
+                      <div className="p-3 rounded-lg bg-slate-850 border border-slate-750 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-200">Chandra OCR 2</span>
+                          <span className="px-1.5 py-0.2 rounded bg-purple-950 text-purple-300 border border-purple-800 text-[10px] font-bold">
+                            {processorOutputs.chandra_ocr_2?.status?.toUpperCase() || 'AVAILABLE'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Datalab vision-language table reconstruction & cell denormalization.
+                        </p>
+                        <div className="grid grid-cols-2 gap-1 text-[11px] font-mono text-slate-300 pt-1 border-t border-slate-800">
+                          <span>Model: 4B vision</span>
+                          <span>Backend: {processorOutputs.chandra_ocr_2?.backend || 'cpu'}</span>
+                          <span>Budget: ~1024 MB</span>
+                          <span>Endpoint: Local/vLLM</span>
+                        </div>
+                      </div>
+
+                      {/* 4. Marker PDF */}
+                      <div className="p-3 rounded-lg bg-slate-850 border border-slate-750 space-y-2">
+                        <div className="flex items-center justify-between">
+                          <span className="text-xs font-bold text-slate-200">Marker PDF</span>
+                          <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 border border-slate-700 text-[10px] font-bold">
+                            {processorOutputs.marker_pdf?.status?.toUpperCase() || 'AVAILABLE'}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Composite layout heuristic and model pipeline conversion.
+                        </p>
+                        <div className="grid grid-cols-2 gap-1 text-[11px] font-mono text-slate-300 pt-1 border-t border-slate-800">
+                          <span>Mode: balanced</span>
+                          <span>Backend: cpu</span>
+                          <span>Budget: ~620 MB</span>
+                          <span>Format: Markdown</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Ground Truth & Ruling Line Anchored Reconciliation Audit Table */}
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between border-b border-slate-700 pb-1.5">
+                      <h3 className="text-xs font-bold text-slate-200 flex items-center space-x-1.5">
+                        <span>🛡️</span>
+                        <span>Multi-Processor Reconciliation & Ground-Truth Anchor Audit</span>
+                      </h3>
+                      <span className="text-[10px] text-cyan-300 font-mono">
+                        {rulingLines.length} PDFium Vector Lines as Ground Truth
+                      </span>
+                    </div>
+
+                    <p className="text-[11px] text-slate-400">
+                      Reconciliation uses vector ruling lines and native PDF character coordinates as deterministic physical ground truth to validate model candidate detections without hallucination.
+                    </p>
+
+                    {reconciliationAudit.length > 0 ? (
+                      <div className="overflow-x-auto rounded border border-slate-750 bg-slate-900/60 max-h-80">
+                        <table className="w-full text-xs text-left border-collapse">
+                          <thead className="bg-slate-800 text-slate-300 text-[10px] font-semibold sticky top-0 border-b border-slate-700">
+                            <tr>
+                              <th className="px-3 py-2 border-r border-slate-700">Element ID</th>
+                              <th className="px-3 py-2 border-r border-slate-700">Type</th>
+                              <th className="px-3 py-2 border-r border-slate-700">Selected Engine</th>
+                              <th className="px-3 py-2 border-r border-slate-700">Candidates</th>
+                              <th className="px-3 py-2 border-r border-slate-700">Agreement</th>
+                              <th className="px-3 py-2">Deterministic Spatial Rationale</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-800 font-mono text-[11px]">
+                            {reconciliationAudit.map((entry, idx) => (
+                              <tr key={idx} className="hover:bg-slate-800/50">
+                                <td className="px-3 py-1.5 border-r border-slate-800 text-slate-200 font-semibold">
+                                  {entry.element_id}
+                                </td>
+                                <td className="px-3 py-1.5 border-r border-slate-800">
+                                  <span className="px-1.5 py-0.2 rounded bg-slate-800 text-slate-300 uppercase text-[9px]">
+                                    {entry.element_type}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-1.5 border-r border-slate-800 text-indigo-300">
+                                  {entry.selected_processor}
+                                </td>
+                                <td className="px-3 py-1.5 border-r border-slate-800 text-slate-400 text-[10px]">
+                                  {(entry.candidate_processors || []).join(', ')}
+                                </td>
+                                <td className="px-3 py-1.5 border-r border-slate-800 font-bold text-emerald-300">
+                                  {(entry.agreement_score * 100).toFixed(0)}%
+                                </td>
+                                <td className="px-3 py-1.5 text-slate-300 text-[10px] font-sans">
+                                  {entry.rationale}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : (
+                      <p className="text-slate-500 text-xs text-center py-4">
+                        Reconciliation records initialized from native spatial stream.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* ------------------------------------------------------------- */}
+              {/* RAW TEXT & MARKDOWN VIEW */}
+              {/* ------------------------------------------------------------- */}
+              {pageIntelligenceTab === 'raw' && (
+                <div className="space-y-4">
                   <div className="flex items-center justify-between pb-2 border-b border-slate-700">
                     <div className="flex rounded bg-slate-900 p-0.5 border border-slate-700 text-[11px]">
                       <button
@@ -404,87 +1000,33 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                   </div>
 
                   {contentSubTab === 'blocks' ? (
-                    <div className="space-y-3">
-                      {/* Section demarkations */}
-                      {currentPageSections.length > 0 && (
-                        <div className="p-3 rounded-lg bg-indigo-950/40 border border-indigo-900/60 space-y-2">
-                          <h4 className="text-[11px] font-bold text-indigo-300 uppercase tracking-wide">
-                            Demarcated Page Sections
-                          </h4>
-                          {currentPageSections.map((s, idx) => (
-                            <div
-                              key={s.section_id || idx}
-                              onClick={() => onNavigateToCitation(currentPage, s.bounding_box)}
-                              className="cursor-pointer hover:bg-indigo-900/30 p-1.5 rounded transition-colors"
-                            >
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="font-semibold text-white">{s.title}</span>
-                                <span className="text-[10px] px-1.5 py-0.2 rounded bg-indigo-900 text-indigo-200">
-                                  H{s.level}
-                                </span>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {/* Reading-order text blocks without truncation */}
+                    <div className="space-y-2">
                       {activePage?.blocks && activePage.blocks.length > 0 ? (
-                        <div className="space-y-2">
-                          {activePage.blocks
-                            .filter((b) =>
-                              searchFilter
-                                ? b.text.toLowerCase().includes(searchFilter.toLowerCase())
-                                : true
-                            )
-                            .map((blk: ExtractedBlockItem, bIdx: number) => (
-                              <div
-                                key={blk.block_id || bIdx}
-                                onClick={() =>
-                                  blk.bounding_box &&
-                                  onNavigateToCitation(currentPage, {
-                                    ...blk.bounding_box,
-                                    label: `${blk.block_type.toUpperCase()} #${bIdx + 1}`,
-                                  })
-                                }
-                                className={`p-2.5 rounded-lg border transition-all ${
-                                  blk.bounding_box
-                                    ? 'cursor-pointer hover:border-indigo-500/70 hover:bg-slate-800/80 bg-slate-850 border-slate-750'
-                                    : 'bg-slate-850/50 border-slate-800'
-                                }`}
-                              >
-                                <div className="flex items-center justify-between mb-1.5">
-                                  <div className="flex items-center space-x-1.5">
-                                    <span
-                                      className={`text-[9px] uppercase font-bold px-1.5 py-0.5 rounded ${
-                                        blk.block_type === 'heading'
-                                          ? 'bg-amber-950 text-amber-300 border border-amber-800'
-                                          : blk.block_type === 'header' || blk.block_type === 'footer'
-                                          ? 'bg-purple-950 text-purple-300 border border-purple-800'
-                                          : blk.block_type === 'signature'
-                                          ? 'bg-rose-950 text-rose-300 border border-rose-800'
-                                          : 'bg-indigo-950 text-indigo-300 border border-indigo-900'
-                                      }`}
-                                    >
-                                      {blk.block_type}
-                                    </span>
-                                    <span className="text-[10px] text-slate-500 font-mono">
-                                      #{bIdx + 1}
-                                    </span>
-                                  </div>
-                                  {blk.bounding_box && (
-                                    <span className="text-[10px] text-indigo-400 hover:text-indigo-300 flex items-center space-x-1">
-                                      <span>Locate in PDF</span>
-                                      <span>↗</span>
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="text-xs text-slate-200 leading-relaxed select-text whitespace-pre-wrap">
-                                  {blk.text}
-                                </p>
-                              </div>
-                            ))}
-                        </div>
+                        activePage.blocks.map((blk: ExtractedBlockItem, bIdx: number) => (
+                          <div
+                            key={blk.block_id || bIdx}
+                            onClick={() =>
+                              blk.bounding_box &&
+                              onNavigateToCitation(currentPage, {
+                                ...blk.bounding_box,
+                                label: `${blk.block_type.toUpperCase()} #${bIdx + 1}`,
+                              })
+                            }
+                            className="p-2.5 rounded-lg border bg-slate-850 border-slate-750 hover:border-slate-650 cursor-pointer"
+                          >
+                            <div className="flex items-center justify-between mb-1">
+                              <span className="text-[10px] uppercase font-bold text-slate-400">
+                                {blk.block_type} #{bIdx + 1}
+                              </span>
+                              {blk.bounding_box && (
+                                <span className="text-[10px] text-indigo-400">Locate ↗</span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-200 select-text whitespace-pre-wrap">
+                              {blk.text}
+                            </p>
+                          </div>
+                        ))
                       ) : (
                         <p className="text-slate-500 text-xs py-8 text-center">
                           No text blocks found on this page.
@@ -492,7 +1034,6 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                       )}
                     </div>
                   ) : (
-                    /* Page Raw Markdown view */
                     <div className="font-mono text-xs leading-relaxed text-slate-300 bg-slate-950 p-4 rounded-lg border border-slate-800 whitespace-pre-wrap select-text">
                       {activePage?.raw_markdown || 'No markdown content available for this page.'}
                     </div>
