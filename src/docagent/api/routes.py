@@ -27,6 +27,7 @@ from docagent.api.models import (
     DocumentChatRequest,
     DocumentChatResponse,
     DocumentMetadataResponse,
+    DocumentResolveElementResponse,
     DocumentUploadResponse,
     EvaluationResponse,
     ExtractedContentResponse,
@@ -251,6 +252,21 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
             ) from e
 
+    @router.get("/documents/{document_id}/resolve", response_model=DocumentResolveElementResponse)
+    def resolve_element(
+        document_id: str,
+        page: int = 1,
+        x_pct: float = 0.0,
+        y_pct: float = 0.0,
+    ) -> DocumentResolveElementResponse:
+        try:
+            return svc.resolve_element(document_id, page_number=page, x_pct=x_pct, y_pct=y_pct)
+        except Exception as e:
+            logger.error("Element resolution failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            ) from e
+
     @router.post(
         "/agent/task",
         response_model=AgentTaskSubmissionResponse,
@@ -319,6 +335,18 @@ def create_app(service: PipelineAPIService | None = None) -> Any:
 
         app.include_router(pipeline_router)
         app.include_router(app_router)
+
+        # Mount frontend static assets if available
+        assets_path = None
+        for cand in [Path("frontend/dist/assets"), Path("src/docagent/api/static/assets")]:
+            if cand.exists():
+                assets_path = cand
+                break
+
+        if assets_path is not None:
+            from fastapi.staticfiles import StaticFiles
+
+            app.mount("/assets", StaticFiles(directory=str(assets_path)), name="assets")
 
         from fastapi.responses import HTMLResponse
 

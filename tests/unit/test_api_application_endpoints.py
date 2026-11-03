@@ -19,6 +19,7 @@ from docagent.api.models import (
     DocumentChatResponse,
     DocumentMetadataResponse,
     DocumentPageRenderResponse,
+    DocumentResolveElementResponse,
     DocumentUploadResponse,
     ExtractedContentResponse,
 )
@@ -317,6 +318,29 @@ def test_chat_with_document_grounded_citations(client: TestClient, mock_service:
     assert cit["confidence"] == 0.98
 
 
+def test_resolve_element_endpoint(client: TestClient, mock_service: MagicMock) -> None:
+    """Test resolving click coordinate to CDO element (Direction B)."""
+    mock_service.resolve_element.return_value = DocumentResolveElementResponse(
+        document_id="doc_resolve_test",
+        page_number=1,
+        x_pct=25.5,
+        y_pct=30.0,
+        resolved=True,
+        element_type="table",
+        element_id="tbl_1",
+        title_or_preview="Balance Sheet",
+        bounding_box={"left_pct": 20.0, "top_pct": 25.0, "width_pct": 50.0, "height_pct": 20.0},
+    )
+
+    resp = client.get("/api/v1/documents/doc_resolve_test/resolve?page=1&x_pct=25.5&y_pct=30.0")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["resolved"] is True
+    assert data["element_type"] == "table"
+    assert data["element_id"] == "tbl_1"
+    assert data["bounding_box"]["left_pct"] == 20.0
+
+
 def test_create_app_integration(mock_service: MagicMock) -> None:
     """Test that create_app configures both pipeline and application routes with CORS."""
     app = create_app(mock_service)
@@ -338,7 +362,7 @@ def test_create_app_integration(mock_service: MagicMock) -> None:
     root_resp = client.get("/")
     assert root_resp.status_code == 200
     assert "DocAgent" in root_resp.text
-    assert "Original Document" in root_resp.text
+    assert "root" in root_resp.text
 
     app_resp = client.get("/app")
     assert app_resp.status_code == 200

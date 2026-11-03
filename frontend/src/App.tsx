@@ -7,6 +7,7 @@ import {
   ExtractedContentResponse,
   BoundingBox,
   DocumentUploadResponse,
+  DocumentResolveElementResponse,
 } from './types/api';
 
 const PRELOADED_DOCUMENTS = [
@@ -30,6 +31,8 @@ export const App: React.FC = () => {
   const [extractedContent, setExtractedContent] = useState<ExtractedContentResponse | null>(null);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [activeHighlight, setActiveHighlight] = useState<BoundingBox | null>(null);
+  const [selectedElementId, setSelectedElementId] = useState<string | null>(null);
+  const [selectedElementType, setSelectedElementType] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isUploading, setIsUploading] = useState<boolean>(false);
   const [documentList, setDocumentList] = useState(PRELOADED_DOCUMENTS);
@@ -44,6 +47,8 @@ export const App: React.FC = () => {
     setIsLoading(true);
     setCurrentPage(1);
     setActiveHighlight(null);
+    setSelectedElementId(null);
+    setSelectedElementType(null);
 
     Promise.all([
       fetch(`/api/v1/documents/${activeDocId}/metadata`).then((r) => r.json()),
@@ -73,6 +78,26 @@ export const App: React.FC = () => {
       setActiveHighlight(bbox);
     } else {
       setActiveHighlight(null);
+    }
+  };
+
+  // Direction B: Original PDF -> Extracted Content resolution
+  const handlePageElementClick = async (page: number, xPct: number, yPct: number) => {
+    try {
+      const res = await fetch(
+        `/api/v1/documents/${activeDocId}/resolve?page=${page}&x_pct=${xPct}&y_pct=${yPct}`
+      );
+      if (!res.ok) return;
+      const data: DocumentResolveElementResponse = await res.json();
+      if (data.resolved) {
+        if (data.bounding_box) {
+          setActiveHighlight(data.bounding_box);
+        }
+        setSelectedElementId(data.element_id || null);
+        setSelectedElementType(data.element_type || null);
+      }
+    } catch (e) {
+      console.error('Failed to resolve clicked element:', e);
     }
   };
 
@@ -194,9 +219,16 @@ export const App: React.FC = () => {
               onPageChange={(p) => {
                 setCurrentPage(p);
                 setActiveHighlight(null);
+                setSelectedElementId(null);
+                setSelectedElementType(null);
               }}
               activeHighlight={activeHighlight}
-              onClearHighlight={() => setActiveHighlight(null)}
+              onClearHighlight={() => {
+                setActiveHighlight(null);
+                setSelectedElementId(null);
+                setSelectedElementType(null);
+              }}
+              onPageClick={handlePageElementClick}
             />
           </div>
 
@@ -206,6 +238,8 @@ export const App: React.FC = () => {
               content={extractedContent}
               loading={isLoading}
               onNavigateToCitation={handleNavigateToCitation}
+              selectedElementId={selectedElementId}
+              selectedElementType={selectedElementType}
             />
           </div>
         </div>

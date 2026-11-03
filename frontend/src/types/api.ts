@@ -40,7 +40,7 @@ export interface DocumentMetadataResponse {
 
 export interface DocumentPageRenderResponse {
   document_id: string;
-  page_number: int;
+  page_number: number;
   width_pts: number;
   height_pts: number;
   dpi: number;
@@ -104,3 +104,16 @@ export interface DocumentChatResponse {
   confidence: number;
   mode: string;
 }
+
+export interface DocumentResolveElementResponse {
+  document_id: string;
+  page_number: number;
+  x_pct: number;
+  y_pct: number;
+  resolved: boolean;
+  element_type?: string | null;
+  element_id?: string | null;
+  title_or_preview?: string | null;
+  bounding_box?: BoundingBox | null;
+}
+

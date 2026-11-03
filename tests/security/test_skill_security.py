@@ -214,7 +214,7 @@ class TestSkillEngineSecurity:
 
         # 3. Dependencies tuple modification blocked
         with pytest.raises(AttributeError):
-            retrieved.steps[0].depends_on.append("tampered_step")  # type: ignore[attr-defined]
+            getattr(retrieved.steps[0].depends_on, "append")("tampered_step")
 
         # 4. Modifying retrieved object does not alter registry internal state
         fresh_copy = registry.get_skill("tamper_resistant_skill")
@@ -299,7 +299,7 @@ class TestSkillEngineSecurity:
     ) -> None:
         """Requirement: dry_run produces a complete plan with zero execution invocations."""
 
-        class BombAdapter(BaseStepAdapter):
+        class BombAdapter(BaseStepAdapter):  # type: ignore[misc]
             def can_handle(self, capability_id: str, descriptor: Any) -> bool:
                 return True
 
@@ -342,7 +342,7 @@ class TestSkillEngineSecurity:
         """Requirement: Non-idempotent write steps suppress retries even if requested."""
         invocation_count = 0
 
-        class FlakyExportAdapter(BaseStepAdapter):
+        class FlakyExportAdapter(BaseStepAdapter):  # type: ignore[misc]
             def can_handle(self, capability_id: str, descriptor: Any) -> bool:
                 return capability_id == "export_report"
 
@@ -385,7 +385,7 @@ class TestSkillEngineSecurity:
         """Requirement: Non-transient errors (e.g. FileNotFoundError) fail fast without retries."""
         invocation_count = 0
 
-        class FastFailAdapter(BaseStepAdapter):
+        class FastFailAdapter(BaseStepAdapter):  # type: ignore[misc]
             def can_handle(self, capability_id: str, descriptor: Any) -> bool:
                 return capability_id == "classify_document"
 
@@ -454,3 +454,50 @@ class TestSkillEngineSecurity:
         assert res.step_results["step_l3"].status == StepExecutionStatus.FAILED
         assert "Security violation" in (res.step_results["step_l3"].error or "")
         assert "requires human approval" in (res.step_results["step_l3"].error or "")
+
+    def test_unknown_operation_suppresses_retries(self, engine: SkillEngine) -> None:
+        """Requirement: Unknown operations without catalog descriptor default to NO retry."""
+        step = SkillStep(step_id="unknown_step", capability_id="unknown_cap", max_retries=3)
+        assert engine._is_step_safe_to_retry(step, None, {}) is False
+
+    def test_overwrite_alone_without_deterministic_target_suppresses_retry(
+        self, engine: SkillEngine
+    ) -> None:
+        """Requirement: overwrite: true alone does not grant retry without deterministic target."""
+        from docagent.capabilities.models import CapabilityCategory, CapabilityDescriptor
+
+        desc = CapabilityDescriptor(
+            capability_id="mutating_tool",
+            category=CapabilityCategory.DOCUMENT_TOOL,
+            name="Mutator",
+            description="Mutates data",
+            autonomy_level=AutonomyLevel.LEVEL_1,
+            metadata={"read_only": False},
+        )
+        step = SkillStep(step_id="mut_step", capability_id="mutating_tool", max_retries=2)
+        # overwrite: true without output_path must be False
+        assert engine._is_step_safe_to_retry(step, desc, {"overwrite": True}) is False
+        # overwrite: true WITH deterministic output_path is True
+        assert (
+            engine._is_step_safe_to_retry(
+                step, desc, {"overwrite": True, "output_path": "data/out.json"}
+            )
+            is True
+        )
+
+    def test_idempotency_key_permits_retry(self, engine: SkillEngine) -> None:
+        """Requirement: Mutating operations with explicit idempotency key permit retry."""
+        from docagent.capabilities.models import CapabilityCategory, CapabilityDescriptor
+
+        desc = CapabilityDescriptor(
+            capability_id="mutating_tool_with_key",
+            category=CapabilityCategory.DOCUMENT_TOOL,
+            name="Mutator With Key",
+            description="Mutates data idempotently with key",
+            autonomy_level=AutonomyLevel.LEVEL_1,
+            metadata={"read_only": False},
+        )
+        step = SkillStep(step_id="key_step", capability_id="mutating_tool_with_key", max_retries=2)
+        assert (
+            engine._is_step_safe_to_retry(step, desc, {"idempotency_key": "unique_tx_123"}) is True
+        )

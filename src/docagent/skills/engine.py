@@ -613,19 +613,44 @@ class SkillEngine:
     ) -> bool:
         """Determine whether a step is safe to retry based on capability idempotency."""
         if desc is None:
-            # For mock or non-catalog steps, permit retries if requested
-            return True
+            # Unknown operations default to no automatic retry for safety
+            return False
+
         from docagent.capabilities.models import CapabilityCategory
 
         if desc.category in (CapabilityCategory.MODEL, CapabilityCategory.DOCUMENT_PIPELINE):
             return True
+
         if desc.category == CapabilityCategory.DOCUMENT_TOOL:
             # Read-only tools are intrinsically idempotent
             if desc.metadata.get("read_only", False):
                 return True
-            # Write/export tools are only safe if overwrite is explicitly enabled
-            options = resolved_params.get("options")
-            if isinstance(options, dict) and options.get("overwrite") is True:
+
+            # Explicit non-idempotent flag strictly prohibits retry
+            if desc.metadata.get("idempotent") is False:
+                return False
+
+            # Explicit idempotency key or metadata declaration grants retry eligibility
+            if (
+                desc.metadata.get("idempotent") is True
+                or resolved_params.get("idempotency_key")
+                or resolved_params.get("deduplication_id")
+            ):
                 return True
-            return resolved_params.get("overwrite") is True
+
+            # Write/export tools require both a deterministic destination and overwrite: true
+            has_deterministic_target = bool(
+                resolved_params.get("output_path")
+                or (
+                    isinstance(resolved_params.get("options"), dict)
+                    and resolved_params["options"].get("output_path")
+                )
+            )
+            options = resolved_params.get("options")
+            has_overwrite = (
+                isinstance(options, dict) and options.get("overwrite") is True
+            ) or resolved_params.get("overwrite") is True
+
+            return has_deterministic_target and has_overwrite
+
         return False

@@ -8,6 +8,7 @@ interface PDFViewerProps {
   onPageChange: (newPage: number) => void;
   activeHighlight?: BoundingBox | null;
   onClearHighlight?: () => void;
+  onPageClick?: (pageNumber: number, xPct: number, yPct: number) => void;
 }
 
 export const PDFViewer: React.FC<PDFViewerProps> = ({
@@ -17,6 +18,7 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
   onPageChange,
   activeHighlight,
   onClearHighlight,
+  onPageClick,
 }) => {
   const [zoom, setZoom] = useState<number>(1.0);
   const [loading, setLoading] = useState<boolean>(false);
@@ -133,8 +135,16 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
           </div>
         ) : (
           <div
-            className="relative shadow-2xl transition-transform duration-150 origin-top bg-white rounded"
+            className="relative shadow-2xl transition-transform duration-150 origin-top bg-white rounded cursor-crosshair"
             style={{ transform: `scale(${zoom})` }}
+            onClick={(e) => {
+              const rect = e.currentTarget.getBoundingClientRect();
+              const clickX = e.clientX - rect.left;
+              const clickY = e.clientY - rect.top;
+              const xPct = Math.max(0, Math.min(100, (clickX / rect.width) * 100));
+              const yPct = Math.max(0, Math.min(100, (clickY / rect.height) * 100));
+              onPageClick?.(currentPage, xPct, yPct);
+            }}
           >
             <img
               src={imageUrl}

@@ -78,7 +78,17 @@ class SectionIdentifier:
                 lines = [line.strip() for line in b_text.splitlines() if line.strip()]
                 for line_idx, line in enumerate(lines):
                     clause_match = CLAUSE_PATTERN.match(line)
+                    if (
+                        clause_match
+                        and clause_match.group(2)
+                        and not (clause_match.group(3) or "").strip()
+                    ):
+                        clause_match = None  # Bare floating numbers are not section headings
+
                     num_match = HEADING_NUMBER_PATTERN.match(line)
+                    if num_match and not (num_match.group(4) or "").strip():
+                        num_match = None  # Bare numbering without title text
+
                     is_heading = (b.block_type == BlockType.HEADING and line_idx == 0) or bool(
                         (clause_match or num_match) and len(line) < 120
                     )

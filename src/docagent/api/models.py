@@ -315,3 +315,19 @@ class DocumentChatResponse(BaseModel):
     relevant_tables: list[str] = Field(default_factory=list)
     confidence: float = 1.0
     mode: str = "deterministic_grounded"
+
+
+class DocumentResolveElementResponse(BaseModel):
+    """Result of mapping a visual coordinate (page, x%, y%) back to a CDO element (Direction B)."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    page_number: int
+    x_pct: float
+    y_pct: float
+    resolved: bool
+    element_type: str | None = None  # 'section', 'table', 'text_block'
+    element_id: str | None = None
+    title_or_preview: str | None = None
+    bounding_box: dict[str, Any] | None = None

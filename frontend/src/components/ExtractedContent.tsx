@@ -1,16 +1,20 @@
-import React, { useState } from 'react';
-import { ExtractedContentResponse, ExtractedSectionItem, ExtractedTableItem, BoundingBox } from '../types/api';
+import React, { useState, useEffect } from 'react';
+import { ExtractedContentResponse, ExtractedTableItem, BoundingBox } from '../types/api';
 
 interface ExtractedContentProps {
   content: ExtractedContentResponse | null;
   loading: boolean;
   onNavigateToCitation: (page: number, bbox?: BoundingBox | null) => void;
+  selectedElementId?: string | null;
+  selectedElementType?: string | null;
 }
 
 export const ExtractedContent: React.FC<ExtractedContentProps> = ({
   content,
   loading,
   onNavigateToCitation,
+  selectedElementId,
+  selectedElementType,
 }) => {
   const [activeMainTab, setActiveMainTab] = useState<'structured' | 'raw'>('structured');
   const [activeSubTab, setActiveSubTab] = useState<'sections' | 'tables'>('sections');
@@ -18,6 +22,25 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
   const [selectedTableIndex, setSelectedTableIndex] = useState<number>(0);
   const [searchFilter, setSearchFilter] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!selectedElementId || !content) return;
+    if (selectedElementType === 'table') {
+      setActiveMainTab('structured');
+      setActiveSubTab('tables');
+      const idx = content.tables.findIndex((t) => t.table_id === selectedElementId);
+      if (idx !== -1) {
+        setSelectedTableIndex(idx);
+      }
+    } else if (selectedElementType === 'section') {
+      setActiveMainTab('structured');
+      setActiveSubTab('sections');
+      const el = document.getElementById(`section-${selectedElementId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }, [selectedElementId, selectedElementType, content]);
 
   if (loading) {
     return (
@@ -139,32 +162,40 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                     No matching sections found.
                   </p>
                 ) : (
-                  filteredSections.map((sec, idx) => (
-                    <div
-                      key={sec.section_id || idx}
-                      onClick={() => onNavigateToCitation(sec.page_number, sec.bounding_box)}
-                      className="group p-3 rounded-lg bg-slate-800/80 border border-slate-700 hover:border-indigo-500/60 hover:bg-slate-800 transition-all cursor-pointer shadow-sm"
-                    >
-                      <div className="flex items-center justify-between mb-1.5">
-                        <span className="text-xs font-semibold text-indigo-300 group-hover:text-indigo-200 transition-colors">
-                          {sec.title || 'Untitled Section'}
-                        </span>
-                        <div className="flex items-center space-x-1.5">
-                          <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">
-                            H{sec.level}
+                  filteredSections.map((sec, idx) => {
+                    const isSelected = selectedElementId === sec.section_id;
+                    return (
+                      <div
+                        key={sec.section_id || idx}
+                        id={`section-${sec.section_id}`}
+                        onClick={() => onNavigateToCitation(sec.page_number, sec.bounding_box)}
+                        className={`group p-3 rounded-lg border transition-all cursor-pointer shadow-sm ${
+                          isSelected
+                            ? 'bg-indigo-950/70 border-indigo-400 ring-2 ring-indigo-400/50'
+                            : 'bg-slate-800/80 border-slate-700 hover:border-indigo-500/60 hover:bg-slate-800'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between mb-1.5">
+                          <span className="text-xs font-semibold text-indigo-300 group-hover:text-indigo-200 transition-colors">
+                            {sec.title || 'Untitled Section'}
                           </span>
-                          <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">
-                            Page {sec.page_number}
-                          </span>
+                          <div className="flex items-center space-x-1.5">
+                            <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">
+                              H{sec.level}
+                            </span>
+                            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded bg-indigo-950 text-indigo-300 border border-indigo-800">
+                              Page {sec.page_number}
+                            </span>
+                          </div>
                         </div>
+                        {sec.content && (
+                          <p className="text-xs text-slate-400 line-clamp-3 leading-relaxed">
+                            {sec.content}
+                          </p>
+                        )}
                       </div>
-                      {sec.content && (
-                        <p className="text-xs text-slate-400 line-clamp-3 leading-relaxed">
-                          {sec.content}
-                        </p>
-                      )}
-                    </div>
-                  ))
+                    );
+                  })
                 )}
               </div>
             ) : (
