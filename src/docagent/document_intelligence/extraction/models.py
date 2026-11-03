@@ -135,11 +135,11 @@ class ExtractedBlock(BaseModel):
     block_type: BlockType = BlockType.PARAGRAPH
     text: str
     bbox: BoundingBox
-    reading_order: int = Field(ge=0)
-    extraction_method: ExtractionMethod
+    reading_order: int = Field(default=0, ge=0)
+    extraction_method: ExtractionMethod = Field(default=ExtractionMethod.NATIVE_PDF)
     confidence: float | None = None
     spans: list[ExtractedSpan] = Field(default_factory=list)
-    evidence_ref: str
+    evidence_ref: str = Field(default="")
 
 
 class TableCell(BaseModel):
@@ -169,7 +169,9 @@ class ExtractedTable(BaseModel):
     row_count: int = Field(default=0, ge=0)
     col_count: int = Field(default=0, ge=0)
     cells: list[TableCell] = Field(default_factory=list)
+    headers: list[str] = Field(default_factory=list)
     caption: str | None = None
+    footnotes: list[str] = Field(default_factory=list)
     extraction_status: str = "EXTRACTED"  # "EXTRACTED", "REGION_ONLY", "FAILED"
     extraction_method: str = "rule_based"
     confidence: float | None = None
@@ -203,10 +205,10 @@ class ExtractedPage(BaseModel):
     width_pts: float = Field(gt=0.0)
     height_pts: float = Field(gt=0.0)
     rotation: int = 0
-    modality: DocumentModality
-    extraction_method: ExtractionMethod
-    engine_name: str
-    engine_version: str
+    modality: DocumentModality = Field(default=DocumentModality.DIGITAL)
+    extraction_method: ExtractionMethod = Field(default=ExtractionMethod.NATIVE_PDF)
+    engine_name: str = Field(default="pdfium")
+    engine_version: str = Field(default="1.0.0")
     blocks: list[ExtractedBlock] = Field(default_factory=list)
     tables: list[ExtractedTable] = Field(default_factory=list)
     figures: list[ExtractedFigure] = Field(default_factory=list)

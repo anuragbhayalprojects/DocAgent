@@ -246,6 +246,42 @@ class ExtractedPageContent(BaseModel):
     figures: list[dict[str, Any]] = Field(default_factory=list)
     raw_text: str = ""
     raw_markdown: str = ""
+    geometry: dict[str, Any] | None = None
+    layout_regions: list[dict[str, Any]] = Field(default_factory=list)
+    visual_hierarchy: dict[str, Any] | None = None
+    page_classification: dict[str, Any] | None = None
+    processing_plan: dict[str, Any] | None = None
+    quality_assessment: dict[str, Any] | None = None
+    ruling_lines: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class PageLayoutResponse(BaseModel):
+    """Detailed visual layout analysis result for a page."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    page_number: int
+    geometry: dict[str, Any]
+    regions: list[dict[str, Any]] = Field(default_factory=list)
+    ruling_lines: list[dict[str, Any]] = Field(default_factory=list)
+    visual_hierarchy: dict[str, Any] = Field(default_factory=dict)
+
+
+class PagePlanResponse(BaseModel):
+    """Detailed processing plan for a page based on layout and capability discovery."""
+
+    model_config = ConfigDict(frozen=True)
+
+    document_id: str
+    page_number: int
+    primary_type: str
+    detected_characteristics: list[str] = Field(default_factory=list)
+    quality_deficiencies: list[str] = Field(default_factory=list)
+    operations: list[dict[str, Any]] = Field(default_factory=list)
+    available_operations_count: int = 0
+    unavailable_operations_count: int = 0
+    plan_confidence: float = 1.0
 
 
 class ExtractedContentResponse(BaseModel):

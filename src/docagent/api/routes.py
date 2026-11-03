@@ -32,6 +32,8 @@ from docagent.api.models import (
     EvaluationResponse,
     ExtractedContentResponse,
     ListPipelinesResponse,
+    PageLayoutResponse,
+    PagePlanResponse,
     PipelineExecutionResponse,
     SubmitBenchmarkRequest,
     SubmitEvaluationRequest,
@@ -269,6 +271,36 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
             return svc.get_extracted_content(document_id)
         except Exception as e:
             logger.error("Extracted content retrieval failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            ) from e
+
+    @router.get(
+        "/documents/{document_id}/pages/{page_number}/layout",
+        response_model=PageLayoutResponse,
+    )
+    def get_page_layout(document_id: str, page_number: int) -> PageLayoutResponse:
+        try:
+            return svc.get_page_layout(document_id, page_number)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            logger.error("Page layout retrieval failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
+            ) from e
+
+    @router.get(
+        "/documents/{document_id}/pages/{page_number}/plan",
+        response_model=PagePlanResponse,
+    )
+    def get_page_plan(document_id: str, page_number: int) -> PagePlanResponse:
+        try:
+            return svc.get_page_plan(document_id, page_number)
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            logger.error("Page plan retrieval failed: %s", e)
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
             ) from e

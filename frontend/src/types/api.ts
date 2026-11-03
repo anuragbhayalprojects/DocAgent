@@ -78,6 +78,100 @@ export interface ExtractedBlockItem {
   confidence?: number;
 }
 
+export interface LayoutRegionItem {
+  region_id: string;
+  page_number: number;
+  region_type: string;
+  bbox: BoundingBox;
+  reading_order: number;
+  confidence: number;
+  indentation_pts?: number;
+  alignment?: string;
+  child_block_ids?: string[];
+  associated_caption_id?: string | null;
+  associated_footnote_ids?: string[];
+  text_preview: string;
+  provenance?: string;
+  metadata?: Record<string, any>;
+}
+
+export interface RulingLineItem {
+  line_id: string;
+  page_number: number;
+  orientation: 'horizontal' | 'vertical';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  length_pts: number;
+  thickness_pts: number;
+  bbox: BoundingBox;
+}
+
+export interface PageGeometryItem {
+  page_number: number;
+  width_pts: number;
+  height_pts: number;
+  orientation: string;
+  rotation: number;
+  margins: { top: number; bottom: number; left: number; right: number };
+  content_bbox: BoundingBox;
+  header_region?: BoundingBox | null;
+  footer_region?: BoundingBox | null;
+  column_count: number;
+  columns: { column_index: number; left_pt: number; right_pt: number; width_pt: number; block_count: number }[];
+  vertical_gaps?: number[];
+  horizontal_gutters?: number[];
+}
+
+export interface PageProcessingOperationItem {
+  operation_id: string;
+  operation_name: string;
+  status: string;
+  required_capability_id: string;
+  is_capability_available: boolean;
+  selection_reason: string;
+  expected_output: string;
+  dependencies: string[];
+  resource_requirements: Record<string, any>;
+  confidence: number;
+}
+
+export interface PageProcessingPlanItem {
+  page_number: number;
+  primary_type: string;
+  detected_characteristics: string[];
+  existing_extraction_status: string;
+  quality_deficiencies: string[];
+  operations: PageProcessingOperationItem[];
+  available_operations_count: number;
+  unavailable_operations_count: number;
+  plan_confidence: number;
+}
+
+export interface PageQualityAssessmentItem {
+  spatial_consistency_score: number;
+  table_confidence: number;
+  layout_regions_count: number;
+  ruling_lines_count: number;
+  completeness_score: number;
+  deficiency_alerts: string[];
+}
+
+export interface PageUnderstandingItem {
+  page_number: number;
+  primary_type: string;
+  content_labels: { label: string; category: string; confidence: number; evidence: string; supporting_elements: string[] }[];
+  confidence: number;
+  section_context?: string | null;
+  is_mixed_content: boolean;
+  relationships: {
+    preceding_page_type?: string | null;
+    succeeding_page_type?: string | null;
+    is_continuation?: boolean;
+  };
+}
+
 export interface ExtractedPageContent {
   page_number: number;
   width_pts: number;
@@ -93,6 +187,13 @@ export interface ExtractedPageContent {
   figures: Record<string, any>[];
   raw_text: string;
   raw_markdown: string;
+  geometry?: PageGeometryItem | null;
+  layout_regions?: LayoutRegionItem[];
+  visual_hierarchy?: Record<string, any> | null;
+  page_classification?: PageUnderstandingItem | null;
+  processing_plan?: PageProcessingPlanItem | null;
+  quality_assessment?: PageQualityAssessmentItem | null;
+  ruling_lines?: RulingLineItem[];
 }
 
 export interface ExtractedContentResponse {

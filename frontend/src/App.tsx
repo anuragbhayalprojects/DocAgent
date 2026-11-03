@@ -151,6 +151,9 @@ export const App: React.FC = () => {
     }
   };
 
+  // Active page extraction data
+  const activePage = extractedContent?.pages?.find((p) => p.page_number === currentPage);
+
   // Direction B: Original PDF -> Extracted Content resolution
   const handlePageElementClick = async (page: number, xPct: number, yPct: number) => {
     try {
@@ -359,6 +362,8 @@ export const App: React.FC = () => {
                 setSelectedElementType(null);
               }}
               onPageClick={handlePageElementClick}
+              layoutRegions={activePage?.layout_regions || []}
+              rulingLines={activePage?.ruling_lines || []}
             />
           </div>
 

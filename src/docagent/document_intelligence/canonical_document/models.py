@@ -27,8 +27,8 @@ from docagent.document_intelligence.validation.models import (
     ValidationStatus,
 )
 
-CDO_SCHEMA_VERSION = "1.0.0"
-CDO_PROCESSING_VERSION = "2.3.0"
+CDO_SCHEMA_VERSION = "1.1.0"
+CDO_PROCESSING_VERSION = "2.4.0"
 
 
 class EntityType(StrEnum):
@@ -214,6 +214,11 @@ class CDOPage(BaseModel):
     reading_order_blocks: list[str] = Field(default_factory=list)
     classification: list[ClassificationLabel] = Field(default_factory=list)
     sections: list[str] = Field(default_factory=list)
+    geometry: dict[str, Any] | None = None
+    layout_regions: list[dict[str, Any]] = Field(default_factory=list)
+    visual_hierarchy: dict[str, Any] | None = None
+    processing_plan: dict[str, Any] | None = None
+    quality_assessment: dict[str, Any] | None = None
     evidence_ref: str
 
 
@@ -297,6 +302,14 @@ class CDOTable(BaseModel):
     col_count: int = Field(default=0, ge=0)
     headers: list[str] = Field(default_factory=list)
     cells: list[TableCell] = Field(default_factory=list)
+    captions: list[str] = Field(default_factory=list)
+    footnotes: list[str] = Field(default_factory=list)
+    continuation_of_table_id: str | None = None
+    continued_in_table_id: str | None = None
+    is_multi_page: bool = False
+    is_borderless: bool = False
+    ruling_lines: list[dict[str, Any]] = Field(default_factory=list)
+    column_alignments: list[dict[str, Any]] = Field(default_factory=list)
     units: str | None = None
     period: str | None = None
     extraction_method: str = "rule_based"
