@@ -376,6 +376,14 @@ export const App: React.FC = () => {
             <ExtractedContent
               content={extractedContent}
               loading={isLoading}
+              currentPage={currentPage}
+              totalPages={metadata?.page_count || extractedContent?.page_count || 1}
+              onPageChange={(p) => {
+                setCurrentPage(p);
+                setActiveHighlight(null);
+                setSelectedElementId(null);
+                setSelectedElementType(null);
+              }}
               onNavigateToCitation={handleNavigateToCitation}
               selectedElementId={selectedElementId}
               selectedElementType={selectedElementType}

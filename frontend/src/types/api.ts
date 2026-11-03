@@ -4,10 +4,10 @@
  */
 
 export interface BoundingBox {
-  l: number;
-  b: number;
-  r: number;
-  t: number;
+  l?: number;
+  b?: number;
+  r?: number;
+  t?: number;
   left_pct?: number;
   top_pct?: number;
   width_pct?: number;
@@ -66,6 +66,33 @@ export interface ExtractedTableItem {
   headers?: string[];
   rows: (string | number | null)[][];
   bounding_box?: BoundingBox | null;
+  csv_repr?: string;
+  cells?: Record<string, any>[];
+}
+
+export interface ExtractedBlockItem {
+  block_id: string;
+  block_type: string;
+  text: string;
+  bounding_box?: BoundingBox | null;
+  confidence?: number;
+}
+
+export interface ExtractedPageContent {
+  page_number: number;
+  width_pts: number;
+  height_pts: number;
+  page_type: string;
+  sections: ExtractedSectionItem[];
+  tables: ExtractedTableItem[];
+  blocks: ExtractedBlockItem[];
+  headings: string[];
+  paragraphs: string[];
+  headers: string[];
+  footers: string[];
+  figures: Record<string, any>[];
+  raw_text: string;
+  raw_markdown: string;
 }
 
 export interface ExtractedContentResponse {
@@ -74,6 +101,7 @@ export interface ExtractedContentResponse {
   page_count: number;
   sections: ExtractedSectionItem[];
   tables: ExtractedTableItem[];
+  pages?: ExtractedPageContent[];
   raw_markdown: string;
   raw_json?: Record<string, any> | null;
   warnings: string[];

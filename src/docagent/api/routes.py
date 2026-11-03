@@ -231,6 +231,27 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
                 detail=f"Failed to render page: {e}",
             ) from e
 
+    @router.get("/documents/{document_id}/pdf")
+    def get_document_pdf(document_id: str) -> Any:
+        try:
+            from fastapi.responses import FileResponse
+
+            pdf_path = svc.get_document_pdf_path(document_id)
+            return FileResponse(
+                path=str(pdf_path),
+                media_type="application/pdf",
+                filename=pdf_path.name,
+                headers={"Content-Disposition": f'inline; filename="{pdf_path.name}"'},
+            )
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            logger.error("Original PDF retrieval failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to retrieve PDF: {e}",
+            ) from e
+
     @router.get("/documents/{document_id}/metadata", response_model=DocumentMetadataResponse)
     def get_document_metadata(document_id: str) -> DocumentMetadataResponse:
         try:

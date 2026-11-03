@@ -2,7 +2,9 @@
 
 import contextlib
 import logging
+import struct
 import time
+import zlib
 from collections.abc import Generator
 from pathlib import Path
 
@@ -11,6 +13,36 @@ from docagent.document_intelligence.identification.modality import PDFModalityDe
 from docagent.document_intelligence.rendering.models import RenderedPage
 
 logger = logging.getLogger(__name__)
+
+
+def encode_rgb_to_png(
+    width: int, height: int, rgb_data: bytes, stride: int | None = None
+) -> bytes:
+    """Encode raw RGB pixel buffer directly to valid PNG bytes using standard zlib."""
+    row_len = width * 3
+    strd = stride or row_len
+    raw_scanlines = bytearray()
+    for y in range(height):
+        raw_scanlines.append(0)  # filter type 0 (None)
+        start = y * strd
+        raw_scanlines.extend(rgb_data[start : start + row_len])
+
+    compressed = zlib.compress(bytes(raw_scanlines), level=6)
+
+    def chunk(tag: bytes, data: bytes) -> bytes:
+        return (
+            struct.pack(">I", len(data))
+            + tag
+            + data
+            + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
+        )
+
+    png = bytearray(b"\x89PNG\r\n\x1a\n")
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    png.extend(chunk(b"IHDR", ihdr))
+    png.extend(chunk(b"IDAT", compressed))
+    png.extend(chunk(b"IEND", b""))
+    return bytes(png)
 
 
 class PDFRenderingError(Exception):
@@ -29,8 +61,9 @@ class PDFRenderer:
         page_number: int,
         dpi: int | None = None,
         output_dir: Path | str | None = None,
+        image_format: str = "ppm",
     ) -> RenderedPage:
-        """Render a single page from a PDF to an image file."""
+        """Render a single page from a PDF to an image file (PNG or PPM)."""
         start_time = time.perf_counter()
         src = Path(pdf_path)
 
@@ -77,10 +110,11 @@ class PDFRenderer:
         # Determine target output path
         out_dir = Path(output_dir) if output_dir else Path("data/temporary") / "rendered_pages"
         out_dir.mkdir(parents=True, exist_ok=True)
-        img_filename = f"{src.stem}_p{page_number}_{effective_dpi}dpi.ppm"
+        fmt = image_format.lower()
+        img_filename = f"{src.stem}_p{page_number}_{effective_dpi}dpi.{fmt}"
         img_path = out_dir / img_filename
 
-        # Render page via pypdfium2 raw bitmap buffer directly to binary PPM
+        # Render page via pypdfium2 raw bitmap buffer
         doc = None
         bitmap = None
         actual_w = width_px
@@ -106,9 +140,13 @@ class PDFRenderer:
                     raw_bytes[y * stride : y * stride + row_len] for y in range(actual_h)
                 )
 
-            header = f"P6\n{actual_w} {actual_h}\n255\n".encode("ascii")
             tmp_img_path = out_dir / f".tmp_{img_filename}"
-            tmp_img_path.write_bytes(header + rgb_data)
+            if fmt == "png":
+                png_bytes = encode_rgb_to_png(actual_w, actual_h, rgb_data)
+                tmp_img_path.write_bytes(png_bytes)
+            else:
+                header = f"P6\n{actual_w} {actual_h}\n255\n".encode("ascii")
+                tmp_img_path.write_bytes(header + rgb_data)
             tmp_img_path.replace(img_path)
         except ImportError as e:
             raise PDFRenderingError("pypdfium2 is required for PDF page rendering") from e
@@ -131,7 +169,7 @@ class PDFRenderer:
             width_px=actual_w,
             height_px=actual_h,
             dpi=effective_dpi,
-            image_format="ppm",
+            image_format=fmt,
             image_path=img_path,
             file_size_bytes=file_size,
             render_duration_ms=duration_ms,

@@ -227,6 +227,27 @@ class DocumentPageRenderResponse(BaseModel):
     image_path: str | None = None
 
 
+class ExtractedPageContent(BaseModel):
+    """Detailed page-level content for synchronized page inspection."""
+
+    model_config = ConfigDict(frozen=True)
+
+    page_number: int
+    width_pts: float = 595.28
+    height_pts: float = 841.89
+    page_type: str = "body"
+    sections: list[dict[str, Any]] = Field(default_factory=list)
+    tables: list[dict[str, Any]] = Field(default_factory=list)
+    blocks: list[dict[str, Any]] = Field(default_factory=list)
+    headings: list[str] = Field(default_factory=list)
+    paragraphs: list[str] = Field(default_factory=list)
+    headers: list[str] = Field(default_factory=list)
+    footers: list[str] = Field(default_factory=list)
+    figures: list[dict[str, Any]] = Field(default_factory=list)
+    raw_text: str = ""
+    raw_markdown: str = ""
+
+
 class ExtractedContentResponse(BaseModel):
     """Complete extracted document intelligence in both structured and raw modes."""
 
@@ -237,6 +258,7 @@ class ExtractedContentResponse(BaseModel):
     page_count: int
     sections: list[dict[str, Any]] = Field(default_factory=list)
     tables: list[dict[str, Any]] = Field(default_factory=list)
+    pages: list[ExtractedPageContent] = Field(default_factory=list)
     raw_markdown: str = ""
     raw_json: dict[str, Any] | None = None
     warnings: list[str] = Field(default_factory=list)

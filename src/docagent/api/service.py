@@ -38,6 +38,7 @@ from docagent.api.models import (
     DocumentUploadResponse,
     EvaluationResponse,
     ExtractedContentResponse,
+    ExtractedPageContent,
     ListPipelinesResponse,
     PipelineExecutionResponse,
     StageResultResponse,
@@ -460,7 +461,9 @@ class PipelineAPIService:
         if not doc_path:
             raise FileNotFoundError(f"Source document not found for ID '{document_id}'")
 
-        rendered = self.renderer.render_page(doc_path, page_number=page_number, dpi=dpi)
+        rendered = self.renderer.render_page(
+            doc_path, page_number=page_number, dpi=dpi, image_format="png"
+        )
         img_bytes = Path(rendered.image_path).read_bytes()
         b64_data = base64.b64encode(img_bytes).decode("ascii")
 
@@ -474,6 +477,13 @@ class PipelineAPIService:
             image_path=str(rendered.image_path),
         )
         return img_bytes, resp
+
+    def get_document_pdf_path(self, document_id: str) -> Path:
+        """Retrieve original PDF file path for a document ID."""
+        doc_path = self._find_document_path(document_id)
+        if not doc_path or not doc_path.exists():
+            raise FileNotFoundError(f"Original PDF file not found for ID '{document_id}'")
+        return doc_path
 
     def get_document_metadata(self, document_id: str) -> DocumentMetadataResponse:
         """Fetch document registration and metadata."""
@@ -626,7 +636,7 @@ class PipelineAPIService:
                     }
                 )
 
-        # 2. Process Tables
+        # 2. Process Tables with Sub-Fragment Consolidation
         raw_tables = (cdo_data.get("tables") if cdo_data else []) or []
         if not raw_tables and ext_data:
             for p in ext_data.get("pages") or []:
@@ -636,7 +646,50 @@ class PipelineAPIService:
                     t_copy["page_number"] = p_num
                     raw_tables.append(t_copy)
 
+        def _get_tbl_area(tbl: dict[str, Any]) -> float:
+            b = tbl.get("bbox")
+            if isinstance(b, dict):
+                return max(0.0, float(b.get("r", 0.0)) - float(b.get("l", 0.0))) * max(
+                    0.0, float(b.get("t", 0.0)) - float(b.get("b", 0.0))
+                )
+            return 0.0
+
+        # Group tables by page and filter out overlapping pseudo-table sub-fragments
+        page_raw_tables: dict[int, list[dict[str, Any]]] = {}
         for t in raw_tables:
+            p_num = t.get("page_number", 1)
+            page_raw_tables.setdefault(p_num, []).append(t)
+
+        consolidated_raw_tables: list[dict[str, Any]] = []
+        for p_num, p_tbls in page_raw_tables.items():
+            sorted_tbls = sorted(p_tbls, key=_get_tbl_area, reverse=True)
+            kept_on_page: list[dict[str, Any]] = []
+            for t in sorted_tbls:
+                t_area = _get_tbl_area(t)
+                tb = t.get("bbox")
+                if t_area <= 0.0 or not isinstance(tb, dict):
+                    kept_on_page.append(t)
+                    continue
+                subsumed = False
+                for larger in kept_on_page:
+                    lb = larger.get("bbox")
+                    l_area = _get_tbl_area(larger)
+                    if l_area <= t_area or not isinstance(lb, dict):
+                        continue
+                    int_l = max(float(tb.get("l", 0.0)), float(lb.get("l", 0.0)))
+                    int_r = min(float(tb.get("r", 0.0)), float(lb.get("r", 0.0)))
+                    int_b = max(float(tb.get("b", 0.0)), float(lb.get("b", 0.0)))
+                    int_t = min(float(tb.get("t", 0.0)), float(lb.get("t", 0.0)))
+                    if int_r > int_l and int_t > int_b:
+                        int_area = (int_r - int_l) * (int_t - int_b)
+                        if int_area / t_area >= 0.60:
+                            subsumed = True
+                            break
+                if not subsumed:
+                    kept_on_page.append(t)
+            consolidated_raw_tables.extend(kept_on_page)
+
+        for t in consolidated_raw_tables:
             p_num = t.get("page_number", 1)
             w_pts, h_pts = page_dims.get(p_num, (595.28, 841.89))
 
@@ -703,7 +756,140 @@ class PipelineAPIService:
                 }
             )
 
-        # Generate markdown from sections and tables
+        # 3. Build Page-Level Structured and Synchronized Content
+        pages_content: list[ExtractedPageContent] = []
+        cdo_pages_dict: dict[int, dict[str, Any]] = {}
+        if cdo_data and isinstance(cdo_data.get("pages"), list):
+            for cp in cdo_data["pages"]:
+                cdo_pages_dict[cp.get("page_number", 1)] = cp
+
+        ext_pages_dict: dict[int, dict[str, Any]] = {}
+        if ext_data and isinstance(ext_data.get("pages"), list):
+            for ep in ext_data["pages"]:
+                ext_pages_dict[ep.get("page_number", 1)] = ep
+
+        total_pages_to_build = max(page_count, max(page_dims.keys(), default=1))
+
+        for p_num in range(1, total_pages_to_build + 1):
+            w_pts, h_pts = page_dims.get(p_num, (595.28, 841.89))
+            ep = ext_pages_dict.get(p_num, {})
+            cp = cdo_pages_dict.get(p_num, {})
+
+            p_type = "body"
+            if cp.get("classification") and isinstance(cp["classification"], dict):
+                p_type = cp["classification"].get("page_type") or "body"
+
+            p_sections = [s for s in sections if s.get("page_number") == p_num]
+            p_tables = [t for t in tables if t.get("page_number") == p_num]
+
+            raw_blocks = ep.get("blocks") or []
+            p_blocks: list[dict[str, Any]] = []
+            p_headings: list[str] = []
+            p_paras: list[str] = []
+            p_headers: list[str] = []
+            p_footers: list[str] = []
+            p_raw_texts: list[str] = []
+
+            for b in raw_blocks:
+                b_type = (b.get("block_type") or "paragraph").lower()
+                b_text = (b.get("text") or "").strip()
+                if not b_text:
+                    continue
+
+                raw_b = b.get("bbox")
+                b_bbox = None
+                if isinstance(raw_b, dict):
+                    l_val = raw_b.get("l", 0.0)
+                    b_val = raw_b.get("b", 0.0)
+                    r_val = raw_b.get("r", 0.0)
+                    top = raw_b.get("t", 0.0)
+                    b_bbox = {
+                        "l": l_val,
+                        "b": b_val,
+                        "r": r_val,
+                        "t": top,
+                        "left_pct": round(max(0.0, min(100.0, (l_val / w_pts) * 100)), 2),
+                        "top_pct": round(max(0.0, min(100.0, ((h_pts - top) / h_pts) * 100)), 2),
+                        "width_pct": round(
+                            max(0.0, min(100.0, ((r_val - l_val) / w_pts) * 100)), 2
+                        ),
+                        "height_pct": round(
+                            max(0.0, min(100.0, ((top - b_val) / h_pts) * 100)), 2
+                        ),
+                    }
+
+                p_blocks.append(
+                    {
+                        "block_id": b.get("block_id") or f"blk_{p_num}_{len(p_blocks) + 1}",
+                        "block_type": b_type,
+                        "text": b_text,
+                        "bounding_box": b_bbox,
+                        "confidence": b.get("confidence", 1.0),
+                    }
+                )
+                p_raw_texts.append(b_text)
+
+                if b_type == "heading":
+                    p_headings.append(b_text)
+                elif b_type in ("header", "running_header"):
+                    p_headers.append(b_text)
+                elif b_type in ("footer", "running_footer"):
+                    p_footers.append(b_text)
+                else:
+                    p_paras.append(b_text)
+
+            for hc in ep.get("header_candidates") or []:
+                if isinstance(hc, dict) and hc.get("text"):
+                    ht = hc["text"].strip()
+                    if ht and ht not in p_headers:
+                        p_headers.append(ht)
+
+            for fc in ep.get("footer_candidates") or []:
+                if isinstance(fc, dict) and fc.get("text"):
+                    ft = fc["text"].strip()
+                    if ft and ft not in p_footers:
+                        p_footers.append(ft)
+
+            p_figures = ep.get("figures") or []
+
+            pmd_lines = [f"## Page {p_num}\n"]
+            if p_headings:
+                for h in p_headings:
+                    pmd_lines.append(f"### {h}\n")
+            if p_tables:
+                for idx, pt in enumerate(p_tables, 1):
+                    pmd_lines.append(f"#### Table {idx}\n")
+                    p_rows = pt.get("rows") or []
+                    for r in p_rows[:15]:
+                        if isinstance(r, list):
+                            pmd_lines.append("| " + " | ".join(str(c) for c in r) + " |")
+                    pmd_lines.append("\n")
+            if p_paras:
+                for pa in p_paras:
+                    pmd_lines.append(f"{pa}\n")
+
+            p_raw_md = "\n".join(pmd_lines)
+
+            pages_content.append(
+                ExtractedPageContent(
+                    page_number=p_num,
+                    width_pts=w_pts,
+                    height_pts=h_pts,
+                    page_type=p_type,
+                    sections=p_sections,
+                    tables=p_tables,
+                    blocks=p_blocks,
+                    headings=p_headings,
+                    paragraphs=p_paras,
+                    headers=p_headers,
+                    footers=p_footers,
+                    figures=p_figures,
+                    raw_text="\n\n".join(p_raw_texts),
+                    raw_markdown=p_raw_md,
+                )
+            )
+
+        # Generate complete document markdown from sections and tables
         md_lines = [f"# Extracted Intelligence: {filename}\n"]
         if sections:
             md_lines.append("## Table of Contents / Key Sections\n")
@@ -732,6 +918,7 @@ class PipelineAPIService:
             page_count=page_count,
             sections=sections,
             tables=tables,
+            pages=pages_content,
             raw_markdown=raw_md,
             raw_json=cdo_data,
             warnings=warnings,
