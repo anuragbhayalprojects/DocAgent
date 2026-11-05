@@ -18,6 +18,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+import os
 from docagent.agent_core.domain import TaskContext, TaskObjective
 from docagent.agent_core.runtime.runtime import AgentRuntime
 from docagent.agent_core.task_manager.manager import TaskManager
@@ -40,6 +41,10 @@ from docagent.api.models import (
     ExtractedContentResponse,
     ExtractedPageContent,
     ListPipelinesResponse,
+    ModelHealthItem,
+    ModelHealthResponse,
+    ModelInfoItem,
+    ModelListResponse,
     PageLayoutResponse,
     PagePlanResponse,
     PageProcessorComparisonResponse,
@@ -52,6 +57,14 @@ from docagent.api.models import (
     WorkspaceRightPane,
     WorkspaceViewResponse,
 )
+from docagent.models.capabilities.models import ModelCapability
+from docagent.models.capabilities.registry import CapabilityRegistry
+from docagent.models.gateway.gateway import ModelGateway
+from docagent.models.gateway.models import ModelRequest
+from docagent.models.gateway.resource_manager import ResourceManager
+from docagent.models.providers.mock import MockProviderAdapter
+from docagent.models.providers.ollama import OllamaProviderAdapter
+from docagent.models.registry.registry import ModelRegistry
 from docagent.document_intelligence.classification.page_classifier import PageClassifier
 from docagent.document_intelligence.extraction.models import (
     BlockType,
@@ -108,6 +121,7 @@ class PipelineAPIService:
         dataset_registry: DatasetRegistry | None = None,
         repository: DocumentRepository | None = None,
         executions_dir: Path | None = None,
+        model_gateway: ModelGateway | None = None,
     ) -> None:
         self.tool_registry = tool_registry or register_all_document_tools()
         self.tool_engine = tool_engine or ToolExecutionEngine(
@@ -146,6 +160,74 @@ class PipelineAPIService:
         )
         self._reconciler = MultiProcessorReconciler()
         self._fidelity_validator = PageFidelityValidator()
+        self.model_gateway = model_gateway
+        if self.model_gateway is None:
+            self.model_gateway = self._init_default_model_gateway()
+
+    def _init_default_model_gateway(self) -> ModelGateway | None:
+        """Instantiate default ModelGateway wired to local Ollama and mock fallback."""
+        try:
+            cfg_path = Path("config/models/registry.yaml")
+            if not cfg_path.exists():
+                return None
+            cap_reg = CapabilityRegistry()
+            cap_reg.load_from_yaml(cfg_path)
+            model_reg = ModelRegistry()
+            model_reg.load_from_yaml(cfg_path)
+
+            ollama_url = os.getenv("DOCAGENT_OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+            ollama_adapter = OllamaProviderAdapter(base_url=ollama_url)
+            mock_adapter = MockProviderAdapter(provider_name="mock")
+
+            return ModelGateway(
+                capability_registry=cap_reg,
+                model_registry=model_reg,
+                provider_adapters={"ollama": ollama_adapter, "mock": mock_adapter},
+                resource_manager=ResourceManager(max_concurrent_requests=2),
+            )
+        except Exception as e:
+            logger.warning("Could not initialize default ModelGateway: %s", e)
+            return None
+
+    def list_models(self) -> ModelListResponse:
+        """List registered AI models and capabilities."""
+        if not self.model_gateway:
+            return ModelListResponse(models=[], count=0)
+        registered = self.model_gateway.list_available_models()
+        items = [
+            ModelInfoItem(
+                model_id=m.model_id,
+                provider=m.provider,
+                capabilities=[c.value for c in m.capabilities],
+                context_window_tokens=m.context_window_tokens,
+                supports_vision=m.supports_vision,
+                supports_structured_output=m.supports_structured_output,
+                status=m.status.value,
+                is_local=m.is_local,
+                priority_rank=m.priority_rank,
+                description=m.description,
+            )
+            for m in registered
+        ]
+        return ModelListResponse(models=items, count=len(items))
+
+    def check_model_health(self) -> ModelHealthResponse:
+        """Query health of local Ollama server and registered providers."""
+        if not self.model_gateway:
+            return ModelHealthResponse(providers={}, primary_server_status="offline")
+        health_map = self.model_gateway.check_health(force_refresh=True)
+        items = {}
+        for p_name, h in health_map.items():
+            items[p_name] = ModelHealthItem(
+                provider_name=h.provider_name,
+                is_healthy=h.is_healthy,
+                latency_ms=h.latency_ms,
+                available_models=h.available_models,
+                details=h.details,
+            )
+        is_ollama_healthy = health_map.get("ollama")
+        status = "online" if is_ollama_healthy and is_ollama_healthy.is_healthy else "offline"
+        return ModelHealthResponse(providers=items, primary_server_status=status)
 
     def submit_pipeline_execution(self, req: SubmitPipelineRequest) -> PipelineExecutionResponse:
         """Submit and synchronously execute a document intelligence pipeline."""
@@ -1897,6 +1979,7 @@ class PipelineAPIService:
             elif m["element_type"] == "table" and m["element_id"] not in relevant_tables:
                 relevant_tables.append(str(m["element_id"]))
 
+        mode = "deterministic_grounded"
         if not citations:
             answer = (
                 f"I searched the full document ({ext_content.filename}, "
@@ -1924,6 +2007,38 @@ class PipelineAPIService:
                     )
             confidence = primary.confidence or 0.95
 
+            # If ModelGateway is available and responsive, synthesize grounded response with LLM
+            if self.model_gateway:
+                try:
+                    ollama_adapter = self.model_gateway.provider_adapters.get("ollama")
+                    if ollama_adapter and ollama_adapter.is_available():
+                        context_snippets = "\n---\n".join(
+                            f"[Page {c.page_number} | {c.element_type}]: {c.source_text.strip()}"
+                            for c in citations[:4]
+                        )
+                        prompt = (
+                            f"You are DocAgent, an expert autonomous document intelligence assistant.\n"
+                            f"Answer the user question accurately, professionally, and concisely using ONLY the following grounded evidence from the document '{ext_content.filename}'.\n"
+                            f"Always explicitly cite the relevant Page number(s) in your answer.\n\n"
+                            f"EVIDENCE:\n{context_snippets}\n\n"
+                            f"QUESTION: {query}\n\n"
+                            f"ANSWER:"
+                        )
+                        model_req = ModelRequest(
+                            capability=ModelCapability.QUESTION_ANSWERING,
+                            prompt=prompt,
+                            temperature=0.0,
+                            max_tokens=512,
+                            timeout_seconds=20.0,
+                        )
+                        llm_resp = self.model_gateway.generate(model_req, task_id="CHAT_SESSION")
+                        if llm_resp.content and llm_resp.content.strip():
+                            answer = llm_resp.content.strip()
+                            confidence = 0.98
+                            mode = "ollama_grounded"
+                except Exception as exc:
+                    logger.debug("Ollama chat generation skipped, falling back to deterministic excerpt: %s", exc)
+
         return DocumentChatResponse(
             document_id=req.document_id,
             question=query,
@@ -1932,5 +2047,5 @@ class PipelineAPIService:
             relevant_sections=relevant_sections,
             relevant_tables=relevant_tables,
             confidence=confidence,
-            mode="deterministic_grounded",
+            mode=mode,
         )

@@ -248,3 +248,52 @@ def test_gateway_health_check_integration(integrated_gateway: GatewayFixture) ->
     assert "mlx" in health_map
     assert health_map["ollama"].is_healthy is True
     assert health_map["mlx"].is_healthy is True
+
+
+def test_gateway_qwen_and_gemma_model_routing(integrated_gateway: GatewayFixture) -> None:
+    """Verify explicit routing to qwen2.5:7b-instruct and gemma3:4b from registry."""
+    gateway, repo, ollama_mock, _ = integrated_gateway
+    make_task(repo, "task-test-qwen-gemma")
+
+    # 1. Preferred model: qwen2.5:7b-instruct
+    ollama_mock.default_response = "Qwen 7B direct response"
+    resp_qwen = gateway.generate(
+        ModelRequest(
+            capability=ModelCapability.GENERAL_REASONING,
+            prompt="Analyze balance sheet",
+            preferred_model="qwen2.5:7b-instruct",
+            preferred_provider="ollama",
+        ),
+        task_id="task-test-qwen-gemma",
+    )
+    assert resp_qwen.model_id == "qwen2.5:7b-instruct"
+    assert resp_qwen.provider == "ollama"
+    assert resp_qwen.content == "Qwen 7B direct response"
+
+    # 2. Preferred model: gemma3:4b
+    ollama_mock.default_response = "Gemma 4B direct response"
+    resp_gemma = gateway.generate(
+        ModelRequest(
+            capability=ModelCapability.GENERAL_REASONING,
+            prompt="Analyze page layout",
+            preferred_model="gemma3:4b",
+            preferred_provider="ollama",
+        ),
+        task_id="task-test-qwen-gemma",
+    )
+    assert resp_gemma.model_id == "gemma3:4b"
+    assert resp_gemma.provider == "ollama"
+    assert resp_gemma.content == "Gemma 4B direct response"
+
+    # 3. Vision capability defaults to gemma3:4b in Ollama
+    resp_vision = gateway.generate(
+        ModelRequest(
+            capability=ModelCapability.VISION,
+            prompt="Inspect image",
+            metadata={"features": ["image"]},
+        ),
+        task_id="task-test-qwen-gemma",
+    )
+    assert resp_vision.model_id == "gemma3:4b"
+    assert resp_vision.provider == "ollama"
+

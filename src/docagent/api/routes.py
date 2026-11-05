@@ -32,6 +32,8 @@ from docagent.api.models import (
     EvaluationResponse,
     ExtractedContentResponse,
     ListPipelinesResponse,
+    ModelHealthResponse,
+    ModelListResponse,
     PageLayoutResponse,
     PagePlanResponse,
     PageProcessorComparisonResponse,
@@ -375,6 +377,28 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Chat execution failed: {e}",
+            ) from e
+
+    @router.get("/models", response_model=ModelListResponse)
+    def list_models() -> ModelListResponse:
+        try:
+            return svc.list_models()
+        except Exception as e:
+            logger.error("List models failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to list models: {e}",
+            ) from e
+
+    @router.get("/models/health", response_model=ModelHealthResponse)
+    def check_model_health() -> ModelHealthResponse:
+        try:
+            return svc.check_model_health()
+        except Exception as e:
+            logger.error("Check model health failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to check model health: {e}",
             ) from e
 
     return router

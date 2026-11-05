@@ -425,3 +425,52 @@ class DocumentResolveElementResponse(BaseModel):
     cell: dict[str, Any] | None = None
     candidates_count: int = 0
     is_ambiguous: bool = False
+
+
+class ModelInfoItem(BaseModel):
+    """Metadata for a registered AI model in the gateway."""
+
+    model_config = ConfigDict(frozen=True)
+
+    model_id: str
+    provider: str
+    capabilities: list[str] = Field(default_factory=list)
+    context_window_tokens: int = 8192
+    supports_vision: bool = False
+    supports_structured_output: bool = True
+    status: str = "AVAILABLE"
+    is_local: bool = True
+    priority_rank: int = 100
+    description: str = ""
+
+
+class ModelListResponse(BaseModel):
+    """List of registered models available through the DocAgent Model Gateway."""
+
+    model_config = ConfigDict(frozen=True)
+
+    models: list[ModelInfoItem]
+    default_provider: str = "ollama"
+    count: int = 0
+
+
+class ModelHealthItem(BaseModel):
+    """Health status of an individual provider adapter."""
+
+    model_config = ConfigDict(frozen=True)
+
+    provider_name: str
+    is_healthy: bool
+    latency_ms: float = 0.0
+    available_models: list[str] = Field(default_factory=list)
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class ModelHealthResponse(BaseModel):
+    """Aggregate health status of all registered model providers."""
+
+    model_config = ConfigDict(frozen=True)
+
+    providers: dict[str, ModelHealthItem]
+    primary_server_status: str = "online"
+

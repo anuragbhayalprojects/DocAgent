@@ -367,3 +367,57 @@ def test_create_app_integration(mock_service: MagicMock) -> None:
     app_resp = client.get("/app")
     assert app_resp.status_code == 200
     assert "DocAgent" in app_resp.text
+
+
+def test_models_endpoints(client: TestClient, mock_service: MagicMock) -> None:
+    """Test /models and /models/health endpoints."""
+    from docagent.api.models import ModelHealthItem, ModelHealthResponse, ModelInfoItem, ModelListResponse
+
+    mock_service.list_models.return_value = ModelListResponse(
+        models=[
+            ModelInfoItem(
+                model_id="qwen2.5:7b-instruct",
+                provider="ollama",
+                capabilities=["general_reasoning"],
+                context_window_tokens=32768,
+                supports_vision=False,
+                status="AVAILABLE",
+            ),
+            ModelInfoItem(
+                model_id="gemma3:4b",
+                provider="ollama",
+                capabilities=["general_reasoning", "vision"],
+                context_window_tokens=131072,
+                supports_vision=True,
+                status="AVAILABLE",
+            ),
+        ],
+        default_provider="ollama",
+        count=2,
+    )
+
+    resp = client.get("/api/v1/models")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["count"] == 2
+    assert data["models"][0]["model_id"] == "qwen2.5:7b-instruct"
+    assert data["models"][1]["supports_vision"] is True
+
+    mock_service.check_model_health.return_value = ModelHealthResponse(
+        providers={
+            "ollama": ModelHealthItem(
+                provider_name="ollama",
+                is_healthy=True,
+                latency_ms=12.5,
+                available_models=["qwen2.5:7b-instruct", "gemma3:4b"],
+            )
+        },
+        primary_server_status="online",
+    )
+
+    resp_health = client.get("/api/v1/models/health")
+    assert resp_health.status_code == 200
+    data_health = resp_health.json()
+    assert data_health["primary_server_status"] == "online"
+    assert data_health["providers"]["ollama"]["is_healthy"] is True
+

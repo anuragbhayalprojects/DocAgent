@@ -30,6 +30,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -40,6 +44,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -50,6 +58,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:3b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-3B-Instruct-4bit"
 
@@ -60,6 +72,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -70,6 +86,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:3b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-3B-Instruct-4bit"
 
@@ -80,6 +100,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -90,6 +114,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -100,6 +128,10 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "qwen2.5:7b-instruct-q4_K_M"
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -119,6 +151,8 @@ capabilities:
     required_features: ["image_input"]
     preferred_models:
       - provider: "ollama"
+        model: "gemma3:4b"
+      - provider: "ollama"
         model: "qwen2.5-vl:3b-instruct-q4_K_M"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-VL-3B-Instruct-4bit"
@@ -128,6 +162,8 @@ capabilities:
     min_context_window: 8192
     required_features: ["image_input"]
     preferred_models:
+      - provider: "ollama"
+        model: "gemma3:4b"
       - provider: "ollama"
         model: "qwen2.5-vl:3b-instruct-q4_K_M"
       - provider: "mlx"
@@ -261,3 +297,82 @@ models:
       max_output_tokens: 768
     priority_rank: 10
     description: "Local embedding model for semantic retrieval"
+
+  - model_id: "qwen2.5:7b-instruct"
+    provider: "ollama"
+    model_version: "latest"
+    is_local: true
+    capabilities:
+      - "general_reasoning"
+      - "reasoning_general"
+      - "structured_extraction"
+      - "summarisation"
+      - "question_answering"
+      - "text_generation"
+    context_window_tokens: 32768
+    supports_structured_output: true
+    supports_vision: false
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 4600
+      min_ram_mb: 8192
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 1
+      default_timeout_seconds: 60.0
+      max_output_tokens: 4096
+    priority_rank: 11
+    description: "Primary 7B general reasoning and structured extraction model (Ollama)"
+
+  - model_id: "qwen2.5:3b-instruct"
+    provider: "ollama"
+    model_version: "latest"
+    is_local: true
+    capabilities:
+      - "classification"
+      - "fast_extraction"
+      - "structured_extraction"
+    context_window_tokens: 32768
+    supports_structured_output: true
+    supports_vision: false
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 2200
+      min_ram_mb: 4096
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 2
+      default_timeout_seconds: 30.0
+      max_output_tokens: 2048
+    priority_rank: 21
+    description: "Fast 3B model for classification and lightweight extraction (Ollama)"
+
+  - model_id: "gemma3:4b"
+    provider: "ollama"
+    model_version: "latest"
+    is_local: true
+    capabilities:
+      - "general_reasoning"
+      - "reasoning_general"
+      - "summarisation"
+      - "question_answering"
+      - "text_generation"
+      - "vision"
+      - "vision_layout"
+    context_window_tokens: 131072
+    supports_structured_output: true
+    supports_vision: true
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 3400
+      min_ram_mb: 8192
+      device: "apple_silicon_gpu"
+    status: "AVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 1
+      default_timeout_seconds: 60.0
+      max_output_tokens: 4096
+    priority_rank: 15
+    description: "Multimodal Gemma 3 4B model with 131k context window for reasoning and vision (Ollama)"

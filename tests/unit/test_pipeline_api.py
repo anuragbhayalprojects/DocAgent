@@ -118,6 +118,24 @@ def test_pipeline_api_service_list_pipelines() -> None:
     assert "pdf_extraction_pipeline" in pipeline_ids
 
 
+def test_pipeline_api_service_model_gateway_integration() -> None:
+    """Verify PipelineAPIService wires ModelGateway with Ollama models and mock fallback."""
+    service = PipelineAPIService()
+    assert service.model_gateway is not None
+
+    models_resp = service.list_models()
+    assert models_resp.count >= 8
+    model_ids = [m.model_id for m in models_resp.models]
+    assert "qwen2.5:7b-instruct" in model_ids
+    assert "qwen2.5:3b-instruct" in model_ids
+    assert "gemma3:4b" in model_ids
+
+    health_resp = service.check_model_health()
+    assert "mock" in health_resp.providers
+    assert health_resp.providers["mock"].is_healthy is True
+
+
+
 def test_pipeline_api_service_path_boundary_enforcement() -> None:
     """Verify submit_pipeline_execution rejects paths violating workspace boundaries."""
     service = PipelineAPIService()

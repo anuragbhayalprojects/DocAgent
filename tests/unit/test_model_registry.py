@@ -139,6 +139,25 @@ def test_model_registry_load_from_yaml() -> None:
     assert qwen7b.supports_structured_output
     assert qwen7b.context_window_tokens >= 8192
 
+    # Check that qwen2.5:7b-instruct and qwen2.5:3b-instruct are registered
+    qwen7b_clean = reg.get("qwen2.5:7b-instruct", "ollama")
+    assert qwen7b_clean is not None
+    assert qwen7b_clean.context_window_tokens == 32768
+    assert ModelCapability.GENERAL_REASONING in qwen7b_clean.capabilities
+
+    qwen3b_clean = reg.get("qwen2.5:3b-instruct", "ollama")
+    assert qwen3b_clean is not None
+    assert qwen3b_clean.context_window_tokens == 32768
+    assert ModelCapability.FAST_EXTRACTION in qwen3b_clean.capabilities
+
+    # Check that gemma3:4b is registered with vision and 131k context window
+    gemma4b = reg.get("gemma3:4b", "ollama")
+    assert gemma4b is not None
+    assert gemma4b.supports_vision is True
+    assert gemma4b.context_window_tokens == 131072
+    assert ModelCapability.VISION in gemma4b.capabilities
+    assert ModelCapability.GENERAL_REASONING in gemma4b.capabilities
+
     # Check non-existent config path
     with pytest.raises(FileNotFoundError):
         reg.load_from_yaml("nonexistent/config.yaml")
