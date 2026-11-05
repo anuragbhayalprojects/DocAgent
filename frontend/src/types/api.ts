@@ -200,6 +200,7 @@ export interface ExtractedPageContent {
   reconciliation_audit?: ReconciliationAuditItem[];
   routing_decision?: Record<string, any> | null;
   processor_outputs?: Record<string, any>;
+  fidelity_report?: Record<string, any> | null;
 }
 
 export interface ReconstructedSequenceElement {

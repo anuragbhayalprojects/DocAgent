@@ -170,12 +170,30 @@ class PageFidelityValidator:
             if snippet:
                 native_texts.add(snippet)
 
-        # Build set from sequence element texts
+        # Build set from sequence element texts (including table cells)
         seq_texts = set()
         for el in seq:
             snippet = (el.text or "").strip()[:30]
             if snippet:
                 seq_texts.add(snippet)
+            if el.element_type == "table" and el.table_data:
+                rows = el.table_data.get("rows") or []
+                for r in rows:
+                    if isinstance(r, list):
+                        for c in r:
+                            c_snip = str(c or "").strip()[:30]
+                            if c_snip:
+                                seq_texts.add(c_snip)
+                    elif isinstance(r, dict):
+                        for v in r.values():
+                            c_snip = str(v or "").strip()[:30]
+                            if c_snip:
+                                seq_texts.add(c_snip)
+                headers = el.table_data.get("headers") or []
+                for h in headers:
+                    h_snip = str(h or "").strip()[:30]
+                    if h_snip:
+                        seq_texts.add(h_snip)
 
         total_native = len(native_texts)
         if total_native == 0:
@@ -367,8 +385,8 @@ class PageFidelityValidator:
 
             for seq_tbl in seq_tables:
                 td = seq_tbl.table_data or {}
-                seq_rows = td.get("row_count", 0) or len(td.get("rows", []))
-                seq_cols = td.get("col_count", 0)
+                seq_rows = td.get("row_count") or td.get("num_rows") or len(td.get("rows", []))
+                seq_cols = td.get("col_count") or td.get("num_cols") or len(td.get("headers", []))
 
                 if seq_rows == 0 and seq_cols == 0:
                     continue

@@ -7,6 +7,7 @@ layout detection, and structured JSON / Markdown extraction.
 from __future__ import annotations
 
 import logging
+import socket
 import time
 from pathlib import Path
 from typing import Any, Sequence
@@ -60,13 +61,29 @@ class MarkerPipelineAdapter(BaseDocumentProcessorAdapter):
         self.llm_service = llm_service
         self._converter: Any = None
 
+    @staticmethod
+    def _is_loopback_accessible() -> bool:
+        """Check if local loopback networking is permitted in this execution environment."""
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(0.05)
+                s.bind(("127.0.0.1", 0))
+                port = s.getsockname()[1]
+                s.listen(1)
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s2:
+                    s2.settimeout(0.05)
+                    s2.connect(("127.0.0.1", port))
+            return True
+        except Exception:
+            return False
+
     def check_availability(self) -> bool:
-        """Marker is available locally via marker-pdf package."""
+        """Marker is available locally via marker-pdf package when local IPC/socket is permitted."""
         try:
             import marker  # noqa: F401
             import marker.converters.pdf  # noqa: F401
 
-            return True
+            return self._is_loopback_accessible()
         except ImportError:
             return False
 
@@ -77,11 +94,11 @@ class MarkerPipelineAdapter(BaseDocumentProcessorAdapter):
                 from marker.converters.pdf import PdfConverter
                 from marker.models import create_model_dict
 
-                # In fast mode, pass minimal artifact dict
-                artifact_dict = create_model_dict() if self.mode == "balanced" else {}
+                artifact_dict = create_model_dict()
                 self._converter = PdfConverter(
                     artifact_dict=artifact_dict,
                     llm_service=self.llm_service,
+                    config={"mode": self.mode},
                 )
             except Exception as e:
                 logger.warning("Could not initialize Marker PdfConverter: %s", e)
@@ -122,9 +139,12 @@ class MarkerPipelineAdapter(BaseDocumentProcessorAdapter):
 
         if converter is not None:
             try:
-                # Call converter with specific page_range [page_idx, page_idx] (0-based)
+                # Set target page_range (0-based) in converter config
                 page_idx = page_number - 1
-                rendered = converter(str(pdf_p), page_range=[page_idx, page_idx])
+                if hasattr(converter, "config") and isinstance(converter.config, dict):
+                    converter.config["page_range"] = [page_idx]
+
+                rendered = converter(str(pdf_p))
 
                 from marker.output import text_from_rendered
 

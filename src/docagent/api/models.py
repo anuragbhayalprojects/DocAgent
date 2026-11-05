@@ -266,6 +266,10 @@ class ExtractedPageContent(BaseModel):
         default_factory=dict,
         description="Individual processor outputs for comparative inspection",
     )
+    fidelity_report: dict[str, Any] | None = Field(
+        default=None,
+        description="Quantitative structural fidelity report for reconstructed page",
+    )
 
 
 class PageLayoutResponse(BaseModel):

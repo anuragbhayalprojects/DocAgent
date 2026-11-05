@@ -54,14 +54,12 @@ DOCUMENTS = {
 def _measure_native_pdfium(pdf_path: str, page_number: int) -> dict[str, Any]:
     """Benchmark native PDFium extraction via NativePDFParser."""
     try:
-        from docagent.document_intelligence.extraction.native_parser import NativePDFParser
+        from docagent.document_intelligence.parsing.native_pdf import NativePDFParser
 
         parser = NativePDFParser()
         tracemalloc.start()
         t0 = time.perf_counter()
-        ep = parser.parse_pdf(pdf_path)
-        # find the requested page
-        page = next((p for p in ep.pages if p.page_number == page_number), None)
+        page = parser.parse_page(pdf_path, page_number=page_number)
         dur_ms = (time.perf_counter() - t0) * 1000
         current, peak = tracemalloc.get_traced_memory()
         tracemalloc.stop()
@@ -219,14 +217,13 @@ def _get_page_dims(pdf_path: str, page_number: int) -> tuple[float, float]:
 def _measure_routing(pdf_path: str, page_number: int) -> dict[str, Any]:
     """Run the intelligent router on a page and report the decision."""
     try:
-        from docagent.document_intelligence.extraction.native_parser import NativePDFParser
-        from docagent.document_intelligence.layout.engine import VisualLayoutEngine
+        from docagent.document_intelligence.parsing.native_pdf import NativePDFParser
+        from docagent.document_intelligence.layout.visual_layout_engine import VisualLayoutEngine
         from docagent.document_intelligence.classification.page_classifier import PageClassifier
         from docagent.document_intelligence.processors.router import IntelligentProcessorRouter
 
         parser = NativePDFParser()
-        ep = parser.parse_pdf(pdf_path)
-        page = next((p for p in ep.pages if p.page_number == page_number), None)
+        page = parser.parse_page(pdf_path, page_number=page_number)
         if not page:
             return {"routing_decision": None, "error": "page not found"}
 
@@ -235,7 +232,7 @@ def _measure_routing(pdf_path: str, page_number: int) -> dict[str, Any]:
         router = IntelligentProcessorRouter()
 
         layout = layout_engine.analyze_page_layout(page, pdf_path=Path(pdf_path))
-        understanding = classifier.classify_page(page, layout_result=layout)
+        understanding = classifier.classify_page(page, regions=layout.regions)
 
         t0 = time.perf_counter()
         decision = router.decide_routing(understanding=understanding, layout=layout)

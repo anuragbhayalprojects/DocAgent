@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import os
+import socket
 import time
 from pathlib import Path
 from typing import Any, Sequence
@@ -62,17 +63,44 @@ class SuryaDocumentAIAdapter(BaseDocumentProcessorAdapter):
         super().__init__(metadata)
         self.inference_backend = inference_backend
         self.inference_url = inference_url or os.getenv("SURYA_INFERENCE_URL")
+
+        if "LLAMA_CPP_BINARY" not in os.environ:
+            for candidate in (
+                "/opt/homebrew/Cellar/ollama/0.40.11/libexec/lib/ollama/llama-server",
+                "/opt/homebrew/bin/llama-server",
+                "/usr/local/bin/llama-server",
+            ):
+                if Path(candidate).exists():
+                    os.environ["LLAMA_CPP_BINARY"] = candidate
+                    break
+
         self._inference_manager: Any = None
         self._layout_predictor: Any = None
         self._table_predictor: Any = None
 
+    @staticmethod
+    def _is_loopback_accessible() -> bool:
+        """Check if local loopback networking is permitted in this execution environment."""
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.settimeout(0.05)
+                s.bind(("127.0.0.1", 0))
+                port = s.getsockname()[1]
+                s.listen(1)
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s2:
+                    s2.settimeout(0.05)
+                    s2.connect(("127.0.0.1", port))
+            return True
+        except Exception:
+            return False
+
     def check_availability(self) -> bool:
-        """Surya is available locally on Apple Silicon / CPU."""
+        """Surya is available locally on Apple Silicon / CPU when local IPC/socket is permitted."""
         try:
             import surya.layout  # noqa: F401
             import surya.table_rec  # noqa: F401
 
-            return True
+            return self._is_loopback_accessible()
         except ImportError:
             return False
 
@@ -83,6 +111,12 @@ class SuryaDocumentAIAdapter(BaseDocumentProcessorAdapter):
                 from surya.layout import LayoutPredictor
                 from surya.settings import settings
 
+                settings.SURYA_INFERENCE_STARTUP_TIMEOUT = float(
+                    os.getenv("SURYA_INFERENCE_STARTUP_TIMEOUT", "5.0")
+                )
+                settings.SURYA_INFERENCE_TIMEOUT_SECONDS = float(
+                    os.getenv("SURYA_INFERENCE_TIMEOUT_SECONDS", "15.0")
+                )
                 if self.inference_backend:
                     settings.SURYA_INFERENCE_BACKEND = self.inference_backend
                 if self.inference_url:
@@ -100,6 +134,12 @@ class SuryaDocumentAIAdapter(BaseDocumentProcessorAdapter):
                 from surya.table_rec import TableRecPredictor
                 from surya.settings import settings
 
+                settings.SURYA_INFERENCE_STARTUP_TIMEOUT = float(
+                    os.getenv("SURYA_INFERENCE_STARTUP_TIMEOUT", "5.0")
+                )
+                settings.SURYA_INFERENCE_TIMEOUT_SECONDS = float(
+                    os.getenv("SURYA_INFERENCE_TIMEOUT_SECONDS", "15.0")
+                )
                 if self.inference_backend:
                     settings.SURYA_INFERENCE_BACKEND = self.inference_backend
                 if self.inference_url:

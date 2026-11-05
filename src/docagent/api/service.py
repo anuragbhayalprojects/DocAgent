@@ -73,6 +73,7 @@ from docagent.document_intelligence.planning.page_processing_planner import Page
 from docagent.document_intelligence.recipes.registry import RecipeRegistry
 from docagent.document_intelligence.rendering.renderer import PDFRenderer
 from docagent.document_intelligence.tables.enhanced_reconstructor import EnhancedTableReconstructor
+from docagent.document_intelligence.validation.fidelity_validator import PageFidelityValidator
 from docagent.document_intelligence.processors import (
     ChandraOCR2Adapter,
     IntelligentProcessorRouter,
@@ -144,6 +145,7 @@ class PipelineAPIService:
             }
         )
         self._reconciler = MultiProcessorReconciler()
+        self._fidelity_validator = PageFidelityValidator()
 
     def submit_pipeline_execution(self, req: SubmitPipelineRequest) -> PipelineExecutionResponse:
         """Submit and synchronously execute a document intelligence pipeline."""
@@ -1022,7 +1024,54 @@ class PipelineAPIService:
                 quality_score=quality_assessment.get("spatial_consistency_score", 1.0),
             )
 
-            # Multi-Processor Reconciliation
+            # Conditionally execute secondary processors based on intelligent routing
+            active_processor_results: dict[str, Any] = {}
+            target_processors = [routing_dec.primary_processor] + routing_dec.secondary_processors
+
+            # 1. Surya Document AI (for layout analysis / table recognition when routed)
+            if any(p in (ProcessorType.SURYA_FULL, ProcessorType.SURYA_LAYOUT, ProcessorType.SURYA_TABLE) for p in target_processors):
+                if self._surya_adapter.is_available():
+                    try:
+                        surya_res = self._surya_adapter.process_page(
+                            pdf_path=pdf_path,
+                            page_number=p_num,
+                            page_width=w_pts,
+                            page_height=h_pts,
+                            operations=routing_dec.operations,
+                        )
+                        active_processor_results["surya"] = surya_res
+                    except Exception as e:
+                        logger.warning("Surya execution skipped on page %d: %s", p_num, e)
+
+            # 2. Marker PDF Pipeline (for composite extraction / reading order when routed)
+            if any(p == ProcessorType.MARKER_PDF for p in target_processors):
+                if self._marker_adapter.is_available():
+                    try:
+                        marker_res = self._marker_adapter.process_page(
+                            pdf_path=pdf_path,
+                            page_number=p_num,
+                            page_width=w_pts,
+                            page_height=h_pts,
+                        )
+                        active_processor_results["marker_pdf"] = marker_res
+                    except Exception as e:
+                        logger.warning("Marker execution skipped on page %d: %s", p_num, e)
+
+            # 3. Chandra OCR 2 (when routed and endpoint available)
+            if any(p == ProcessorType.CHANDRA_OCR_2 for p in target_processors):
+                if self._chandra_adapter.is_available():
+                    try:
+                        chandra_res = self._chandra_adapter.process_page(
+                            pdf_path=pdf_path,
+                            page_number=p_num,
+                            page_width=w_pts,
+                            page_height=h_pts,
+                        )
+                        active_processor_results["chandra_ocr_2"] = chandra_res
+                    except Exception as e:
+                        logger.warning("Chandra execution skipped on page %d: %s", p_num, e)
+
+            # Multi-Processor Reconciliation with active candidate outputs
             reconciled_res = self._reconciler.reconcile_page(
                 page_number=p_num,
                 page_width=w_pts,
@@ -1031,11 +1080,21 @@ class PipelineAPIService:
                 native_tables=reconstructed_tables,
                 native_regions=layout_res.regions,
                 ruling_lines=layout_res.ruling_lines,
-                processor_results=None,
+                processor_results=active_processor_results,
             )
 
             reconciled_seq = [el.model_dump() for el in reconciled_res.sequence_elements]
             reconciliation_audit = [a.model_dump() for a in reconciled_res.audit_entries]
+
+            # Structural fidelity validation report
+            fidelity_report = self._fidelity_validator.validate(
+                page_number=p_num,
+                sequence_elements=reconciled_res.sequence_elements,
+                native_blocks=extracted_blocks,
+                native_tables=reconstructed_tables,
+            )
+
+            # Build processor execution output matrix
             processor_outputs = {
                 "native_pdfium": {
                     "status": "executed",
@@ -1044,16 +1103,30 @@ class PipelineAPIService:
                     "ruling_lines_count": len(layout_res.ruling_lines),
                 },
                 "surya": {
-                    "status": "available" if self._surya_adapter.is_available() else "unavailable",
+                    "status": active_processor_results["surya"].status.value
+                    if "surya" in active_processor_results
+                    else ("available" if self._surya_adapter.is_available() else "unavailable"),
                     "backend": self._surya_adapter.get_metadata().execution_backend,
+                    "blocks_count": len(active_processor_results["surya"].blocks) if "surya" in active_processor_results else 0,
+                    "tables_count": len(active_processor_results["surya"].tables) if "surya" in active_processor_results else 0,
+                    "duration_ms": active_processor_results["surya"].duration_ms if "surya" in active_processor_results else None,
                 },
                 "chandra_ocr_2": {
-                    "status": "available" if self._chandra_adapter.is_available() else "unavailable",
+                    "status": active_processor_results["chandra_ocr_2"].status.value
+                    if "chandra_ocr_2" in active_processor_results
+                    else ("available" if self._chandra_adapter.is_available() else "unavailable"),
                     "backend": self._chandra_adapter.get_metadata().execution_backend,
+                    "blocks_count": len(active_processor_results["chandra_ocr_2"].blocks) if "chandra_ocr_2" in active_processor_results else 0,
+                    "tables_count": len(active_processor_results["chandra_ocr_2"].tables) if "chandra_ocr_2" in active_processor_results else 0,
                 },
                 "marker_pdf": {
-                    "status": "available" if self._marker_adapter.is_available() else "unavailable",
-                    "backend": "cpu",
+                    "status": active_processor_results["marker_pdf"].status.value
+                    if "marker_pdf" in active_processor_results
+                    else ("available" if self._marker_adapter.is_available() else "unavailable"),
+                    "backend": self._marker_adapter.get_metadata().execution_backend,
+                    "blocks_count": len(active_processor_results["marker_pdf"].blocks) if "marker_pdf" in active_processor_results else 0,
+                    "tables_count": len(active_processor_results["marker_pdf"].tables) if "marker_pdf" in active_processor_results else 0,
+                    "duration_ms": active_processor_results["marker_pdf"].duration_ms if "marker_pdf" in active_processor_results else None,
                 },
             }
 
@@ -1104,6 +1177,7 @@ class PipelineAPIService:
                     reconciliation_audit=reconciliation_audit,
                     routing_decision=routing_dec.model_dump(),
                     processor_outputs=processor_outputs,
+                    fidelity_report=fidelity_report.model_dump(),
                 )
             )
 
