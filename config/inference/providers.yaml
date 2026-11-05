@@ -1,0 +1,23 @@
+# DocAgent Inference Providers Configuration
+# Configures local model inference servers and daemon connections.
+
+primary_provider: "ollama"
+
+providers:
+  ollama:
+    type: "local_http"
+    base_url: "http://127.0.0.1:11434"
+    health_endpoint: "/api/tags"
+    active_endpoint: "/api/ps"
+    default_timeout_seconds: 60.0
+    keep_alive: "5m"
+    max_concurrent_requests: 1
+    allow_remote: false
+    description: "Primary local Ollama server running on loopback for Apple Silicon inference"
+
+  mock:
+    type: "synthetic_test"
+    default_timeout_seconds: 5.0
+    max_concurrent_requests: 10
+    allow_remote: false
+    description: "Synthetic testing and offline fallback provider"

@@ -1,0 +1,23 @@
+# DocAgent Model Aliases Mapping
+# Maps legacy, alternative, or shorthand model tags to canonical model IDs.
+# Allows backwards compatibility across tests and existing scripts without modifying underlying weights.
+
+aliases:
+  # Qwen 2.5 7B
+  "qwen2.5:7b": "qwen2.5:7b-instruct"
+  "qwen2.5:7b-instruct-q4_K_M": "qwen2.5:7b-instruct"
+  "qwen-7b": "qwen2.5:7b-instruct"
+
+  # Qwen 2.5 3B
+  "qwen2.5:3b": "qwen2.5:3b-instruct"
+  "qwen2.5:3b-instruct-q4_K_M": "qwen2.5:3b-instruct"
+  "qwen-3b": "qwen2.5:3b-instruct"
+
+  # Gemma 3 4B
+  "gemma3": "gemma3:4b"
+  "gemma3:4b-it": "gemma3:4b"
+  "gemma-4b": "gemma3:4b"
+
+  # Chandra
+  "chandra": "datalab-to/chandra-ocr-2"
+  "chandra-2": "datalab-to/chandra-ocr-2"

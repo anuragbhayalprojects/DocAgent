@@ -87,13 +87,18 @@ class ModelRouter:
 
         # 3. Build ranked candidate list
         ranked_candidates: list[ModelMetadata] = []
+        resolved_pref = (
+            self.model_registry.resolve_alias(request.preferred_model)
+            if request.preferred_model
+            else None
+        )
 
         # If caller specified preferred model / provider
         if request.preferred_model:
             preferred = [
                 m
                 for m in candidates
-                if m.model_id == request.preferred_model
+                if (m.model_id in (request.preferred_model, resolved_pref))
                 and (
                     not request.preferred_provider
                     or m.provider.lower() == request.preferred_provider.lower()
@@ -101,19 +106,41 @@ class ModelRouter:
             ]
             ranked_candidates.extend(preferred)
 
-        # Then models in capability preferred_models list
+        # Then active models in capability preferred_models list
         if cap_spec:
             for pm in cap_spec.preferred_models:
+                canon_pm = self.model_registry.resolve_alias(pm.model)
                 matching = [
                     m
                     for m in candidates
-                    if m.provider.lower() == pm.provider.lower() and m.model_id == pm.model
+                    if m.provider.lower() == pm.provider.lower()
+                    and (m.model_id in (pm.model, canon_pm))
+                    and m.is_active
                 ]
                 for m in matching:
                     if m not in ranked_candidates:
                         ranked_candidates.append(m)
 
-        # Then remaining candidates by priority rank
+        # Then remaining active candidates
+        for m in [c for c in candidates if c.is_active]:
+            if m not in ranked_candidates:
+                ranked_candidates.append(m)
+
+        # Then inactive preferred models as fallback
+        if cap_spec:
+            for pm in cap_spec.preferred_models:
+                canon_pm = self.model_registry.resolve_alias(pm.model)
+                matching = [
+                    m
+                    for m in candidates
+                    if m.provider.lower() == pm.provider.lower()
+                    and (m.model_id in (pm.model, canon_pm))
+                ]
+                for m in matching:
+                    if m not in ranked_candidates:
+                        ranked_candidates.append(m)
+
+        # Finally any remaining candidates by priority rank
         for m in candidates:
             if m not in ranked_candidates:
                 ranked_candidates.append(m)
@@ -127,7 +154,11 @@ class ModelRouter:
 
         primary_candidate = ranked_candidates[0] if ranked_candidates else None
 
-        for idx, candidate in enumerate(ranked_candidates):
+        # Pass 1: Try active candidates (or user-preferred model) first
+        active_candidates = [
+            c for c in ranked_candidates if c.is_active or request.preferred_model
+        ]
+        for idx, candidate in enumerate(active_candidates):
             # Check model status
             if candidate.status == ModelStatus.UNAVAILABLE:
                 rejection_reasons.append(
@@ -163,10 +194,10 @@ class ModelRouter:
                 )
                 continue
 
-            # Found a match!
+            # Found a match among active models!
             selected_model = candidate
             selected_adapter = adapter
-            if idx > 0 and primary_candidate:
+            if idx > 0 and primary_candidate and candidate != primary_candidate:
                 fallback_occurred = True
                 rej_str = rejection_reasons[0] if rejection_reasons else "unavailable"
                 fallback_reason = (
@@ -175,6 +206,56 @@ class ModelRouter:
                     f"'{candidate.provider}/{candidate.model_id}'."
                 )
             break
+
+        # Pass 2: If no active candidate succeeded, fall back to inactive candidates
+        if not selected_model:
+            remaining_candidates = [c for c in ranked_candidates if c not in active_candidates]
+            for candidate in remaining_candidates:
+                # Check model status
+                if candidate.status == ModelStatus.UNAVAILABLE:
+                    rejection_reasons.append(
+                        f"Model {candidate.provider}/{candidate.model_id} status is UNAVAILABLE"
+                    )
+                    continue
+
+                # Check requirements
+                satisfied, reason = self.capability_registry.satisfies_requirements(
+                    requirements=requirements,
+                    model_context_window=candidate.context_window_tokens,
+                    supports_structured_output=candidate.supports_structured_output,
+                    supports_vision=candidate.supports_vision,
+                )
+                if not satisfied:
+                    rejection_reasons.append(
+                        f"Model {candidate.provider}/{candidate.model_id} unsatisfied: {reason}"
+                    )
+                    continue
+
+                # Check provider adapter registration
+                adapter = self.provider_adapters.get(candidate.provider.lower())
+                if not adapter:
+                    rejection_reasons.append(
+                        f"Provider '{candidate.provider}' has no registered adapter in gateway"
+                    )
+                    continue
+
+                # Check provider availability
+                if not adapter.is_available():
+                    rejection_reasons.append(
+                        f"Provider '{candidate.provider}' is offline or unreachable"
+                    )
+                    continue
+
+                # Found a fallback match!
+                selected_model = candidate
+                selected_adapter = adapter
+                fallback_occurred = True
+                rej_str = rejection_reasons[0] if rejection_reasons else "unavailable"
+                fallback_reason = (
+                    f"Active models were not selectable ({rej_str}); fell back to "
+                    f"'{candidate.provider}/{candidate.model_id}'."
+                )
+                break
 
         if not selected_model or not selected_adapter:
             reasons_summary = "; ".join(rejection_reasons)

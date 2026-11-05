@@ -1,0 +1,20 @@
+# DocAgent Document Processing & Routing Thresholds
+# Externalises all routing heuristic thresholds and extraction parameters.
+
+routing_thresholds:
+  scanned_quality_threshold: 0.60
+  scanned_min_chars_threshold: 50
+  vector_ruling_lines_threshold: 10
+  multi_column_column_threshold: 2
+  max_memory_budget_mb: 8192
+
+table_thresholds:
+  min_table_cells: 4
+  min_table_rows: 2
+  min_table_cols: 2
+  grid_alignment_tolerance_pts: 3.0
+  header_row_detection_confidence: 0.70
+
+reconciliation_thresholds:
+  element_agreement_min_score: 0.75
+  geometric_overlap_iou_threshold: 0.50

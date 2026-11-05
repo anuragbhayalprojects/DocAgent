@@ -1,0 +1,66 @@
+# DocAgent Model Activation Profiles
+# Defines runtime model activation states without deleting or modifying downloaded weights.
+# Active profile determines which models are loaded and selected for execution.
+
+default_profile: "local_balanced"
+
+profiles:
+  local_balanced:
+    name: "Local Balanced"
+    description: "Default profile for Apple Silicon M5 (16GB). Qwen 2.5 7B active for general reasoning and analysis, specialised document processors enabled."
+    primary_llm: "qwen2.5:7b-instruct"
+    active_models:
+      - "qwen2.5:7b-instruct"
+    inactive_models:
+      - "qwen2.5:3b-instruct"
+      - "gemma3:4b"
+      - "datalab-to/chandra-ocr-2"
+    active_processors:
+      - "native_pdfium"
+      - "surya_table"
+      - "marker_pdf"
+    inactive_processors:
+      - "chandra_ocr_2"
+    max_concurrent_inferences: 1
+    idle_unload_timeout_seconds: 300
+    keep_alive: "5m"
+
+  local_lightweight:
+    name: "Local Lightweight"
+    description: "High-throughput lightweight profile. Qwen 2.5 3B active for fast classification and lightweight extraction."
+    primary_llm: "qwen2.5:3b-instruct"
+    active_models:
+      - "qwen2.5:3b-instruct"
+    inactive_models:
+      - "qwen2.5:7b-instruct"
+      - "gemma3:4b"
+      - "datalab-to/chandra-ocr-2"
+    active_processors:
+      - "native_pdfium"
+      - "surya_table"
+    inactive_processors:
+      - "chandra_ocr_2"
+      - "marker_pdf"
+    max_concurrent_inferences: 2
+    idle_unload_timeout_seconds: 180
+    keep_alive: "3m"
+
+  local_multimodal:
+    name: "Local Multimodal"
+    description: "Vision-enabled profile. Qwen 2.5 7B active for text reasoning alongside Gemma 3 4B for visual document and image inspection."
+    primary_llm: "qwen2.5:7b-instruct"
+    active_models:
+      - "qwen2.5:7b-instruct"
+      - "gemma3:4b"
+    inactive_models:
+      - "qwen2.5:3b-instruct"
+      - "datalab-to/chandra-ocr-2"
+    active_processors:
+      - "native_pdfium"
+      - "surya_table"
+      - "marker_pdf"
+    inactive_processors:
+      - "chandra_ocr_2"
+    max_concurrent_inferences: 1
+    idle_unload_timeout_seconds: 300
+    keep_alive: "5m"

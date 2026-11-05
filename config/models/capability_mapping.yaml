@@ -1,0 +1,92 @@
+# DocAgent Capability to Model Mapping
+# Declares preferred models for each operational capability.
+# Model Router resolves the highest-ranked *active* model supporting the capability.
+
+capabilities:
+  general_reasoning:
+    description: "Complex planning, multi-step synthesis, and document reasoning"
+    min_context_window: 8192
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
+
+  reasoning_general:
+    description: "Alias for general_reasoning"
+    min_context_window: 8192
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
+
+  question_answering:
+    description: "Grounded Q&A over document pages and bounding boxes"
+    min_context_window: 8192
+    required_features: []
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
+
+  summarisation:
+    description: "Executive summaries, findings distillation, and section reduction"
+    min_context_window: 8192
+    required_features: []
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "gemma3:4b"
+
+  structured_extraction:
+    description: "Strict schema extraction for tables, financial metrics, and entities"
+    min_context_window: 8192
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
+
+  fast_extraction:
+    description: "High-throughput tabular extraction and entity parsing"
+    min_context_window: 4096
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
+
+  classification:
+    description: "Document taxonomy classification and routing"
+    min_context_window: 4096
+    required_features: ["structured_json"]
+    preferred_models:
+      - provider: "ollama"
+        model: "qwen2.5:7b-instruct"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
+
+  vision:
+    description: "Multimodal visual inspection, charts, and page layout understanding"
+    min_context_window: 8192
+    required_features: ["image_input"]
+    preferred_models:
+      - provider: "ollama"
+        model: "gemma3:4b"
+
+  vision_layout:
+    description: "Visual layout inspection of scanned document pages"
+    min_context_window: 8192
+    required_features: ["image_input"]
+    preferred_models:
+      - provider: "ollama"
+        model: "gemma3:4b"

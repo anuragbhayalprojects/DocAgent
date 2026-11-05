@@ -421,3 +421,28 @@ def test_models_endpoints(client: TestClient, mock_service: MagicMock) -> None:
     assert data_health["primary_server_status"] == "online"
     assert data_health["providers"]["ollama"]["is_healthy"] is True
 
+    # Test profile switching endpoint
+    from docagent.api.models import SwitchModelProfileResponse
+
+    mock_service.switch_model_profile.return_value = SwitchModelProfileResponse(
+        success=True,
+        active_profile="local_lightweight",
+        primary_llm="qwen2.5:3b-instruct",
+        active_models=["qwen2.5:3b-instruct"],
+        inactive_models=["qwen2.5:7b-instruct", "gemma3:4b"],
+        message="Switched active AI profile to 'local_lightweight'",
+    )
+
+    resp_prof = client.post("/api/v1/models/profile", json={"profile_id": "local_lightweight"})
+    assert resp_prof.status_code == 200
+    prof_data = resp_prof.json()
+    assert prof_data["success"] is True
+    assert prof_data["active_profile"] == "local_lightweight"
+    assert prof_data["primary_llm"] == "qwen2.5:3b-instruct"
+
+    # Test invalid profile switching error handling
+    mock_service.switch_model_profile.side_effect = ValueError("Model profile 'invalid_profile' not found")
+    resp_invalid = client.post("/api/v1/models/profile", json={"profile_id": "invalid_profile"})
+    assert resp_invalid.status_code == 400
+    assert "not found" in resp_invalid.json()["detail"]
+

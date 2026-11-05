@@ -1,0 +1,14 @@
+# DocAgent Inference Routing Policy
+# Defines routing precedence, retry rules, and fallback escalation.
+
+routing_policy:
+  enforce_active_profile_models: true
+  allow_inactive_model_override: false  # Caller must switch profile or use active models
+  fallback_to_mock_in_production: false # Never silently fall back to synthetic responses in production
+  max_retries_on_rate_limit: 2
+  retry_backoff_seconds: 1.0
+
+defaults:
+  context_window_tokens: 8192
+  temperature: 0.1
+  timeout_seconds: 60.0

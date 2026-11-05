@@ -1,0 +1,39 @@
+# DocAgent Specialized Document AI Processors
+# Declares available specialized document AI processors and execution backends.
+
+processors:
+  native_pdfium:
+    name: "Native PDFium Digital Parser"
+    backend: "pypdfium2"
+    enabled: true
+    memory_budget_mb: 256
+    is_specialised: false
+    description: "Fast deterministic digital text and ruling lines parser"
+
+  surya:
+    name: "Datalab Surya OCR Suite"
+    model_id: "datalab-to/surya-ocr-2.5-gguf"
+    backend: "llamacpp"
+    enabled: true
+    memory_budget_mb: 1536
+    is_specialised: true
+    description: "Layout analysis, table recognition, and reading order extraction"
+
+  marker:
+    name: "Datalab Marker PDF Pipeline"
+    model_id: "datalab-to/marker-pdf"
+    backend: "balanced"
+    enabled: true
+    memory_budget_mb: 2048
+    is_specialised: true
+    description: "Composite markdown converter and layout extractor"
+
+  chandra:
+    name: "Datalab Chandra OCR 2"
+    model_id: "datalab-to/chandra-ocr-2"
+    backend: "vllm"
+    enabled: false
+    auto_download: false
+    memory_budget_mb: 4096
+    is_specialised: true
+    description: "Optional 4B VLM document processor (retained as inactive future capability)"

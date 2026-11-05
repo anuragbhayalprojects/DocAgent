@@ -90,12 +90,22 @@ class OllamaProviderAdapter(BaseProviderAdapter):
                     raw_bytes = _read_bounded(resp)
                     payload = json.loads(raw_bytes.decode("utf-8"))
                     models = [m.get("name", "") for m in payload.get("models", []) if m.get("name")]
+
+                    # Check running (loaded) models via /api/ps
+                    running_models = self.list_running_models()
+                    running_names = [m.get("name", "") for m in running_models if m.get("name")]
+
                     return ProviderHealth(
                         provider_name=self.provider_name,
                         is_healthy=True,
                         latency_ms=latency_ms,
                         available_models=models,
-                        details={"endpoint": url, "model_count": len(models)},
+                        details={
+                            "endpoint": url,
+                            "model_count": len(models),
+                            "running_models": running_names,
+                            "loaded_count": len(running_names),
+                        },
                     )
                 return ProviderHealth(
                     provider_name=self.provider_name,
@@ -111,6 +121,38 @@ class OllamaProviderAdapter(BaseProviderAdapter):
                 latency_ms=latency_ms,
                 details={"error": str(e)},
             )
+
+    def list_running_models(self) -> list[dict[str, Any]]:
+        """Query /api/ps to enumerate models currently loaded in Apple Silicon VRAM."""
+        url = f"{self.base_url}/api/ps"
+        req = urllib.request.Request(url, method="GET")
+        try:
+            with self._opener.open(req, timeout=2.0) as resp:
+                if resp.status == 200:
+                    raw_bytes = _read_bounded(resp)
+                    payload = json.loads(raw_bytes.decode("utf-8"))
+                    return payload.get("models", [])
+        except Exception as e:
+            logger.debug("Failed querying /api/ps on Ollama: %s", e)
+        return []
+
+    def unload_model(self, model_name: str) -> bool:
+        """Instruct Ollama daemon to immediately unload a model from memory using keep_alive: 0."""
+        url = f"{self.base_url}/api/generate"
+        payload = {"model": model_name, "keep_alive": 0}
+        body_bytes = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(
+            url,
+            data=body_bytes,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with self._opener.open(req, timeout=5.0) as resp:
+                return resp.status == 200
+        except Exception as e:
+            logger.warning("Failed unloading model '%s' from Ollama: %s", model_name, e)
+            return False
 
     def is_available(self) -> bool:
         """Check whether the Ollama server is currently reachable."""
@@ -137,10 +179,13 @@ class OllamaProviderAdapter(BaseProviderAdapter):
         ):
             messages.append({"role": "user", "content": request.prompt})
 
+        keep_alive = request.metadata.get("keep_alive", "5m")
+
         payload: dict[str, Any] = {
             "model": model_metadata.model_id,
             "messages": messages,
             "stream": False,
+            "keep_alive": keep_alive,
             "options": {
                 "temperature": request.temperature,
             },

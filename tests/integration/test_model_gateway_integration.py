@@ -94,7 +94,7 @@ def test_gateway_text_generation_and_telemetry(integrated_gateway: GatewayFixtur
     )
 
     assert resp.content == "Executive document summary."
-    assert resp.model_id == "qwen2.5:7b-instruct-q4_K_M"
+    assert resp.model_id in ("qwen2.5:7b-instruct", "qwen2.5:7b-instruct-q4_K_M")
     assert resp.provider == "ollama"
     assert resp.routing_decision is not None
     assert not resp.routing_decision.fallback_occurred

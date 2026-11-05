@@ -29,11 +29,11 @@ capabilities:
     required_features: ["structured_json"]
     preferred_models:
       - provider: "ollama"
-        model: "qwen2.5:7b-instruct-q4_K_M"
-      - provider: "ollama"
         model: "qwen2.5:7b-instruct"
       - provider: "ollama"
         model: "gemma3:4b"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -43,11 +43,11 @@ capabilities:
     required_features: ["structured_json"]
     preferred_models:
       - provider: "ollama"
-        model: "qwen2.5:7b-instruct-q4_K_M"
-      - provider: "ollama"
         model: "qwen2.5:7b-instruct"
       - provider: "ollama"
         model: "gemma3:4b"
+      - provider: "ollama"
+        model: "qwen2.5:3b-instruct"
       - provider: "mlx"
         model: "mlx-community/Qwen2.5-7B-Instruct-4bit"
 
@@ -56,8 +56,6 @@ capabilities:
     min_context_window: 4096
     required_features: ["structured_json"]
     preferred_models:
-      - provider: "ollama"
-        model: "qwen2.5:3b-instruct-q4_K_M"
       - provider: "ollama"
         model: "qwen2.5:3b-instruct"
       - provider: "ollama"
@@ -71,8 +69,6 @@ capabilities:
     required_features: []
     preferred_models:
       - provider: "ollama"
-        model: "qwen2.5:7b-instruct-q4_K_M"
-      - provider: "ollama"
         model: "qwen2.5:7b-instruct"
       - provider: "ollama"
         model: "gemma3:4b"
@@ -84,8 +80,6 @@ capabilities:
     min_context_window: 4096
     required_features: ["structured_json"]
     preferred_models:
-      - provider: "ollama"
-        model: "qwen2.5:3b-instruct-q4_K_M"
       - provider: "ollama"
         model: "qwen2.5:3b-instruct"
       - provider: "ollama"
@@ -99,8 +93,6 @@ capabilities:
     required_features: ["structured_json"]
     preferred_models:
       - provider: "ollama"
-        model: "qwen2.5:7b-instruct-q4_K_M"
-      - provider: "ollama"
         model: "qwen2.5:7b-instruct"
       - provider: "ollama"
         model: "gemma3:4b"
@@ -113,8 +105,6 @@ capabilities:
     required_features: []
     preferred_models:
       - provider: "ollama"
-        model: "qwen2.5:7b-instruct-q4_K_M"
-      - provider: "ollama"
         model: "qwen2.5:7b-instruct"
       - provider: "ollama"
         model: "gemma3:4b"
@@ -126,8 +116,6 @@ capabilities:
     min_context_window: 8192
     required_features: []
     preferred_models:
-      - provider: "ollama"
-        model: "qwen2.5:7b-instruct-q4_K_M"
       - provider: "ollama"
         model: "qwen2.5:7b-instruct"
       - provider: "ollama"
@@ -180,9 +168,9 @@ capabilities:
         model: "mlx-community/nomic-embed-text-v1.5"
 
 models:
-  - model_id: "qwen2.5:7b-instruct-q4_K_M"
+  - model_id: "qwen2.5:7b-instruct"
     provider: "ollama"
-    model_version: "q4_K_M"
+    model_version: "latest"
     is_local: true
     capabilities:
       - "general_reasoning"
@@ -207,14 +195,16 @@ models:
     priority_rank: 10
     description: "Primary 7B general reasoning and structured extraction model"
 
-  - model_id: "qwen2.5:3b-instruct-q4_K_M"
+  - model_id: "qwen2.5:3b-instruct"
     provider: "ollama"
-    model_version: "q4_K_M"
+    model_version: "latest"
     is_local: true
     capabilities:
       - "classification"
       - "fast_extraction"
       - "structured_extraction"
+      - "general_reasoning"
+      - "reasoning_general"
     context_window_tokens: 4096
     supports_structured_output: true
     supports_vision: false
@@ -333,6 +323,8 @@ models:
       - "classification"
       - "fast_extraction"
       - "structured_extraction"
+      - "general_reasoning"
+      - "reasoning_general"
     context_window_tokens: 32768
     supports_structured_output: true
     supports_vision: false
@@ -376,3 +368,27 @@ models:
       max_output_tokens: 4096
     priority_rank: 15
     description: "Multimodal Gemma 3 4B model with 131k context window for reasoning and vision (Ollama)"
+
+  - model_id: "datalab-to/chandra-ocr-2"
+    provider: "vllm"
+    model_version: "0.2.0"
+    is_local: true
+    capabilities:
+      - "vision"
+      - "vision_layout"
+      - "structured_extraction"
+    context_window_tokens: 8192
+    supports_structured_output: true
+    supports_vision: true
+    supports_streaming: true
+    resource_requirements:
+      estimated_vram_mb: 4096
+      min_ram_mb: 8192
+      device: "apple_silicon_gpu"
+    status: "UNAVAILABLE"
+    execution_limits:
+      max_concurrent_requests: 1
+      default_timeout_seconds: 60.0
+      max_output_tokens: 4096
+    priority_rank: 50
+    description: "Specialized 4B document model (optional future capability, not active or downloaded)"

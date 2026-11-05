@@ -23,6 +23,34 @@ class ModelStatus(StrEnum):
     UNKNOWN = "UNKNOWN"
 
 
+class ModelLifecycleState(StrEnum):
+    """Detailed lifecycle state distinguishing availability, activation, and memory loading."""
+
+    INSTALLED = "INSTALLED"
+    AVAILABLE = "AVAILABLE"
+    ACTIVE = "ACTIVE"
+    INACTIVE = "INACTIVE"
+    LOADED = "LOADED"
+    EXECUTING = "EXECUTING"
+    UNAVAILABLE = "UNAVAILABLE"
+
+
+class ModelProfile(BaseModel):
+    """Configuration-driven AI model activation profile."""
+
+    profile_id: str
+    name: str
+    description: str = ""
+    primary_llm: str
+    active_models: list[str] = Field(default_factory=list)
+    inactive_models: list[str] = Field(default_factory=list)
+    active_processors: list[str] = Field(default_factory=list)
+    inactive_processors: list[str] = Field(default_factory=list)
+    max_concurrent_inferences: int = Field(default=1, ge=1, le=8)
+    idle_unload_timeout_seconds: int = Field(default=300, ge=0)
+    keep_alive: str = Field(default="5m")
+
+
 class ResourceRequirements(BaseModel):
     """Resource estimation and device requirements for model execution."""
 
@@ -63,6 +91,16 @@ class ModelMetadata(BaseModel):
     )
     resource_requirements: ResourceRequirements = Field(default_factory=ResourceRequirements)
     status: ModelStatus = Field(default=ModelStatus.AVAILABLE)
+    is_active: bool = Field(
+        default=True, description="Whether model is active in the current profile"
+    )
+    lifecycle_state: ModelLifecycleState = Field(
+        default=ModelLifecycleState.AVAILABLE,
+        description="Detailed lifecycle state: INSTALLED, AVAILABLE, ACTIVE, INACTIVE, LOADED, EXECUTING",
+    )
+    aliases: list[str] = Field(
+        default_factory=list, description="Registered aliases resolving to this model"
+    )
     execution_limits: ModelExecutionLimits = Field(default_factory=ModelExecutionLimits)
     priority_rank: int = Field(
         default=100, ge=1, description="Priority rank for routing (lower is higher priority)"

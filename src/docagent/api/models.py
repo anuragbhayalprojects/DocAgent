@@ -439,6 +439,9 @@ class ModelInfoItem(BaseModel):
     supports_vision: bool = False
     supports_structured_output: bool = True
     status: str = "AVAILABLE"
+    is_active: bool = True
+    lifecycle_state: str = "AVAILABLE"
+    aliases: list[str] = Field(default_factory=list)
     is_local: bool = True
     priority_rank: int = 100
     description: str = ""
@@ -451,7 +454,31 @@ class ModelListResponse(BaseModel):
 
     models: list[ModelInfoItem]
     default_provider: str = "ollama"
+    active_profile: str = "local_balanced"
+    primary_llm: str = "qwen2.5:7b-instruct"
+    available_profiles: list[str] = Field(default_factory=list)
     count: int = 0
+
+
+class SwitchModelProfileRequest(BaseModel):
+    """Request to switch active AI inference profile."""
+
+    model_config = ConfigDict(frozen=True)
+
+    profile_id: str
+
+
+class SwitchModelProfileResponse(BaseModel):
+    """Outcome of switching active AI inference profile."""
+
+    model_config = ConfigDict(frozen=True)
+
+    success: bool
+    active_profile: str
+    primary_llm: str
+    active_models: list[str] = Field(default_factory=list)
+    inactive_models: list[str] = Field(default_factory=list)
+    message: str = ""
 
 
 class ModelHealthItem(BaseModel):

@@ -8,8 +8,10 @@ hardware resource budgets to route document pages to optimal processing capabili
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 from typing import Any, Sequence
 
+import yaml
 from pydantic import BaseModel, ConfigDict, Field
 
 from docagent.document_intelligence.classification.page_classifier import PageUnderstandingResult
@@ -21,6 +23,18 @@ from docagent.document_intelligence.processors.base import (
 )
 
 logger = logging.getLogger("docagent.processors.router")
+
+
+class ProcessorRouterThresholds(BaseModel):
+    """Externalised thresholds governing intelligent document AI routing."""
+
+    model_config = ConfigDict(frozen=True)
+
+    scanned_quality_threshold: float = Field(default=0.60, ge=0.0, le=1.0)
+    scanned_min_chars_threshold: int = Field(default=50, ge=0)
+    vector_ruling_lines_threshold: int = Field(default=10, ge=0)
+    multi_column_column_threshold: int = Field(default=2, ge=1)
+    max_memory_budget_mb: int = Field(default=8192, ge=512)
 
 
 class RoutingDecision(BaseModel):
@@ -46,9 +60,32 @@ class IntelligentProcessorRouter:
         self,
         processors: dict[ProcessorType, BaseDocumentProcessorAdapter] | None = None,
         max_memory_budget_mb: int = 8192,
+        thresholds: ProcessorRouterThresholds | None = None,
+        thresholds_path: Path | str | None = None,
     ) -> None:
         self.processors = processors or {}
         self.max_memory_budget_mb = max_memory_budget_mb
+        self.thresholds = thresholds or self._load_thresholds(thresholds_path)
+
+    @classmethod
+    def _load_thresholds(cls, path: Path | str | None = None) -> ProcessorRouterThresholds:
+        p = Path(path) if path else Path("config/document_processing/thresholds.yaml")
+        if not p.exists():
+            return ProcessorRouterThresholds()
+        try:
+            with open(p, encoding="utf-8") as f:
+                data = yaml.safe_load(f) or {}
+            rt = data.get("routing_thresholds", {})
+            return ProcessorRouterThresholds(
+                scanned_quality_threshold=rt.get("scanned_quality_threshold", 0.60),
+                scanned_min_chars_threshold=rt.get("scanned_min_chars_threshold", 50),
+                vector_ruling_lines_threshold=rt.get("vector_ruling_lines_threshold", 10),
+                multi_column_column_threshold=rt.get("multi_column_column_threshold", 2),
+                max_memory_budget_mb=rt.get("max_memory_budget_mb", 8192),
+            )
+        except Exception as e:
+            logger.warning("Failed loading router thresholds from %s: %s, using defaults", p, e)
+            return ProcessorRouterThresholds()
 
     def decide_routing(
         self,
@@ -67,7 +104,7 @@ class IntelligentProcessorRouter:
         # ---------------------------------------------------------------------
         # Case B — Scanned PDF
         # ---------------------------------------------------------------------
-        if is_scanned or quality_score < 0.60:
+        if is_scanned or quality_score < self.thresholds.scanned_quality_threshold:
             return RoutingDecision(
                 page_number=p_num,
                 case_type="Case B: Scanned / Bitmap Document",
@@ -87,7 +124,10 @@ class IntelligentProcessorRouter:
         # ---------------------------------------------------------------------
         # Case C — Complex Financial Tables (e.g. Jio Page 12 Balance Sheet, Page 13 P&L)
         # ---------------------------------------------------------------------
-        if p_type in ("balance_sheet", "profit_and_loss", "cash_flow_statement") or vector_rules >= 10:
+        if (
+            p_type in ("balance_sheet", "profit_and_loss", "cash_flow_statement")
+            or vector_rules >= self.thresholds.vector_ruling_lines_threshold
+        ):
             return RoutingDecision(
                 page_number=p_num,
                 case_type="Case C: Complex Financial Statements",
@@ -109,7 +149,7 @@ class IntelligentProcessorRouter:
         # ---------------------------------------------------------------------
         # Case D — Multi-column Documents
         # ---------------------------------------------------------------------
-        if cols >= 2:
+        if cols >= self.thresholds.multi_column_column_threshold:
             return RoutingDecision(
                 page_number=p_num,
                 case_type="Case D: Multi-Column Layout",

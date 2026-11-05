@@ -17,7 +17,9 @@ import yaml
 from docagent.models.capabilities.models import ModelCapability
 from docagent.models.registry.models import (
     ModelExecutionLimits,
+    ModelLifecycleState,
     ModelMetadata,
+    ModelProfile,
     ModelStatus,
     ResourceRequirements,
 )
@@ -31,27 +33,109 @@ class ModelRegistry:
     def __init__(self) -> None:
         self._lock = RLock()
         self._models: dict[tuple[str, str], ModelMetadata] = {}  # (provider, model_id) -> metadata
+        self._aliases: dict[str, str] = {}  # alias -> canonical_model_id
+        self._profiles: dict[str, ModelProfile] = {}  # profile_id -> ModelProfile
+        self._active_profile_id: str = "local_balanced"
+
+    def register_alias(self, alias: str, canonical_id: str) -> None:
+        """Register a model tag alias mapping to a canonical model identifier."""
+        with self._lock:
+            self._aliases[alias] = canonical_id
+            # Also attach alias to canonical model metadata if present
+            for meta in self._models.values():
+                if meta.model_id == canonical_id and alias not in meta.aliases:
+                    meta.aliases.append(alias)
+        logger.debug("Registered model alias '%s' -> '%s'", alias, canonical_id)
+
+    def resolve_alias(self, model_id: str) -> str:
+        """Resolve a model alias to its canonical identifier."""
+        with self._lock:
+            return self._aliases.get(model_id, model_id)
+
+    def register_profile(self, profile: ModelProfile) -> None:
+        """Register an AI inference activation profile."""
+        with self._lock:
+            self._profiles[profile.profile_id] = profile
+        logger.debug("Registered model profile '%s' (primary: %s)", profile.profile_id, profile.primary_llm)
+
+    def set_active_profile(self, profile_id: str) -> ModelProfile:
+        """Activate a model profile and update model activation states."""
+        with self._lock:
+            if profile_id not in self._profiles:
+                available = list(self._profiles.keys())
+                raise ValueError(
+                    f"Model profile '{profile_id}' not found in registry. Available profiles: {available}"
+                )
+            self._active_profile_id = profile_id
+            profile = self._profiles[profile_id]
+
+            # Resolve canonical active model IDs
+            active_canonicals = {self.resolve_alias(m) for m in profile.active_models}
+            active_canonicals.update(profile.active_models)
+
+            for meta in self._models.values():
+                is_active = (
+                    meta.model_id in active_canonicals
+                    or self.resolve_alias(meta.model_id) in active_canonicals
+                    or any(a in active_canonicals for a in meta.aliases)
+                )
+                meta.is_active = is_active
+                if is_active:
+                    meta.lifecycle_state = ModelLifecycleState.ACTIVE
+                else:
+                    meta.lifecycle_state = ModelLifecycleState.INACTIVE
+
+            logger.info("Switched active model profile to '%s' (primary LLM: %s)", profile_id, profile.primary_llm)
+            return profile
+
+    def get_active_profile(self) -> ModelProfile | None:
+        """Return the currently active ModelProfile."""
+        with self._lock:
+            return self._profiles.get(self._active_profile_id)
+
+    def list_profiles(self) -> list[ModelProfile]:
+        """Return all registered model activation profiles."""
+        with self._lock:
+            return list(self._profiles.values())
 
     def register(self, metadata: ModelMetadata) -> None:
         """Register or update a model's metadata."""
         key = (metadata.provider.lower(), metadata.model_id)
         with self._lock:
+            # Check aliases that map to this model
+            for alias, canon in self._aliases.items():
+                if canon == metadata.model_id and alias not in metadata.aliases:
+                    metadata.aliases.append(alias)
+            # Inherit active state from active profile if one exists
+            active_prof = self._profiles.get(self._active_profile_id)
+            if active_prof:
+                active_set = {self.resolve_alias(m) for m in active_prof.active_models}
+                active_set.update(active_prof.active_models)
+                metadata.is_active = (metadata.model_id in active_set)
+                metadata.lifecycle_state = (
+                    ModelLifecycleState.ACTIVE if metadata.is_active else ModelLifecycleState.INACTIVE
+                )
             self._models[key] = metadata
         logger.debug(
-            "Registered model '%s' under provider '%s' (status: %s)",
+            "Registered model '%s' under provider '%s' (status: %s, active: %s)",
             metadata.model_id,
             metadata.provider,
             metadata.status.value,
+            metadata.is_active,
         )
 
     def get(self, model_id: str, provider: str | None = None) -> ModelMetadata | None:
-        """Retrieve model metadata by ID and optional provider."""
+        """Retrieve model metadata by ID (resolving aliases) and optional provider."""
+        canonical_id = self.resolve_alias(model_id)
         with self._lock:
             if provider:
+                res = self._models.get((provider.lower(), canonical_id))
+                if res:
+                    return res
                 return self._models.get((provider.lower(), model_id))
             # Match by model_id across providers if provider is omitted
             for (_p, m_id), meta in self._models.items():
-                if m_id == model_id:
+                if m_id == canonical_id or m_id == model_id:
                     return meta
             return None
 
@@ -59,8 +143,9 @@ class ModelRegistry:
         self,
         capability: ModelCapability | str,
         status: ModelStatus | None = None,
+        only_active: bool = False,
     ) -> list[ModelMetadata]:
-        """Find models supporting the given capability, optionally filtered by status."""
+        """Find models supporting the given capability, optionally filtered by status and active profile."""
         if isinstance(capability, str):
             try:
                 cap_enum = ModelCapability.from_str(capability)
@@ -73,6 +158,8 @@ class ModelRegistry:
             results: list[ModelMetadata] = []
             for meta in self._models.values():
                 if cap_enum in meta.capabilities and (status is None or meta.status == status):
+                    if only_active and not meta.is_active:
+                        continue
                     results.append(meta)
             # Sort by priority rank (lower is higher priority)
             results.sort(key=lambda m: m.priority_rank)
@@ -191,8 +278,62 @@ class ModelRegistry:
                         )
                     )
 
+        # 3. Check for nearby model_aliases.yaml
+        alias_file = cfg_path.parent / "model_aliases.yaml"
+        if alias_file.exists():
+            self.load_aliases_from_yaml(alias_file)
+
+        # 4. Check for nearby model_profiles.yaml
+        profile_file = cfg_path.parent / "model_profiles.yaml"
+        if profile_file.exists():
+            self.load_profiles_from_yaml(profile_file)
+
         logger.info(
             "ModelRegistry initialized with %d models from %s",
             len(self._models),
             cfg_path,
         )
+
+    def load_aliases_from_yaml(self, path: Path | str) -> None:
+        """Load model tag aliases from YAML configuration."""
+        alias_path = Path(path)
+        if not alias_path.exists():
+            return
+        with open(alias_path, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        aliases_dict = data.get("aliases", {})
+        for alias, canon in aliases_dict.items():
+            self.register_alias(alias, canon)
+        logger.info("Loaded %d model aliases from %s", len(aliases_dict), alias_path)
+
+    def load_profiles_from_yaml(self, path: Path | str) -> None:
+        """Load AI inference activation profiles from YAML configuration."""
+        prof_path = Path(path)
+        if not prof_path.exists():
+            return
+        with open(prof_path, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        default_prof = data.get("default_profile", "local_balanced")
+        profiles_dict = data.get("profiles", {})
+        for pid, pdata in profiles_dict.items():
+            profile = ModelProfile(
+                profile_id=pid,
+                name=pdata.get("name", pid),
+                description=pdata.get("description", ""),
+                primary_llm=pdata.get("primary_llm", "qwen2.5:7b-instruct"),
+                active_models=pdata.get("active_models", []),
+                inactive_models=pdata.get("inactive_models", []),
+                active_processors=pdata.get("active_processors", []),
+                inactive_processors=pdata.get("inactive_processors", []),
+                max_concurrent_inferences=pdata.get("max_concurrent_inferences", 1),
+                idle_unload_timeout_seconds=pdata.get("idle_unload_timeout_seconds", 300),
+                keep_alive=pdata.get("keep_alive", "5m"),
+            )
+            self.register_profile(profile)
+
+        if default_prof in self._profiles:
+            self.set_active_profile(default_prof)
+        elif self._profiles:
+            first_key = next(iter(self._profiles))
+            self.set_active_profile(first_key)
+        logger.info("Loaded %d model profiles from %s (active: %s)", len(profiles_dict), prof_path, self._active_profile_id)

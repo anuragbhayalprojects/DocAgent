@@ -53,6 +53,8 @@ from docagent.api.models import (
     SubmitBenchmarkRequest,
     SubmitEvaluationRequest,
     SubmitPipelineRequest,
+    SwitchModelProfileRequest,
+    SwitchModelProfileResponse,
     WorkspaceLeftPane,
     WorkspaceRightPane,
     WorkspaceViewResponse,
@@ -64,6 +66,7 @@ from docagent.models.gateway.models import ModelRequest
 from docagent.models.gateway.resource_manager import ResourceManager
 from docagent.models.providers.mock import MockProviderAdapter
 from docagent.models.providers.ollama import OllamaProviderAdapter
+from docagent.models.registry.models import ModelLifecycleState
 from docagent.models.registry.registry import ModelRegistry
 from docagent.document_intelligence.classification.page_classifier import PageClassifier
 from docagent.document_intelligence.extraction.models import (
@@ -179,37 +182,118 @@ class PipelineAPIService:
             ollama_adapter = OllamaProviderAdapter(base_url=ollama_url)
             mock_adapter = MockProviderAdapter(provider_name="mock")
 
+            res_policy_path = Path("config/resources/resource_policy.yaml")
+            if res_policy_path.exists():
+                res_mgr = ResourceManager.from_yaml(res_policy_path)
+            else:
+                res_mgr = ResourceManager(max_concurrent_requests=1)
+
             return ModelGateway(
                 capability_registry=cap_reg,
                 model_registry=model_reg,
                 provider_adapters={"ollama": ollama_adapter, "mock": mock_adapter},
-                resource_manager=ResourceManager(max_concurrent_requests=2),
+                resource_manager=res_mgr,
             )
         except Exception as e:
             logger.warning("Could not initialize default ModelGateway: %s", e)
             return None
 
     def list_models(self) -> ModelListResponse:
-        """List registered AI models and capabilities."""
+        """List registered AI models, activation status, profiles, and capabilities."""
         if not self.model_gateway:
             return ModelListResponse(models=[], count=0)
+
+        loaded_names: set[str] = set()
+        ollama_adapter = self.model_gateway.provider_adapters.get("ollama")
+        if isinstance(ollama_adapter, OllamaProviderAdapter):
+            try:
+                running_info = ollama_adapter.list_running_models()
+                for r in running_info:
+                    name = r.get("name") or r.get("model")
+                    if name:
+                        loaded_names.add(str(name))
+                        loaded_names.add(str(name).split(":")[0])
+            except Exception as e:
+                logger.debug("Could not inspect loaded Ollama models: %s", e)
+
+        active_prof_id = "local_balanced"
+        primary_llm = "qwen2.5:7b-instruct"
+        available_profiles: list[str] = []
+
+        if hasattr(self.model_gateway, "model_registry") and self.model_gateway.model_registry:
+            active_prof = self.model_gateway.model_registry.get_active_profile()
+            if active_prof:
+                active_prof_id = active_prof.profile_id
+                primary_llm = active_prof.primary_llm
+            available_profiles = [
+                p.profile_id for p in self.model_gateway.model_registry.list_profiles()
+            ]
+
         registered = self.model_gateway.list_available_models()
-        items = [
-            ModelInfoItem(
-                model_id=m.model_id,
-                provider=m.provider,
-                capabilities=[c.value for c in m.capabilities],
-                context_window_tokens=m.context_window_tokens,
-                supports_vision=m.supports_vision,
-                supports_structured_output=m.supports_structured_output,
-                status=m.status.value,
-                is_local=m.is_local,
-                priority_rank=m.priority_rank,
-                description=m.description,
+        items = []
+        for m in registered:
+            lifecycle = (
+                m.lifecycle_state.value
+                if hasattr(m.lifecycle_state, "value")
+                else str(m.lifecycle_state)
             )
-            for m in registered
-        ]
-        return ModelListResponse(models=items, count=len(items))
+            if m.model_id in loaded_names or any(a in loaded_names for a in m.aliases):
+                lifecycle = ModelLifecycleState.LOADED.value
+
+            items.append(
+                ModelInfoItem(
+                    model_id=m.model_id,
+                    provider=m.provider,
+                    capabilities=[c.value for c in m.capabilities],
+                    context_window_tokens=m.context_window_tokens,
+                    supports_vision=m.supports_vision,
+                    supports_structured_output=m.supports_structured_output,
+                    status=m.status.value,
+                    is_active=m.is_active,
+                    lifecycle_state=lifecycle,
+                    aliases=list(m.aliases),
+                    is_local=m.is_local,
+                    priority_rank=m.priority_rank,
+                    description=m.description,
+                )
+            )
+        return ModelListResponse(
+            models=items,
+            default_provider="ollama",
+            active_profile=active_prof_id,
+            primary_llm=primary_llm,
+            available_profiles=available_profiles,
+            count=len(items),
+        )
+
+    def switch_model_profile(
+        self, req: SwitchModelProfileRequest
+    ) -> SwitchModelProfileResponse:
+        """Switch active AI inference profile dynamically across ModelRegistry and Router."""
+        if not self.model_gateway or not hasattr(self.model_gateway, "model_registry"):
+            raise RuntimeError("ModelGateway is not configured")
+
+        profile = self.model_gateway.model_registry.set_active_profile(req.profile_id)
+
+        # Unload inactive models if Ollama provider is available
+        ollama_adapter = self.model_gateway.provider_adapters.get("ollama")
+        if isinstance(ollama_adapter, OllamaProviderAdapter):
+            for inactive_model in profile.inactive_models:
+                canon = self.model_gateway.model_registry.resolve_alias(inactive_model)
+                ollama_adapter.unload_model(canon)
+
+        all_models = self.model_gateway.model_registry.list_models()
+        active_list = [m.model_id for m in all_models if m.is_active]
+        inactive_list = [m.model_id for m in all_models if not m.is_active]
+
+        return SwitchModelProfileResponse(
+            success=True,
+            active_profile=profile.profile_id,
+            primary_llm=profile.primary_llm,
+            active_models=active_list,
+            inactive_models=inactive_list,
+            message=f"Switched active AI profile to '{profile.profile_id}' (primary: {profile.primary_llm})",
+        )
 
     def check_model_health(self) -> ModelHealthResponse:
         """Query health of local Ollama server and registered providers."""

@@ -1,0 +1,10 @@
+# DocAgent Runtime Feature Flags
+# Controls runtime capability activation without code changes.
+
+flags:
+  enable_ollama_grounded_chat: true
+  enable_surya_specialised_processing: true
+  enable_marker_composite_processing: true
+  enable_chandra_experimental: false    # Retained as optional future capability
+  enable_strict_resource_governance: true
+  enable_idle_model_unloading: true

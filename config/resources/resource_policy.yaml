@@ -1,0 +1,13 @@
+# DocAgent Hardware Resource Policy
+# Tailored for Apple Silicon M5 (16GB Unified Memory).
+
+hardware_profile: "apple_silicon_m5_16gb"
+
+limits:
+  max_concurrent_heavy_inferences: 1
+  max_concurrent_light_inferences: 2
+  max_memory_threshold_mb: 12288       # 12 GB safety budget out of 16 GB unified RAM
+  min_available_system_ram_mb: 2048    # 2 GB emergency host RAM buffer
+  max_system_ram_usage_percent: 85.0   # Guard against macOS memory pressure thrashing
+  idle_unload_timeout_seconds: 300     # 5-minute idle unload for Ollama VRAM release
+  enforce_single_heavy_model: true     # Prevents simultaneous execution of 7B LLM + heavy OCR

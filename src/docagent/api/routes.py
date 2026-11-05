@@ -41,6 +41,8 @@ from docagent.api.models import (
     SubmitBenchmarkRequest,
     SubmitEvaluationRequest,
     SubmitPipelineRequest,
+    SwitchModelProfileRequest,
+    SwitchModelProfileResponse,
     WorkspaceViewResponse,
 )
 from docagent.api.service import PipelineAPIService
@@ -399,6 +401,25 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to check model health: {e}",
+            ) from e
+
+    @router.post("/models/profile", response_model=SwitchModelProfileResponse)
+    def switch_model_profile(
+        req: SwitchModelProfileRequest,
+    ) -> SwitchModelProfileResponse:
+        try:
+            return svc.switch_model_profile(req)
+        except ValueError as e:
+            logger.warning("Invalid model profile: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=str(e),
+            ) from e
+        except Exception as e:
+            logger.error("Switch model profile failed: %s", e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to switch model profile: {e}",
             ) from e
 
     return router
