@@ -1085,6 +1085,8 @@ class PipelineAPIService:
             except Exception as e:
                 warnings.append(f"Failed to parse extraction artifact: {e}")
 
+        has_persisted_content = bool(cdo_obj is not None or ext_data is not None)
+
         # Build page dimensions and block map
         page_dims: dict[int, tuple[float, float]] = {}
         block_map: dict[str, dict[str, Any]] = {}
@@ -1553,48 +1555,58 @@ class PipelineAPIService:
             active_processor_results: dict[str, Any] = {}
             target_processors = [routing_dec.primary_processor] + routing_dec.secondary_processors
 
-            # 1. Surya Document AI (for layout analysis / table recognition when routed)
-            if pdf_path and any(p in (ProcessorType.SURYA_FULL, ProcessorType.SURYA_LAYOUT, ProcessorType.SURYA_TABLE) for p in target_processors):
-                if self._surya_adapter.is_available():
-                    try:
-                        surya_res = self._surya_adapter.process_page(
-                            pdf_path=pdf_path,
-                            page_number=p_num,
-                            page_width=w_pts,
-                            page_height=h_pts,
-                            operations=routing_dec.operations,
-                        )
-                        active_processor_results["surya"] = surya_res
-                    except Exception as e:
-                        logger.warning("Surya execution skipped on page %d: %s", p_num, e)
+            # Guard against redundant secondary processor execution on read/retrieval.
+            # When extraction artifacts or CDO are already available, avoid re-invoking
+            # heavy neural processors (Marker/Surya) across multi-page documents to prevent
+            # latency spikes, resource exhaustion, and MPS runtime crashes.
+            should_execute_secondary = (
+                not has_persisted_content
+                and pdf_path is not None
+            )
 
-            # 2. Marker PDF Pipeline (for composite extraction / reading order when routed)
-            if pdf_path and any(p == ProcessorType.MARKER_PDF for p in target_processors):
-                if self._marker_adapter.is_available():
-                    try:
-                        marker_res = self._marker_adapter.process_page(
-                            pdf_path=pdf_path,
-                            page_number=p_num,
-                            page_width=w_pts,
-                            page_height=h_pts,
-                        )
-                        active_processor_results["marker_pdf"] = marker_res
-                    except Exception as e:
-                        logger.warning("Marker execution skipped on page %d: %s", p_num, e)
+            if should_execute_secondary:
+                # 1. Surya Document AI (for layout analysis / table recognition when routed)
+                if any(p in (ProcessorType.SURYA_FULL, ProcessorType.SURYA_LAYOUT, ProcessorType.SURYA_TABLE) for p in target_processors):
+                    if self._surya_adapter.is_available():
+                        try:
+                            surya_res = self._surya_adapter.process_page(
+                                pdf_path=pdf_path,
+                                page_number=p_num,
+                                page_width=w_pts,
+                                page_height=h_pts,
+                                operations=routing_dec.operations,
+                            )
+                            active_processor_results["surya"] = surya_res
+                        except Exception as e:
+                            logger.warning("Surya execution skipped on page %d: %s", p_num, e)
 
-            # 3. Chandra OCR 2 (when routed and endpoint available)
-            if pdf_path and any(p == ProcessorType.CHANDRA_OCR_2 for p in target_processors):
-                if self._chandra_adapter.is_available():
-                    try:
-                        chandra_res = self._chandra_adapter.process_page(
-                            pdf_path=pdf_path,
-                            page_number=p_num,
-                            page_width=w_pts,
-                            page_height=h_pts,
-                        )
-                        active_processor_results["chandra_ocr_2"] = chandra_res
-                    except Exception as e:
-                        logger.warning("Chandra execution skipped on page %d: %s", p_num, e)
+                # 2. Marker PDF Pipeline (for composite extraction / reading order when routed)
+                if any(p == ProcessorType.MARKER_PDF for p in target_processors):
+                    if self._marker_adapter.is_available():
+                        try:
+                            marker_res = self._marker_adapter.process_page(
+                                pdf_path=pdf_path,
+                                page_number=p_num,
+                                page_width=w_pts,
+                                page_height=h_pts,
+                            )
+                            active_processor_results["marker_pdf"] = marker_res
+                        except Exception as e:
+                            logger.warning("Marker execution skipped on page %d: %s", p_num, e)
+
+                # 3. Chandra OCR 2 (when routed and endpoint available)
+                if any(p == ProcessorType.CHANDRA_OCR_2 for p in target_processors):
+                    if self._chandra_adapter.is_available():
+                        try:
+                            chandra_res = self._chandra_adapter.process_page(
+                                pdf_path=pdf_path,
+                                page_number=p_num,
+                                page_width=w_pts,
+                                page_height=h_pts,
+                            )
+                            active_processor_results["chandra_ocr_2"] = chandra_res
+                        except Exception as e:
+                            logger.warning("Chandra execution skipped on page %d: %s", p_num, e)
 
             # Multi-Processor Reconciliation with active candidate outputs
             reconciled_res = self._reconciler.reconcile_page(
