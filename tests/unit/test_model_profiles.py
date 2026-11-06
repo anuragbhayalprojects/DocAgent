@@ -25,7 +25,11 @@ from docagent.models.gateway.resource_manager import ResourceManager
 from docagent.models.gateway.router import ModelRouter
 from docagent.models.providers.mock import MockProviderAdapter
 from docagent.models.providers.ollama import OllamaProviderAdapter
-from docagent.models.registry.models import ModelLifecycleState
+from docagent.models.registry.models import (
+    ModelActivationStatus,
+    ModelInstallationStatus,
+    ModelLifecycleState,
+)
 from docagent.models.registry.registry import ModelRegistry
 
 
@@ -87,11 +91,13 @@ def test_default_profile_activation_states(model_registry: ModelRegistry) -> Non
     assert meta_gemma.is_active is False
     assert meta_gemma.lifecycle_state == ModelLifecycleState.INACTIVE
 
-    # chandra should be INACTIVE
+    # chandra should be NOT_INSTALLED, DISABLED, UNAVAILABLE
     meta_chandra = model_registry.get("datalab-to/chandra-ocr-2")
     assert meta_chandra is not None
     assert meta_chandra.is_active is False
-    assert meta_chandra.lifecycle_state == ModelLifecycleState.INACTIVE
+    assert meta_chandra.lifecycle_state == ModelLifecycleState.UNAVAILABLE
+    assert meta_chandra.installation_status == ModelInstallationStatus.NOT_INSTALLED
+    assert meta_chandra.activation_status == ModelActivationStatus.DISABLED
 
 
 def test_switch_to_lightweight_profile(model_registry: ModelRegistry) -> None:

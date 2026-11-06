@@ -90,3 +90,40 @@ capabilities:
     preferred_models:
       - provider: "ollama"
         model: "gemma3:4b"
+
+# Capability Validation Matrix
+# Defines empirical verification status per model capability:
+# - SUPPORTED: Capability defined and technically viable
+# - TESTED: Empirically executed against sample payloads
+# - PRODUCTION_APPROVED: Verified with grounded evaluation benchmarks
+capability_evaluations:
+  "qwen2.5:7b-instruct":
+    general_reasoning: "PRODUCTION_APPROVED"
+    structured_extraction: "PRODUCTION_APPROVED"
+    question_answering: "PRODUCTION_APPROVED"
+    summarisation: "PRODUCTION_APPROVED"
+    classification: "PRODUCTION_APPROVED"
+    text_generation: "PRODUCTION_APPROVED"
+    vision: "UNSUPPORTED"
+
+  "qwen2.5:3b-instruct":
+    classification: "PRODUCTION_APPROVED"
+    fast_extraction: "TESTED"
+    structured_extraction: "TESTED"
+    question_answering: "TESTED"
+    general_reasoning: "SUPPORTED"
+    summarisation: "SUPPORTED"
+    vision: "UNSUPPORTED"
+
+  "gemma3:4b":
+    vision: "PRODUCTION_APPROVED"
+    vision_layout: "PRODUCTION_APPROVED"
+    general_reasoning: "TESTED"
+    question_answering: "TESTED"
+    structured_extraction: "SUPPORTED"
+    classification: "SUPPORTED"
+
+  "datalab-to/chandra-ocr-2":
+    vision: "NOT_VERIFIED"
+    vision_layout: "NOT_VERIFIED"
+    structured_extraction: "NOT_VERIFIED"

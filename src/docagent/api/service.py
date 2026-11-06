@@ -178,8 +178,12 @@ class PipelineAPIService:
             model_reg = ModelRegistry()
             model_reg.load_from_yaml(cfg_path)
 
-            ollama_url = os.getenv("DOCAGENT_OLLAMA_BASE_URL", "http://127.0.0.1:11434")
-            ollama_adapter = OllamaProviderAdapter(base_url=ollama_url)
+            providers_cfg = Path("config/inference/providers.yaml")
+            if providers_cfg.exists():
+                ollama_adapter = OllamaProviderAdapter.from_yaml(providers_cfg)
+            else:
+                ollama_url = os.getenv("DOCAGENT_OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+                ollama_adapter = OllamaProviderAdapter(base_url=ollama_url)
             mock_adapter = MockProviderAdapter(provider_name="mock")
 
             res_policy_path = Path("config/resources/resource_policy.yaml")
@@ -237,8 +241,40 @@ class PipelineAPIService:
                 if hasattr(m.lifecycle_state, "value")
                 else str(m.lifecycle_state)
             )
-            if m.model_id in loaded_names or any(a in loaded_names for a in m.aliases):
+            is_loaded = m.model_id in loaded_names or any(a in loaded_names for a in m.aliases)
+            if is_loaded:
                 lifecycle = ModelLifecycleState.LOADED.value
+
+            runtime_st = (
+                "LOADED"
+                if is_loaded
+                else (m.runtime_status.value if hasattr(m.runtime_status, "value") else str(m.runtime_status))
+            )
+            exec_st = (
+                "EXECUTING"
+                if (
+                    hasattr(self.model_gateway, "resource_manager")
+                    and self.model_gateway.resource_manager
+                    and self.model_gateway.resource_manager.is_model_executing(m.model_id)
+                )
+                else (m.execution_status.value if hasattr(m.execution_status, "value") else str(m.execution_status))
+            )
+
+            inst_st = (
+                m.installation_status.value
+                if hasattr(m.installation_status, "value")
+                else str(m.installation_status)
+            )
+            compat_st = (
+                m.compatibility_status.value
+                if hasattr(m.compatibility_status, "value")
+                else str(m.compatibility_status)
+            )
+            act_st = (
+                m.activation_status.value
+                if hasattr(m.activation_status, "value")
+                else str(m.activation_status)
+            )
 
             items.append(
                 ModelInfoItem(
@@ -249,8 +285,14 @@ class PipelineAPIService:
                     supports_vision=m.supports_vision,
                     supports_structured_output=m.supports_structured_output,
                     status=m.status.value,
+                    installation_status=inst_st,
+                    compatibility_status=compat_st,
+                    activation_status=act_st,
+                    runtime_status=runtime_st,
+                    execution_status=exec_st,
                     is_active=m.is_active,
                     lifecycle_state=lifecycle,
+                    capability_evaluations=dict(m.capability_evaluations),
                     aliases=list(m.aliases),
                     is_local=m.is_local,
                     priority_rank=m.priority_rank,
@@ -275,12 +317,21 @@ class PipelineAPIService:
 
         profile = self.model_gateway.model_registry.set_active_profile(req.profile_id)
 
-        # Unload inactive models if Ollama provider is available
+        # Coordinate model unload through resource manager: do not unload while executing!
         ollama_adapter = self.model_gateway.provider_adapters.get("ollama")
         if isinstance(ollama_adapter, OllamaProviderAdapter):
-            for inactive_model in profile.inactive_models:
-                canon = self.model_gateway.model_registry.resolve_alias(inactive_model)
-                ollama_adapter.unload_model(canon)
+            inactive_canons = [
+                self.model_gateway.model_registry.resolve_alias(m)
+                for m in profile.inactive_models
+            ]
+            if hasattr(self.model_gateway, "resource_manager") and self.model_gateway.resource_manager:
+                self.model_gateway.resource_manager.coordinate_model_switch(
+                    inactive_models=inactive_canons,
+                    unload_callback=ollama_adapter.unload_model,
+                )
+            else:
+                for canon in inactive_canons:
+                    ollama_adapter.unload_model(canon)
 
         all_models = self.model_gateway.model_registry.list_models()
         active_list = [m.model_id for m in all_models if m.is_active]

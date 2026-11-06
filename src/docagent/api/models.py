@@ -439,8 +439,14 @@ class ModelInfoItem(BaseModel):
     supports_vision: bool = False
     supports_structured_output: bool = True
     status: str = "AVAILABLE"
+    installation_status: str = "INSTALLED"
+    compatibility_status: str = "SUPPORTED"
+    activation_status: str = "ENABLED"
+    runtime_status: str = "UNLOADED"
+    execution_status: str = "IDLE"
     is_active: bool = True
     lifecycle_state: str = "AVAILABLE"
+    capability_evaluations: dict[str, str] = Field(default_factory=dict)
     aliases: list[str] = Field(default_factory=list)
     is_local: bool = True
     priority_rank: int = 100

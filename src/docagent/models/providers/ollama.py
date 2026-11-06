@@ -8,12 +8,16 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import socket
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
+from pathlib import Path
 from typing import Any
+
+import yaml
 
 from docagent.models.gateway.exceptions import (
     ModelNotFoundError,
@@ -76,6 +80,34 @@ class OllamaProviderAdapter(BaseProviderAdapter):
                 "Local-first architecture requires loopback address (127.0.0.1 / localhost) "
                 "unless allow_remote=True is explicitly granted."
             )
+
+    @classmethod
+    def from_yaml(
+        cls, path: Path | str = "config/inference/providers.yaml"
+    ) -> OllamaProviderAdapter:
+        """Instantiate an OllamaProviderAdapter from providers.yaml configuration."""
+        p = Path(path)
+        base_url = os.getenv("DOCAGENT_OLLAMA_BASE_URL", "http://127.0.0.1:11434")
+        timeout_seconds = 60.0
+        allow_remote = False
+
+        if p.exists():
+            try:
+                with open(p, encoding="utf-8") as f:
+                    data = yaml.safe_load(f) or {}
+                ollama_cfg = data.get("providers", {}).get("ollama", {})
+                if "base_url" in ollama_cfg and not os.getenv("DOCAGENT_OLLAMA_BASE_URL"):
+                    base_url = ollama_cfg["base_url"]
+                timeout_seconds = float(ollama_cfg.get("default_timeout_seconds", 60.0))
+                allow_remote = bool(ollama_cfg.get("allow_remote", False))
+            except Exception as e:
+                logger.warning("Failed reading providers config from %s: %s", p, e)
+
+        return cls(
+            base_url=base_url,
+            timeout_seconds=timeout_seconds,
+            allow_remote=allow_remote,
+        )
 
     def check_health(self) -> ProviderHealth:
         """Query /api/tags to verify daemon responsiveness and enumerate local models."""

@@ -16,10 +16,16 @@ import yaml
 
 from docagent.models.capabilities.models import ModelCapability
 from docagent.models.registry.models import (
+    CapabilityValidationStatus,
+    ModelActivationStatus,
+    ModelCompatibilityStatus,
     ModelExecutionLimits,
+    ModelExecutionStatus,
+    ModelInstallationStatus,
     ModelLifecycleState,
     ModelMetadata,
     ModelProfile,
+    ModelRuntimeStatus,
     ModelStatus,
     ResourceRequirements,
 )
@@ -79,10 +85,18 @@ class ModelRegistry:
                     or self.resolve_alias(meta.model_id) in active_canonicals
                     or any(a in active_canonicals for a in meta.aliases)
                 )
-                meta.is_active = is_active
-                if is_active:
+                if meta.installation_status == ModelInstallationStatus.NOT_INSTALLED:
+                    # Non-installed models remain disabled and unavailable
+                    meta.is_active = False
+                    meta.activation_status = ModelActivationStatus.DISABLED
+                    meta.lifecycle_state = ModelLifecycleState.UNAVAILABLE
+                elif is_active:
+                    meta.is_active = True
+                    meta.activation_status = ModelActivationStatus.ENABLED
                     meta.lifecycle_state = ModelLifecycleState.ACTIVE
                 else:
+                    meta.is_active = False
+                    meta.activation_status = ModelActivationStatus.DISABLED
                     meta.lifecycle_state = ModelLifecycleState.INACTIVE
 
             logger.info("Switched active model profile to '%s' (primary LLM: %s)", profile_id, profile.primary_llm)
@@ -213,6 +227,22 @@ class ModelRegistry:
                         caps.append(ModelCapability.from_str(c_str))
                 res_dict = m_item.get("resource_requirements", {})
                 limits_dict = m_item.get("execution_limits", {})
+                m_status_str = m_item.get("status", "AVAILABLE")
+                inst_status = (
+                    ModelInstallationStatus.NOT_INSTALLED
+                    if m_status_str == "UNAVAILABLE"
+                    else ModelInstallationStatus(m_item.get("installation_status", "INSTALLED"))
+                )
+                compat_status = (
+                    ModelCompatibilityStatus.NOT_VERIFIED
+                    if m_status_str == "UNAVAILABLE"
+                    else ModelCompatibilityStatus(m_item.get("compatibility_status", "SUPPORTED"))
+                )
+                act_status = (
+                    ModelActivationStatus.DISABLED
+                    if m_status_str == "UNAVAILABLE"
+                    else ModelActivationStatus(m_item.get("activation_status", "ENABLED"))
+                )
                 meta = ModelMetadata(
                     model_id=m_item["model_id"],
                     provider=m_item["provider"],
@@ -228,7 +258,12 @@ class ModelRegistry:
                         min_ram_mb=res_dict.get("min_ram_mb", 4096),
                         device=res_dict.get("device", "apple_silicon_gpu"),
                     ),
-                    status=ModelStatus(m_item.get("status", "AVAILABLE")),
+                    status=ModelStatus(m_status_str),
+                    installation_status=inst_status,
+                    compatibility_status=compat_status,
+                    activation_status=act_status,
+                    runtime_status=ModelRuntimeStatus(m_item.get("runtime_status", "UNLOADED")),
+                    execution_status=ModelExecutionStatus(m_item.get("execution_status", "IDLE")),
                     execution_limits=ModelExecutionLimits(
                         max_concurrent_requests=limits_dict.get("max_concurrent_requests", 1),
                         default_timeout_seconds=float(
@@ -239,6 +274,7 @@ class ModelRegistry:
                     priority_rank=m_item.get("priority_rank", 100),
                     description=m_item.get("description", ""),
                     metadata=m_item.get("metadata", {}),
+                    capability_evaluations=m_item.get("capability_evaluations", {}),
                 )
                 self.register(meta)
 
@@ -287,6 +323,11 @@ class ModelRegistry:
         profile_file = cfg_path.parent / "model_profiles.yaml"
         if profile_file.exists():
             self.load_profiles_from_yaml(profile_file)
+
+        # 5. Check for nearby capability_mapping.yaml to attach evaluations
+        cap_file = cfg_path.parent / "capability_mapping.yaml"
+        if cap_file.exists():
+            self.load_evaluations_from_yaml(cap_file)
 
         logger.info(
             "ModelRegistry initialized with %d models from %s",
@@ -337,3 +378,19 @@ class ModelRegistry:
             first_key = next(iter(self._profiles))
             self.set_active_profile(first_key)
         logger.info("Loaded %d model profiles from %s (active: %s)", len(profiles_dict), prof_path, self._active_profile_id)
+
+    def load_evaluations_from_yaml(self, path: Path | str) -> None:
+        """Load capability evaluation matrix from YAML and attach to registered models."""
+        cap_path = Path(path)
+        if not cap_path.exists():
+            return
+        with open(cap_path, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        evals_dict = data.get("capability_evaluations", {})
+        with self._lock:
+            for model_id_key, caps_map in evals_dict.items():
+                canonical = self.resolve_alias(model_id_key)
+                for meta in self._models.values():
+                    if meta.model_id in (model_id_key, canonical):
+                        meta.capability_evaluations.update(caps_map)
+        logger.info("Loaded capability evaluations for %d models from %s", len(evals_dict), cap_path)

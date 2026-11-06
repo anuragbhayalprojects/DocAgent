@@ -35,6 +35,51 @@ class ModelLifecycleState(StrEnum):
     UNAVAILABLE = "UNAVAILABLE"
 
 
+class ModelInstallationStatus(StrEnum):
+    """Whether model weights and assets exist locally on disk."""
+
+    INSTALLED = "INSTALLED"
+    NOT_INSTALLED = "NOT_INSTALLED"
+
+
+class ModelCompatibilityStatus(StrEnum):
+    """Compatibility of the model with the current runtime engine and hardware."""
+
+    SUPPORTED = "SUPPORTED"
+    UNSUPPORTED = "UNSUPPORTED"
+    NOT_VERIFIED = "NOT_VERIFIED"
+
+
+class ModelActivationStatus(StrEnum):
+    """Whether model is active/enabled in the current profile."""
+
+    ENABLED = "ENABLED"
+    DISABLED = "DISABLED"
+
+
+class ModelRuntimeStatus(StrEnum):
+    """Memory residency in Apple Silicon unified memory / Ollama VRAM."""
+
+    LOADED = "LOADED"
+    UNLOADED = "UNLOADED"
+    UNKNOWN = "UNKNOWN"
+
+
+class ModelExecutionStatus(StrEnum):
+    """Current computational execution state."""
+
+    IDLE = "IDLE"
+    EXECUTING = "EXECUTING"
+
+
+class CapabilityValidationStatus(StrEnum):
+    """Validation confidence level for a specific capability."""
+
+    SUPPORTED = "SUPPORTED"
+    TESTED = "TESTED"
+    PRODUCTION_APPROVED = "PRODUCTION_APPROVED"
+
+
 class ModelProfile(BaseModel):
     """Configuration-driven AI model activation profile."""
 
@@ -91,12 +136,36 @@ class ModelMetadata(BaseModel):
     )
     resource_requirements: ResourceRequirements = Field(default_factory=ResourceRequirements)
     status: ModelStatus = Field(default=ModelStatus.AVAILABLE)
+    installation_status: ModelInstallationStatus = Field(
+        default=ModelInstallationStatus.INSTALLED,
+        description="Physical presence on local disk: INSTALLED vs NOT_INSTALLED",
+    )
+    compatibility_status: ModelCompatibilityStatus = Field(
+        default=ModelCompatibilityStatus.SUPPORTED,
+        description="Runtime compatibility: SUPPORTED, UNSUPPORTED, NOT_VERIFIED",
+    )
+    activation_status: ModelActivationStatus = Field(
+        default=ModelActivationStatus.ENABLED,
+        description="Profile activation status: ENABLED vs DISABLED",
+    )
+    runtime_status: ModelRuntimeStatus = Field(
+        default=ModelRuntimeStatus.UNLOADED,
+        description="Memory residency: LOADED, UNLOADED, UNKNOWN",
+    )
+    execution_status: ModelExecutionStatus = Field(
+        default=ModelExecutionStatus.IDLE,
+        description="Compute state: IDLE vs EXECUTING",
+    )
     is_active: bool = Field(
         default=True, description="Whether model is active in the current profile"
     )
     lifecycle_state: ModelLifecycleState = Field(
         default=ModelLifecycleState.AVAILABLE,
         description="Detailed lifecycle state: INSTALLED, AVAILABLE, ACTIVE, INACTIVE, LOADED, EXECUTING",
+    )
+    capability_evaluations: dict[str, str] = Field(
+        default_factory=dict,
+        description="Validation status per capability: SUPPORTED, TESTED, PRODUCTION_APPROVED",
     )
     aliases: list[str] = Field(
         default_factory=list, description="Registered aliases resolving to this model"

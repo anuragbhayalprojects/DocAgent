@@ -8,6 +8,7 @@ import {
   BoundingBox,
   DocumentUploadResponse,
   DocumentResolveElementResponse,
+  ModelListResponse,
 } from './types/api';
 
 const PRELOADED_DOCUMENTS = [
@@ -50,12 +51,50 @@ export const App: React.FC = () => {
   const isDraggingH = useRef(false);
   const isDraggingV = useRef(false);
 
+  const [modelInfo, setModelInfo] = useState<ModelListResponse | null>(null);
+  const [isSwitchingProfile, setIsSwitchingProfile] = useState<boolean>(false);
+
   // Auto-dismiss resolution notice
   useEffect(() => {
     if (!resolveNotice) return;
     const timer = setTimeout(() => setResolveNotice(null), 3500);
     return () => clearTimeout(timer);
   }, [resolveNotice]);
+
+  // Fetch model inventory & active profile
+  useEffect(() => {
+    fetch('/api/v1/models')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (data) setModelInfo(data);
+      })
+      .catch((err) => console.debug('Failed to fetch models:', err));
+  }, []);
+
+  const handleProfileSwitch = async (profileId: string) => {
+    setIsSwitchingProfile(true);
+    try {
+      const res = await fetch('/api/v1/models/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ profile_id: profileId }),
+      });
+      if (res.ok) {
+        const updated = await fetch('/api/v1/models');
+        if (updated.ok) {
+          setModelInfo(await updated.json());
+        }
+        setResolveNotice({
+          type: 'info',
+          message: `Switched AI Profile to '${profileId}'`,
+        });
+      }
+    } catch (e) {
+      console.error('Failed to switch model profile:', e);
+    } finally {
+      setIsSwitchingProfile(false);
+    }
+  };
 
   // Horizontal pane resizing
   const startHorizontalDrag = (e: React.MouseEvent) => {
@@ -302,6 +341,24 @@ export const App: React.FC = () => {
             onChange={handleFileUpload}
             className="hidden"
           />
+
+          {/* AI Profile Selector & Model State */}
+          <div className="flex items-center space-x-2 bg-slate-850 border border-slate-750 px-2 py-1 rounded-lg">
+            <label className="text-xs text-slate-400 font-medium">AI Profile:</label>
+            <select
+              value={modelInfo?.active_profile || 'local_balanced'}
+              onChange={(e) => handleProfileSwitch(e.target.value)}
+              disabled={isSwitchingProfile}
+              className="bg-slate-900 border border-slate-700 rounded text-xs px-2 py-1 text-slate-200 focus:outline-none"
+            >
+              <option value="local_balanced">Balanced (Qwen 7B)</option>
+              <option value="local_lightweight">Lightweight (Qwen 3B)</option>
+              <option value="local_multimodal">Multimodal (Gemma 4B)</option>
+            </select>
+            <span className="text-[11px] px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300 font-mono">
+              {modelInfo?.primary_llm?.replace(':latest', '') || 'qwen2.5:7b-instruct'}
+            </span>
+          </div>
         </div>
 
         {/* Metadata Badges */}

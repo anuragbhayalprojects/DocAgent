@@ -6,8 +6,14 @@ hardware_profile: "apple_silicon_m5_16gb"
 limits:
   max_concurrent_heavy_inferences: 1
   max_concurrent_light_inferences: 2
-  max_memory_threshold_mb: 12288       # 12 GB safety budget out of 16 GB unified RAM
-  min_available_system_ram_mb: 2048    # 2 GB emergency host RAM buffer
-  max_system_ram_usage_percent: 85.0   # Guard against macOS memory pressure thrashing
-  idle_unload_timeout_seconds: 300     # 5-minute idle unload for Ollama VRAM release
-  enforce_single_heavy_model: true     # Prevents simultaneous execution of 7B LLM + heavy OCR
+  max_inference_memory_mb: 12288       # 12 GB total inference safety budget out of 16 GB unified RAM
+  max_model_memory_mb: 8192            # 8 GB single model ceiling
+  max_memory_threshold_mb: 12288       # Backward compatibility alias
+  min_system_available_memory_mb: 2048 # 2 GB emergency host RAM buffer
+  min_available_system_ram_mb: 2048    # Backward compatibility alias
+  max_system_memory_usage_percent: 85.0 # Guard against macOS memory pressure thrashing
+  max_system_ram_usage_percent: 85.0   # Backward compatibility alias
+  idle_unload_timeout_seconds: 300     # 5-minute idle unload for Ollama memory release
+  enforce_single_heavy_model: true     # Prevents simultaneous execution of multiple heavy models
+  allow_multiple_loaded_models: false  # Explicit opt-in for simultaneous loading; default false
+  model_switch_timeout_seconds: 30.0   # Timeout for queuing model switches while active execution finishes

@@ -308,3 +308,54 @@ export interface DocumentResolveElementResponse {
   is_ambiguous?: boolean;
 }
 
+export type ModelInstallationStatus = 'INSTALLED' | 'NOT_INSTALLED';
+export type ModelCompatibilityStatus = 'SUPPORTED' | 'UNSUPPORTED' | 'NOT_VERIFIED';
+export type ModelActivationStatus = 'ENABLED' | 'DISABLED';
+export type ModelRuntimeStatus = 'LOADED' | 'UNLOADED' | 'UNKNOWN';
+export type ModelExecutionStatus = 'IDLE' | 'EXECUTING';
+
+export interface ModelInfoItem {
+  model_id: string;
+  provider: string;
+  capabilities: string[];
+  context_window_tokens: number;
+  supports_vision: boolean;
+  supports_structured_output: boolean;
+  status: string;
+  installation_status: ModelInstallationStatus;
+  compatibility_status: ModelCompatibilityStatus;
+  activation_status: ModelActivationStatus;
+  runtime_status: ModelRuntimeStatus;
+  execution_status: ModelExecutionStatus;
+  is_active: boolean;
+  lifecycle_state: string;
+  capability_evaluations?: Record<string, string>;
+  aliases: string[];
+  is_local: boolean;
+  priority_rank: number;
+  description: string;
+}
+
+export interface ModelListResponse {
+  models: ModelInfoItem[];
+  default_provider: string;
+  active_profile: string;
+  primary_llm: string;
+  available_profiles: string[];
+  count: number;
+}
+
+export interface SwitchModelProfileRequest {
+  profile_id: string;
+}
+
+export interface SwitchModelProfileResponse {
+  success: boolean;
+  active_profile: string;
+  primary_llm: string;
+  active_models: string[];
+  inactive_models: string[];
+  message: string;
+}
+
+
