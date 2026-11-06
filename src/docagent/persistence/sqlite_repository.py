@@ -1160,3 +1160,103 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
                 created_at=row["created_at"],
                 updated_at=row["updated_at"],
             )
+
+    def save_cdo_artifact(
+        self,
+        cdo: Any,
+        artifact_path: str,
+    ) -> CanonicalDocumentRecord:
+        """
+        Serialize and persist a CDO v1.2 object to JSON at artifact_path,
+        and update the canonical_documents SQLite table.
+        """
+        path = Path(artifact_path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        json_content = cdo.model_dump_json(indent=2)
+        with path.open("w", encoding="utf-8") as f:
+            f.write(json_content)
+
+        status_str = (
+            cdo.identity.overall_status.value
+            if hasattr(cdo.identity.overall_status, "value")
+            else str(cdo.identity.overall_status)
+        )
+        val_status = (
+            cdo.validation_report.overall_status.value
+            if cdo.validation_report and hasattr(cdo.validation_report.overall_status, "value")
+            else "VALID"
+        )
+        primary_domain = (
+            cdo.interpretation.primary_domain
+            if hasattr(cdo, "interpretation") and cdo.interpretation
+            else getattr(cdo.metadata, "domain", "general")
+        )
+        doc_type = (
+            cdo.interpretation.document_type
+            if hasattr(cdo, "interpretation") and cdo.interpretation
+            else getattr(cdo.metadata, "document_type", "document")
+        )
+        subtype = (
+            cdo.interpretation.subtype
+            if hasattr(cdo, "interpretation") and cdo.interpretation
+            else getattr(cdo.metadata, "subtype", None)
+        )
+
+        record = CanonicalDocumentRecord(
+            cdo_id=f"cdo_{cdo.document_id}",
+            document_id=cdo.document_id,
+            file_hash=cdo.identity.content_hash,
+            schema_version=cdo.schema_version,
+            status=status_str,
+            domain=primary_domain,
+            document_type=doc_type,
+            subtype=subtype,
+            page_count=cdo.total_pages,
+            section_count=len(cdo.reconstruction.sections) if hasattr(cdo, "reconstruction") else len(cdo.structure.sections),
+            entity_count=len(cdo.entities),
+            value_count=len(cdo.values),
+            artifact_path=str(path),
+            metadata_json=json.dumps(
+                {
+                    "revision_number": getattr(cdo, "revision_number", 1),
+                    "parent_cdo_hash": getattr(cdo, "parent_cdo_hash", None),
+                    "validation_status": val_status,
+                }
+            ),
+        )
+        self.save_canonical_document(record)
+        return record
+
+    def load_cdo_artifact(self, document_id: str) -> Any | None:
+        """
+        Load, deserialize, and validate a CDO artifact from SQLite record and JSON disk cache.
+        If the record or JSON is v1.1.0, automatically up-converts using CDOMigrationAdapter.
+        """
+        record = self.get_canonical_document_by_doc_id(document_id)
+        if not record or not record.artifact_path:
+            return None
+        path = Path(record.artifact_path)
+        if not path.exists():
+            return None
+
+        with path.open("r", encoding="utf-8") as f:
+            raw_data = json.load(f)
+
+        is_legacy = (
+            record.schema_version == "1.1.0"
+            or raw_data.get("schema_version") == "1.1.0"
+            or ("pages" in raw_data and "reconstruction" not in raw_data)
+        )
+
+        if is_legacy:
+            from docagent.document_intelligence.canonical_document.migration import (
+                CDOMigrationAdapter,
+            )
+
+            return CDOMigrationAdapter.migrate_v1_1_to_v1_2(raw_data)
+
+        from docagent.document_intelligence.canonical_document.models import (
+            CanonicalDocumentObject,
+        )
+
+        return CanonicalDocumentObject.model_validate(raw_data)
