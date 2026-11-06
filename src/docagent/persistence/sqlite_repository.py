@@ -1372,6 +1372,7 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
         """
         Scan and clean up incomplete or uncommitted temporary/staged artifact files.
         Never removes committed revision files. Safe to run repeatedly.
+        Recovers and promotes staged files that belong to a committed database record whose final artifact is missing.
         """
         target_dir = Path(directory) if directory else Path("data/artifacts/cdos")
         if not target_dir.exists():
@@ -1385,6 +1386,50 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             # Only inspect temporary and staged files
             if f.name.startswith(".stage_") or f.name.startswith(".tmp_"):
                 try:
+                    # Before deleting any staged file, verify if it corresponds to a committed DB record
+                    is_committed_staging = False
+                    if f.name.startswith(".stage_"):
+                        r_idx = f.name.rfind("_")
+                        if r_idx > len(".stage_"):
+                            target_name = f.name[len(".stage_") : r_idx]
+                            target_path = f.parent / target_name
+                            if not target_path.exists():
+                                try:
+                                    with self.connection() as conn:
+                                        cursor = conn.cursor()
+                                        cursor.execute(
+                                            """
+                                            SELECT file_hash, schema_version FROM canonical_documents
+                                            WHERE artifact_path = ? OR artifact_path = ?
+                                            """,
+                                            (str(target_path), str(target_path.resolve())),
+                                        )
+                                        row = cursor.fetchone()
+                                        if row:
+                                            raw_data = json.loads(f.read_text(encoding="utf-8"))
+                                            schema_ver = row["schema_version"] if "schema_version" in row.keys() else "1.2.0"
+                                            exp_hash = row["file_hash"] if "file_hash" in row.keys() else ""
+                                            if schema_ver == "1.1.0":
+                                                from docagent.document_intelligence.canonical_document.migration import CDOMigrationAdapter
+                                                candidate_cdo = CDOMigrationAdapter.migrate_v1_1_to_v1_2(raw_data)
+                                            else:
+                                                from docagent.document_intelligence.canonical_document.models import CanonicalDocumentObject
+                                                candidate_cdo = CanonicalDocumentObject.model_validate(raw_data)
+
+                                            if candidate_cdo.compute_content_hash() == exp_hash:
+                                                is_committed_staging = True
+                                                f.replace(target_path)
+                                                logger.info(
+                                                    "reconcile_orphans recovered and promoted committed artifact %s to %s",
+                                                    f,
+                                                    target_path,
+                                                )
+                                except Exception as rec_err:
+                                    logger.debug("Failed checking committed staging file %s: %s", f, rec_err)
+
+                    if is_committed_staging:
+                        continue
+
                     file_age = now - f.stat().st_mtime
                     if file_age >= max_age_seconds:
                         f.unlink(missing_ok=True)

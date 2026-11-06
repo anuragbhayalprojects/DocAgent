@@ -1,0 +1,95 @@
+# Schema: WorkflowDefinition v1.0.0
+# Generic Document Intelligence Demonstration Workflow (Phase 2A)
+workflow_id: "document_inspection_demonstration"
+name: "Document Input Validation and CDO Inspection Workflow"
+description: "Deterministic pipeline: validates inputs, inspects CDO metadata, validates structural integrity, and produces a structured findings report."
+version: "1.0.0"
+
+input_schema:
+  document_id:
+    type: "string"
+    description: "Identifier of the target document"
+  revision_number:
+    type: "integer"
+    description: "Optional specific CDO revision number"
+
+output_schema:
+  report_title:
+    type: "string"
+  findings_count:
+    type: "integer"
+  markdown_report:
+    type: "string"
+
+execution_policy:
+  failure_policy:
+    default_action: "FAIL_WORKFLOW"
+    allow_partial_completion: false
+  retry_policy:
+    max_retries: 2
+    backoff_factor: 2.0
+    initial_delay_seconds: 0.5
+    max_delay_seconds: 5.0
+  timeout_policy:
+    step_timeout_seconds: 60.0
+    workflow_timeout_seconds: 300.0
+  max_concurrency: 1
+
+steps:
+  # Step 1: Validate input parameters
+  - step_id: "validate_reqs"
+    step_type: "validate_input"
+    name: "Validate Input Requirements"
+    description: "Verify that document_id is present"
+    inputs:
+      document_id: "${inputs.document_id}"
+      required_keys:
+        - "document_id"
+    dependencies: []
+    on_failure: "FAIL_WORKFLOW"
+
+  # Step 2: Inspect existing CDO
+  - step_id: "inspect_cdo_artifact"
+    step_type: "inspect_cdo"
+    name: "Inspect CDO Artifact"
+    description: "Read CDO artifact and retrieve metadata and layer summaries"
+    inputs:
+      document_id: "${steps.validate_reqs.outputs.document_id}"
+      revision_number: "${inputs.revision_number}"
+    dependencies:
+      - "validate_reqs"
+    on_failure: "FAIL_WORKFLOW"
+
+  # Step 3: Validate CDO structural integrity
+  - step_id: "validate_cdo_structure"
+    step_type: "validate_cdo"
+    name: "Validate CDO Structural Quality"
+    description: "Check for empty pages or missing section headers"
+    inputs:
+      document_id: "${steps.inspect_cdo_artifact.outputs.document_id}"
+      revision_number: "${steps.inspect_cdo_artifact.outputs.revision_number}"
+    dependencies:
+      - "inspect_cdo_artifact"
+    on_failure: "FAIL_WORKFLOW"
+
+  # Step 4: Produce structured deliverable report
+  - step_id: "generate_findings_report"
+    step_type: "produce_report"
+    name: "Generate Intelligence Report"
+    description: "Summarize inspection and validation findings"
+    inputs:
+      document_id: "${steps.validate_cdo_structure.outputs.document_id}"
+      report_title: "Automated Document Quality & CDO Audit Report"
+      findings:
+        page_count: "${steps.inspect_cdo_artifact.outputs.page_count}"
+        section_count: "${steps.inspect_cdo_artifact.outputs.section_count}"
+        table_count: "${steps.inspect_cdo_artifact.outputs.table_count}"
+        validation_status: "${steps.validate_cdo_structure.outputs.validation_status}"
+    dependencies:
+      - "validate_cdo_structure"
+    on_failure: "FAIL_WORKFLOW"
+
+metadata:
+  domain: "general_intelligence"
+  author: "DocAgent Architecture Team"
+  phase: "Phase 2A"

@@ -388,6 +388,65 @@ class TestPersistenceStagedWriteProtocolAUD02:
             SQLiteTaskRepository(tmp_path / "init_test.db")
             mock_rec.assert_called_once()
 
+    def test_committed_staging_file_not_deleted_by_expired_orphan_cleanup_and_recovers(
+        self, tmp_path: Path
+    ) -> None:
+        """
+        Regression test:
+        1. Database transaction commits a record for a CDO revision.
+        2. Filesystem promotion fails / terminates; staging file remains.
+        3. Staging file is artificially aged beyond max_age_seconds.
+        4. Repository restarts (or reconcile_orphans runs).
+        5. The staging file is NOT deleted, and recovery restores the committed artifact.
+        """
+        db_file = tmp_path / "recovery_test.db"
+        repo1 = SQLiteTaskRepository(db_file)
+        doc_id = "doc_persist_guarantee_01"
+        cdo = make_cdo_fixture(doc_id, revision=1, title="Guaranteed Recovery Doc")
+        art_path = tmp_path / f"{doc_id}_r1.json"
+        cdo_hash = cdo.compute_content_hash()
+
+        # Step 1: Commit record to database
+        rec = CanonicalDocumentRecord(
+            cdo_id=f"cdo_{doc_id}_r1",
+            document_id=doc_id,
+            file_hash=cdo_hash,
+            schema_version=CDO_SCHEMA_VERSION,
+            status="verified",
+            domain="regulatory",
+            document_type="audit_report",
+            subtype=None,
+            page_count=1,
+            section_count=1,
+            entity_count=0,
+            value_count=0,
+            artifact_path=str(art_path),
+            revision_number=1,
+        )
+        repo1.save_canonical_document(rec)
+
+        # Step 2: Write staging file only (promotion simulated as failed/interrupted)
+        staged_file = tmp_path / f".stage_{art_path.name}_simfail1"
+        staged_file.write_text(json.dumps(cdo.model_dump(mode="json")), encoding="utf-8")
+        assert not art_path.exists()
+        assert staged_file.exists()
+
+        # Step 3: Artificially age the staging file beyond max_age_seconds (e.g. 1000s old)
+        past_time = time.time() - 1000
+        os.utime(staged_file, (past_time, past_time))
+
+        # Step 4: Run reconcile_orphans with max_age_seconds=300
+        pruned = repo1.reconcile_orphans(directory=str(tmp_path), max_age_seconds=300)
+        # It should NOT be pruned as an orphan; it should be recovered and promoted!
+        assert pruned == 0
+        assert art_path.exists()
+
+        # Step 5: Verify loaded artifact matches the committed CDO
+        loaded = repo1.load_cdo_artifact(doc_id, revision_number=1)
+        assert loaded is not None
+        assert loaded.identity.document_id == doc_id
+        assert loaded.compute_content_hash() == cdo_hash
+
 
 # ============================================================================
 # AUD-03: API Fallback Cleanliness & HTTP Error Mapping

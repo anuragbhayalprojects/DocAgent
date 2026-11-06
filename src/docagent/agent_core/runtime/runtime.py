@@ -243,7 +243,7 @@ class AgentRuntime:
 
             if not eligible_steps:
                 # No steps can currently execute; check termination conditions
-                all_completed = all(s.status == StepStatus.COMPLETED for s in plan.steps)
+                all_completed = all(s.status in (StepStatus.COMPLETED, StepStatus.SKIPPED) for s in plan.steps)
                 any_failed = any(s.status == StepStatus.FAILED for s in plan.steps)
 
                 if all_completed:
@@ -284,7 +284,7 @@ class AgentRuntime:
                     return fresh_task
 
             # Update progress
-            completed_count = sum(1 for s in plan.steps if s.status == StepStatus.COMPLETED)
+            completed_count = sum(1 for s in plan.steps if s.status in (StepStatus.COMPLETED, StepStatus.SKIPPED))
             progress = (completed_count / len(plan.steps)) * 100.0
             self.task_manager.update_progress(task.task_id, progress)
 
@@ -296,8 +296,8 @@ class AgentRuntime:
             )
 
     def _get_eligible_steps(self, plan: Any) -> list[PlanStep]:
-        """Return steps whose prerequisite dependencies are all COMPLETED."""
-        completed_step_ids = {s.step_id for s in plan.steps if s.status == StepStatus.COMPLETED}
+        """Return steps whose prerequisite dependencies are all COMPLETED or SKIPPED."""
+        completed_step_ids = {s.step_id for s in plan.steps if s.status in (StepStatus.COMPLETED, StepStatus.SKIPPED)}
         eligible: list[PlanStep] = []
 
         for step in plan.steps:
@@ -342,22 +342,24 @@ class AgentRuntime:
             duration_ms = (time.perf_counter() - exec_start) * 1000.0
             completed_at = datetime.now(UTC)
 
+            final_status = step.status if step.status == StepStatus.SKIPPED else StepStatus.COMPLETED
             execution = StepExecution(
                 step_id=step.step_id,
                 attempt_number=attempt_num,
                 started_at=started_at,
                 completed_at=completed_at,
-                status=StepStatus.COMPLETED,
+                status=final_status,
                 output=output,
                 duration_ms=duration_ms,
             )
             step.execution_history.append(execution)
-            step.transition_to(StepStatus.COMPLETED)
+            if step.status != StepStatus.SKIPPED:
+                step.transition_to(StepStatus.COMPLETED)
 
             event = TaskEvent(
                 task_id=task.task_id,
-                event_type=EventTypes.STEP_COMPLETED,
-                payload={"step_id": step.step_id, "duration_ms": duration_ms},
+                event_type=EventTypes.STEP_COMPLETED if final_status == StepStatus.COMPLETED else "STEP_SKIPPED",
+                payload={"step_id": step.step_id, "duration_ms": duration_ms, "status": final_status.value},
             )
             self.repository.save_step_completion(execution, step, event)
 

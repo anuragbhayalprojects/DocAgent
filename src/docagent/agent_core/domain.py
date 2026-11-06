@@ -87,6 +87,7 @@ VALID_STEP_TRANSITIONS: dict[StepStatus, set[StepStatus]] = {
         StepStatus.COMPLETED,
         StepStatus.FAILED,
         StepStatus.READY,
+        StepStatus.SKIPPED,
         StepStatus.CANCELLED,
     },
     StepStatus.FAILED: {StepStatus.READY, StepStatus.RUNNING, StepStatus.CANCELLED},  # Retry
