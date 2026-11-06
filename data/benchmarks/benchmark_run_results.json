@@ -1,0 +1,97 @@
+{
+  "timestamp": "2026-11-06T05:03:23Z",
+  "validation_taxonomy": {
+    "SMOKE_TESTED": "Single execution proving connectivity and syntax validity",
+    "BENCHMARKED": "Evaluated against ground truth with precision/recall/exact-match metrics",
+    "PRODUCTION_APPROVED": "Accuracy >= 90% on benchmark ground truth; approved for router preference"
+  },
+  "models": {
+    "qwen2.5:7b-instruct": {
+      "cold_start_latency_ms": 22096.10258298926,
+      "warm_latency_ms": 5264.725832967088,
+      "financial_extraction": {
+        "accuracy_percent": 100.0,
+        "fields_matched": "6/6",
+        "extracted": {
+          "company_name": "Jio Platforms Limited",
+          "reporting_period": "quarter and year ended March 31, 2025",
+          "revenue_from_operations_inr_crores": 28871.0,
+          "other_income_inr_crores": 158.0,
+          "total_income_inr_crores": 29029.0,
+          "net_profit_inr_crores": 5583.0,
+          "audit_opinion": "unmodified clean audit opinion without any qualifications"
+        }
+      },
+      "legal_interpretation": {
+        "passed": true,
+        "governing_law_match": true,
+        "liability_cap_match": true,
+        "exceptions_identified": [
+          "breach of confidentiality obligations under Section 7",
+          "gross negligence or willful misconduct",
+          "indemnification obligations under Section 11"
+        ]
+      },
+      "grounded_qa": {
+        "passed": true,
+        "page_14_cited": true,
+        "page_15_cited": true,
+        "facts_accurate": true
+      },
+      "hallucination_prevention": {
+        "passed": true,
+        "response": "The information about the annual base salary and bonus compensation paid to the Chief Executive Offi"
+      },
+      "validation_status": "PRODUCTION_APPROVED"
+    },
+    "qwen2.5:3b-instruct": {
+      "document_classification": {
+        "accuracy_percent": 100.0,
+        "classes_evaluated": 3,
+        "status": "PRODUCTION_APPROVED"
+      },
+      "section_classification": {
+        "accuracy_percent": 100.0
+      },
+      "fast_entity_extraction": {
+        "latency_ms": 1239.8643750348128,
+        "valid": true,
+        "data": {
+          "execution_date": "October 14, 2024",
+          "parties": [
+            "Alpha Technologies Corp.",
+            "Beta Global LLC"
+          ],
+          "monetary_amount": "USD 1,250,000"
+        }
+      },
+      "comparison_delta_vs_7b": {
+        "latency_7b_ms": 5264.725832967088,
+        "latency_3b_ms": 2595.1037909835577,
+        "speedup_factor": 2.03,
+        "accuracy_7b_percent": 100.0,
+        "accuracy_3b_percent": 83.33333333333334,
+        "accuracy_delta_percent": 16.7
+      },
+      "validation_status": "BENCHMARKED"
+    },
+    "gemma3:4b": {
+      "text_reasoning": {
+        "latency_ms": 5457.210167020094,
+        "concepts_recognized": true,
+        "status": "SMOKE_TESTED"
+      },
+      "visual_document_understanding": {
+        "visual_latency_ms": 3793.8387090107426,
+        "layout_latency_ms": 3649.801291991025,
+        "organization_identified": true,
+        "title_identified": true,
+        "date_identified": true,
+        "visual_score_percent": 100.0,
+        "table_structure_detected": true,
+        "validation_status": "PRODUCTION_APPROVED"
+      },
+      "validation_status": "PRODUCTION_APPROVED"
+    }
+  }
+}

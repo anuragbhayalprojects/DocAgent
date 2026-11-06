@@ -37,3 +37,12 @@ processors:
     memory_budget_mb: 4096
     is_specialised: true
     description: "Optional 4B VLM document processor (retained as inactive future capability)"
+
+  tesseract:
+    name: "Tesseract OCR Engine"
+    backend: "subprocess"
+    enabled: true
+    timeout_seconds: 60.0
+    memory_budget_mb: 512
+    is_specialised: false
+    description: "Standard raster OCR fallback engine"

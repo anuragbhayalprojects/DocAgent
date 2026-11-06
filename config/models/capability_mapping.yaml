@@ -93,33 +93,36 @@ capabilities:
 
 # Capability Validation Matrix
 # Defines empirical verification status per model capability:
-# - SUPPORTED: Capability defined and technically viable
-# - TESTED: Empirically executed against sample payloads
-# - PRODUCTION_APPROVED: Verified with grounded evaluation benchmarks
+# - SUPPORTED: Viable on runtime architecture but not yet empirically benchmarked
+# - SMOKE_TESTED: Executed at least once successfully without runtime exception
+# - BENCHMARKED: Rigorously evaluated against fixed ground-truth benchmark suite with metrics
+# - PRODUCTION_APPROVED: Meets documented acceptance criteria on ground-truth dataset for production routing
+# - NOT_VERIFIED: Declared capability not yet validated
+# - UNSUPPORTED: Architecturally incompatible (e.g. vision on text-only LLM)
 capability_evaluations:
   "qwen2.5:7b-instruct":
-    general_reasoning: "PRODUCTION_APPROVED"
+    general_reasoning: "BENCHMARKED"
     structured_extraction: "PRODUCTION_APPROVED"
     question_answering: "PRODUCTION_APPROVED"
-    summarisation: "PRODUCTION_APPROVED"
-    classification: "PRODUCTION_APPROVED"
-    text_generation: "PRODUCTION_APPROVED"
+    summarisation: "BENCHMARKED"
+    classification: "BENCHMARKED"
+    text_generation: "BENCHMARKED"
     vision: "UNSUPPORTED"
 
   "qwen2.5:3b-instruct":
     classification: "PRODUCTION_APPROVED"
-    fast_extraction: "TESTED"
-    structured_extraction: "TESTED"
-    question_answering: "TESTED"
-    general_reasoning: "SUPPORTED"
-    summarisation: "SUPPORTED"
+    fast_extraction: "BENCHMARKED"
+    structured_extraction: "BENCHMARKED"
+    question_answering: "BENCHMARKED"
+    general_reasoning: "SMOKE_TESTED"
+    summarisation: "SMOKE_TESTED"
     vision: "UNSUPPORTED"
 
   "gemma3:4b":
     vision: "PRODUCTION_APPROVED"
-    vision_layout: "PRODUCTION_APPROVED"
-    general_reasoning: "TESTED"
-    question_answering: "TESTED"
+    vision_layout: "BENCHMARKED"
+    general_reasoning: "SMOKE_TESTED"
+    question_answering: "SMOKE_TESTED"
     structured_extraction: "SUPPORTED"
     classification: "SUPPORTED"
 

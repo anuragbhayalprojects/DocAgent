@@ -14,6 +14,15 @@ table_thresholds:
   min_table_cols: 2
   grid_alignment_tolerance_pts: 3.0
   header_row_detection_confidence: 0.70
+  y_tolerance_pts: 4.0
+  x_col_gap_min_pts: 8.0
+
+layout_thresholds:
+  header_margin_pct: 0.10
+  footer_margin_pct: 0.10
+  column_gutter_min_pts: 14.0
+  ruling_line_min_length_pts: 15.0
+  ruling_line_max_thickness_pts: 3.0
 
 reconciliation_thresholds:
   element_agreement_min_score: 0.75

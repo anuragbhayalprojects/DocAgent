@@ -104,3 +104,36 @@ def test_no_scattered_remote_ips_in_codebase() -> None:
         # Exclude version strings like 0.1.0 or comments
         suspicious = [m for m in matches if not m.startswith("0.") and not m.startswith("1.0")]
         assert not suspicious, f"Found hardcoded remote IP {suspicious} in {py_file}"
+
+
+def test_table_reconstructor_thresholds_governance() -> None:
+    """Verify EnhancedTableReconstructor thresholds load from central configuration."""
+    from docagent.document_intelligence.tables.enhanced_reconstructor import (
+        EnhancedTableReconstructor,
+    )
+
+    reconstructor = EnhancedTableReconstructor.from_yaml("config/document_processing/thresholds.yaml")
+    assert reconstructor.y_tolerance_pts == 4.0
+    assert reconstructor.x_col_gap_min_pts == 8.0
+    assert reconstructor.min_rows == 2
+    assert reconstructor.min_cols == 2
+
+
+def test_visual_layout_engine_thresholds_governance() -> None:
+    """Verify VisualLayoutEngine thresholds load from central configuration."""
+    from docagent.document_intelligence.layout.visual_layout_engine import VisualLayoutEngine
+
+    engine = VisualLayoutEngine.from_yaml("config/document_processing/thresholds.yaml")
+    assert engine.header_margin_pct == 0.10
+    assert engine.footer_margin_pct == 0.10
+    assert engine.column_gutter_min_pts == 14.0
+    assert engine.ruling_line_min_length_pts == 15.0
+    assert engine.ruling_line_max_thickness_pts == 3.0
+
+
+def test_tesseract_ocr_adapter_governance() -> None:
+    """Verify TesseractOCRAdapter loads timeout and configuration from processors.yaml."""
+    from docagent.document_intelligence.ocr.tesseract import TesseractOCRAdapter
+
+    adapter = TesseractOCRAdapter.from_yaml("config/document_processing/processors.yaml")
+    assert adapter.timeout_seconds == 60.0

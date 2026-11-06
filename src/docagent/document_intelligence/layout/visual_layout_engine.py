@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Sequence
 
 import pypdfium2 as pdfium
+import yaml
 
 from docagent.document_intelligence.extraction.models import (
     BlockType,
@@ -65,6 +66,25 @@ class VisualLayoutEngine:
         self.column_gutter_min_pts = column_gutter_min_pts
         self.ruling_line_min_length_pts = ruling_line_min_length_pts
         self.ruling_line_max_thickness_pts = ruling_line_max_thickness_pts
+
+    @classmethod
+    def from_yaml(
+        cls, path: Path | str = "config/document_processing/thresholds.yaml"
+    ) -> VisualLayoutEngine:
+        """Instantiate VisualLayoutEngine with parameters from central configuration."""
+        p = Path(path)
+        if not p.exists():
+            return cls()
+        with open(p, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        lt = data.get("layout_thresholds", {})
+        return cls(
+            header_margin_pct=float(lt.get("header_margin_pct", 0.10)),
+            footer_margin_pct=float(lt.get("footer_margin_pct", 0.10)),
+            column_gutter_min_pts=float(lt.get("column_gutter_min_pts", 14.0)),
+            ruling_line_min_length_pts=float(lt.get("ruling_line_min_length_pts", 15.0)),
+            ruling_line_max_thickness_pts=float(lt.get("ruling_line_max_thickness_pts", 3.0)),
+        )
 
     def extract_ruling_lines_from_pdf(
         self,

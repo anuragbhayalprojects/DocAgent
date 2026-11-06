@@ -4,6 +4,8 @@ Invokes the local tesseract executable with TSV output, extracting words, lines,
 blocks, genuine confidence scores, and converting pixel coordinates to PDF point coordinates.
 """
 
+from __future__ import annotations
+
 import csv
 import io
 import logging
@@ -12,6 +14,8 @@ import shutil
 import subprocess
 import uuid
 from pathlib import Path
+
+import yaml
 
 from docagent.document_intelligence.extraction.models import BoundingBox
 from docagent.document_intelligence.ocr.base import (
@@ -28,13 +32,30 @@ logger = logging.getLogger(__name__)
 class TesseractOCRAdapter(BaseOCRAdapter):
     """Local CLI adapter for Tesseract OCR."""
 
-    def __init__(self, tesseract_cmd: str | None = None) -> None:
+    def __init__(
+        self, tesseract_cmd: str | None = None, timeout_seconds: float = 60.0
+    ) -> None:
         self.tesseract_cmd = (
             tesseract_cmd
             or os.environ.get("DOCAGENT_TESSERACT_PATH")
             or shutil.which("tesseract")
             or "/opt/homebrew/bin/tesseract"
         )
+        self.timeout_seconds = timeout_seconds
+
+    @classmethod
+    def from_yaml(
+        cls, path: Path | str = "config/document_processing/processors.yaml"
+    ) -> TesseractOCRAdapter:
+        """Instantiate TesseractOCRAdapter with parameters from central configuration."""
+        p = Path(path)
+        if not p.exists():
+            return cls()
+        with open(p, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        tess_cfg = data.get("processors", {}).get("tesseract", {})
+        timeout = float(tess_cfg.get("timeout_seconds", 60.0))
+        return cls(timeout_seconds=timeout)
 
     def is_available(self) -> bool:
         """Check if tesseract binary exists and can be executed."""
@@ -70,14 +91,14 @@ class TesseractOCRAdapter(BaseOCRAdapter):
                 capture_output=True,
                 check=True,
                 text=True,
-                timeout=60.0,
+                timeout=self.timeout_seconds,
             )
             tsv_text = res.stdout
         except subprocess.CalledProcessError as e:
             logger.error("Tesseract execution failed: %s (stderr: %s)", e, e.stderr)
             raise RuntimeError(f"Tesseract failed with exit code {e.returncode}: {e.stderr}") from e
         except subprocess.TimeoutExpired as e:
-            raise TimeoutError("Tesseract OCR execution timed out after 60 seconds") from e
+            raise TimeoutError(f"Tesseract OCR execution timed out after {self.timeout_seconds} seconds") from e
 
         return self._parse_tsv(
             tsv_text=tsv_text,

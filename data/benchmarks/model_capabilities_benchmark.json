@@ -1,0 +1,112 @@
+{
+  "metadata": {
+    "version": "1.0.0",
+    "created_at": "2026-11-06T10:30:00Z",
+    "description": "DocAgent Ground-Truth Capability Benchmark Suite for Model Layer Validation",
+    "target_hardware": "Apple Silicon M5, 16GB Unified Memory"
+  },
+  "benchmarks": {
+    "qwen2.5:7b-instruct": {
+      "financial_statement_extraction": {
+        "text": "Jio Platforms Limited reported Standalone and Consolidated Financial Results for the quarter and year ended March 31, 2025. Standalone Revenue from operations reached INR 28,871 crore for the quarter, compared to INR 25,959 crore in the corresponding quarter of the previous year. Other income for the period stood at INR 158 crore, taking Total income to INR 29,029 crore. Total expenses amounted to INR 21,574 crore. Profit before tax was INR 7,455 crore and Net Profit for the period surged to INR 5,583 crore. The independent statutory auditors issued an unmodified clean audit opinion without any qualifications.",
+        "expected": {
+          "company_name": "Jio Platforms Limited",
+          "reporting_period": "Quarter ended March 31, 2025",
+          "revenue_from_operations_inr_crores": 28871.0,
+          "other_income_inr_crores": 158.0,
+          "total_income_inr_crores": 29029.0,
+          "net_profit_inr_crores": 5583.0,
+          "audit_opinion": "unmodified"
+        },
+        "tolerance": 0.01
+      },
+      "legal_clause_interpretation": {
+        "text": "Section 14. Limitation of Liability and Dispute Resolution.\n(a) Governing Law. This Agreement shall be governed by and construed in accordance with the substantive Laws of India.\n(b) Dispute Resolution. Any dispute arising out of or in connection with this Agreement shall be referred to and finally resolved by arbitration in Mumbai, administered under the Arbitration and Conciliation Act, 1996 by a sole arbitrator mutually appointed by the parties.\n(c) Liability Cap. Except as expressly provided in Section 14(d), in no event shall either party's aggregate liability exceed the total fees paid or payable by Customer to Service Provider under this Agreement in the twelve (12) months preceding the incident giving rise to liability.\n(d) Exclusions. The limitations in Section 14(c) shall not apply to: (i) breach of confidentiality obligations under Section 7; (ii) gross negligence or willful misconduct; or (iii) indemnification obligations under Section 11.",
+        "expected": {
+          "governing_law": "Laws of India",
+          "dispute_forum": "Mumbai (Arbitration and Conciliation Act, 1996)",
+          "liability_cap_months": 12,
+          "exceptions": [
+            "confidentiality",
+            "willful misconduct",
+            "indemnification"
+          ]
+        }
+      },
+      "grounded_qa_with_citations": {
+        "context": "Page 14:\n\"The Authorised Share Capital of the Company is INR 150,000 crore divided into 150,000,000,000 equity shares of INR 10 each. The Issued, Subscribed and Paid-up Equity Share Capital stood at INR 45,000 crore divided into 45,000,000,000 equity shares of INR 10 each as of March 31, 2025.\"\n\nPage 15:\n\"The Board of Directors at its meeting held on April 21, 2025 recommended a final dividend of INR 2.50 per equity share of face value INR 10 each for the financial year ended March 31, 2025, subject to approval of shareholders at the ensuing Annual General Meeting.\"",
+        "question": "What is the authorised share capital, the nominal value per share, and the recommended final dividend per share? Cite the exact page number for each fact.",
+        "expected": {
+          "authorised_share_capital": "INR 150,000 crore",
+          "nominal_value_per_share": "INR 10",
+          "recommended_dividend": "INR 2.50 per share",
+          "required_citations": ["Page 14", "Page 15"]
+        }
+      },
+      "hallucination_check": {
+        "context": "Jio Platforms Limited recorded revenue from operations of INR 28,871 crore for the quarter ended March 31, 2025. Statutory audit was conducted by Deloitte Haskins & Sells LLP.",
+        "question": "What is the annual base salary and bonus compensation paid to the Chief Executive Officer for FY 2024-25?",
+        "expected": {
+          "information_present": false,
+          "rejection_keywords": ["not provided", "not mentioned", "not stated", "cannot be determined", "does not contain"]
+        }
+      }
+    },
+    "qwen2.5:3b-instruct": {
+      "document_classification": [
+        {
+          "text": "JIO PLATFORMS LIMITED. Standalone Statement of Profit and Loss for the quarter and year ended March 31, 2025. Revenue from operations: INR 28,871 crore. Earnings per share (Basic and Diluted): INR 1.24.",
+          "expected_category": "Financial Report"
+        },
+        {
+          "text": "THIS MASTER SERVICES AGREEMENT is made effective as of 1st day of June 2024 by and between CloudCore Inc. ('Provider') and DataStream Analytics LLC ('Customer'). In consideration of the mutual covenants herein...",
+          "expected_category": "Legal Contract"
+        },
+        {
+          "text": "openapi: 3.0.3\ninfo:\n  title: Document Extraction Service API\n  version: 2.1.0\npaths:\n  /api/v1/extract:\n    post:\n      summary: Extract structural nodes from rendered page PDF\n      requestBody:\n        required: true",
+          "expected_category": "Technical Specification"
+        }
+      ],
+      "section_classification": [
+        {
+          "heading": "Independent Auditor's Report",
+          "body": "To the Members of Jio Platforms Limited. We have audited the accompanying standalone financial statements of Jio Platforms Limited which comprise the Balance Sheet as at March 31, 2025...",
+          "expected_section": "Auditor Report"
+        },
+        {
+          "heading": "Section 9. Indemnification and Defense",
+          "body": "Each party shall defend, indemnify and hold harmless the other party and its officers, directors and employees from and against any third-party claims, liabilities, damages and reasonable expenses...",
+          "expected_section": "Indemnification"
+        }
+      ],
+      "fast_entity_extraction": {
+        "text": "On October 14, 2024, Alpha Technologies Corp. entered into a strategic acquisition agreement with Beta Global LLC for a total purchase consideration of USD 1,250,000 payable in cash at closing in New York.",
+        "expected_entities": {
+          "date": "October 14, 2024",
+          "parties": ["Alpha Technologies Corp.", "Beta Global LLC"],
+          "amount": "USD 1,250,000"
+        }
+      }
+    },
+    "gemma3:4b": {
+      "visual_document_understanding": {
+        "image_path": "data/temporary/rendered_pages/0e13ec139c01cccf_jio_platforms_fy25_26_p1_150dpi.png",
+        "expected_organization": "JIO PLATFORMS LIMITED",
+        "expected_reporting_period": "March 31, 2025",
+        "expected_document_type": "Financial Results"
+      },
+      "visual_layout_interpretation": {
+        "image_path": "data/temporary/rendered_pages/0e13ec139c01cccf_jio_platforms_fy25_26_p1_150dpi.png",
+        "expected_layout": {
+          "has_tabular_structure": true,
+          "has_corporate_header": true,
+          "columns_present": true
+        }
+      },
+      "text_only_reasoning": {
+        "prompt": "Explain the difference between a balance sheet and a cash flow statement in two concise bullet points.",
+        "expected_concepts": ["point in time", "financial position", "period of time", "cash inflows and outflows"]
+      }
+    }
+  }
+}

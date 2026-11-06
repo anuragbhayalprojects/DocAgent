@@ -23,12 +23,30 @@ from typing import Any
 
 
 def format_bytes(num_bytes: int) -> str:
-    """Format bytes into human readable format."""
-    for unit in ["B", "KB", "MB", "GB", "TB"]:
-        if abs(num_bytes) < 1024.0:
-            return f"{num_bytes:3.1f} {unit}"
-        num_bytes /= 1024.0
-    return f"{num_bytes:.1f} PB"
+    """Format bytes into binary human-readable format (IEC units: KiB, MiB, GiB)."""
+    val = float(num_bytes)
+    for unit in ["B", "KiB", "MiB", "GiB", "TiB"]:
+        if abs(val) < 1024.0:
+            return f"{val:3.1f} {unit}"
+        val /= 1024.0
+    return f"{val:.1f} PiB"
+
+
+def format_dual_bytes(num_bytes: int) -> str:
+    """Format bytes in both Decimal (SI: 10^9) and Binary (IEC: 2^30) with clear labelling."""
+    if num_bytes < 1000:
+        return f"{num_bytes} B"
+    if num_bytes < 1_000_000:
+        dec = num_bytes / 1000.0
+        bin_val = num_bytes / 1024.0
+        return f"{dec:.2f} KB ({bin_val:.2f} KiB)"
+    if num_bytes < 1_000_000_000:
+        dec = num_bytes / 1_000_000.0
+        bin_val = num_bytes / (1024.0**2)
+        return f"{dec:.2f} MB ({bin_val:.2f} MiB)"
+    dec = num_bytes / 1_000_000_000.0
+    bin_val = num_bytes / (1024.0**3)
+    return f"{dec:.2f} GB ({bin_val:.2f} GiB)"
 
 
 def safe_dir_scan(path: Path) -> dict[str, Any]:
@@ -75,7 +93,7 @@ def safe_dir_scan(path: Path) -> dict[str, Any]:
     return {
         "exists": True,
         "total_size_bytes": total_bytes,
-        "size_str": format_bytes(total_bytes),
+        "size_str": format_dual_bytes(total_bytes),
         "file_count": file_count,
         "unique_files": len(unique_inodes),
         "permission_denied": False,
@@ -128,10 +146,10 @@ def audit_ollama_manifests_and_blobs(ollama_dir: Path) -> dict[str, Any]:
 
                         inventory["tag_manifests"][tag_name] = {
                             "manifest_path": str(tag_file),
-                            "manifest_size": format_bytes(manifest_size),
+                            "manifest_size": format_dual_bytes(manifest_size),
                             "manifest_digest": target_blob_name,
                             "weight_bytes": total_weight_bytes,
-                            "weight_size": format_bytes(total_weight_bytes),
+                            "weight_size": format_dual_bytes(total_weight_bytes),
                             "layer_digests": digests,
                         }
 
@@ -141,7 +159,7 @@ def audit_ollama_manifests_and_blobs(ollama_dir: Path) -> dict[str, Any]:
                             inventory["shared_blob_groups"][primary_digest] = {
                                 "tags": [],
                                 "weight_bytes": total_weight_bytes,
-                                "weight_size": format_bytes(total_weight_bytes),
+                                "weight_size": format_dual_bytes(total_weight_bytes),
                             }
                         inventory["shared_blob_groups"][primary_digest]["tags"].append(tag_name)
                     except Exception:
@@ -160,7 +178,7 @@ def audit_ollama_manifests_and_blobs(ollama_dir: Path) -> dict[str, Any]:
                         inventory["unique_weight_blobs"][blob.name] = {
                             "path": str(blob),
                             "size_bytes": sz,
-                            "size_str": format_bytes(sz),
+                            "size_str": format_dual_bytes(sz),
                         }
         except PermissionError:
             pass
@@ -251,7 +269,7 @@ def check_ollama(base_url: str = "http://127.0.0.1:11434") -> dict[str, Any]:
                 "models": [
                     {
                         "name": m.get("name"),
-                        "size": format_bytes(m.get("size", 0)),
+                        "size": format_dual_bytes(m.get("size", 0)),
                         "size_bytes": m.get("size", 0),
                         "digest": m.get("digest", ""),
                         "family": m.get("details", {}).get("family", ""),
@@ -374,7 +392,7 @@ def main() -> None:
         running = check_ollama_running_models(base_url)
         print(f"  Currently Loaded in Memory (/api/ps): {len(running)} model(s)")
         for rm in running:
-            print(f"    • {rm.get('name')} (size: {format_bytes(rm.get('size', 0))})")
+            print(f"    • {rm.get('name')} (size: {format_dual_bytes(rm.get('size', 0))})")
 
         # 3. Test Inferences
         test_models = ["qwen2.5:7b-instruct", "qwen2.5:3b-instruct", "gemma3:4b"]

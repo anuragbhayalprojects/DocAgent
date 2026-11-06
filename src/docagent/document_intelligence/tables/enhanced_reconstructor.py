@@ -14,10 +14,13 @@ from __future__ import annotations
 import csv
 import io
 import logging
+from pathlib import Path
 import re
 import uuid
 from collections.abc import Sequence
 from typing import Any
+
+import yaml
 
 from docagent.document_intelligence.extraction.models import (
     BoundingBox,
@@ -73,6 +76,24 @@ class EnhancedTableReconstructor:
         self.x_col_gap_min_pts = x_col_gap_min_pts
         self.min_rows = min_rows
         self.min_cols = min_cols
+
+    @classmethod
+    def from_yaml(
+        cls, path: Path | str = "config/document_processing/thresholds.yaml"
+    ) -> EnhancedTableReconstructor:
+        """Instantiate EnhancedTableReconstructor with parameters from central configuration."""
+        p = Path(path)
+        if not p.exists():
+            return cls()
+        with open(p, encoding="utf-8") as f:
+            data = yaml.safe_load(f) or {}
+        tt = data.get("table_thresholds", {})
+        return cls(
+            y_tolerance_pts=float(tt.get("y_tolerance_pts", 4.0)),
+            x_col_gap_min_pts=float(tt.get("x_col_gap_min_pts", 8.0)),
+            min_rows=int(tt.get("min_table_rows", 2)),
+            min_cols=int(tt.get("min_table_cols", 2)),
+        )
 
     def reconstruct_page_tables(
         self,

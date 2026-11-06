@@ -73,11 +73,29 @@ class ModelExecutionStatus(StrEnum):
 
 
 class CapabilityValidationStatus(StrEnum):
-    """Validation confidence level for a specific capability."""
+    """Validation confidence level for a specific capability.
 
+    Three non-overlapping operational validation levels:
+    - SMOKE_TESTED: Single successful representative execution demonstrating technical connectivity
+      and functional invocation without runtime failure.
+    - BENCHMARKED: Evaluated against a defined test dataset with documented expected ground truth
+      and scoring metrics (field-level precision/recall, exact match, hallucination check, latency).
+    - PRODUCTION_APPROVED: Meets documented acceptance thresholds on a sufficiently representative
+      and independently verified dataset, approved for production routing.
+
+    Pre-validation & structural statuses:
+    - NOT_VERIFIED: Declared capability not yet validated.
+    - SUPPORTED: Viable on runtime architecture but not yet empirically benchmarked.
+    - UNSUPPORTED: Capability incompatible with model architecture.
+    """
+
+    NOT_VERIFIED = "NOT_VERIFIED"
     SUPPORTED = "SUPPORTED"
-    TESTED = "TESTED"
+    SMOKE_TESTED = "SMOKE_TESTED"
+    BENCHMARKED = "BENCHMARKED"
     PRODUCTION_APPROVED = "PRODUCTION_APPROVED"
+    UNSUPPORTED = "UNSUPPORTED"
+    TESTED = "SMOKE_TESTED"  # Backward-compatibility alias
 
 
 class ModelProfile(BaseModel):
