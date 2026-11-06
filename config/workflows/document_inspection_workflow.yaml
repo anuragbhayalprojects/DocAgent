@@ -87,6 +87,7 @@ steps:
         validation_status: "${steps.validate_cdo_structure.outputs.validation_status}"
     dependencies:
       - "validate_cdo_structure"
+      - "inspect_cdo_artifact"
     on_failure: "FAIL_WORKFLOW"
 
 metadata:

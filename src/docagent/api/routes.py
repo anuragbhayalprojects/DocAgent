@@ -534,6 +534,10 @@ def create_app(service: PipelineAPIService | None = None) -> Any:
         app.include_router(pipeline_router)
         app.include_router(app_router)
 
+        @app.get("/v1/models", include_in_schema=False)
+        def get_v1_models() -> Any:
+            return svc.list_models()
+
         # Mount frontend static assets if available
         assets_path = None
         for cand in [Path("frontend/dist/assets"), Path("src/docagent/api/static/assets")]:

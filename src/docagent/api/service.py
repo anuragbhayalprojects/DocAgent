@@ -1001,8 +1001,26 @@ class PipelineAPIService:
                 ws_summary.append(["Revision", cdo_obj.revision_number])
                 ws_summary.append(["Extraction Status", str(getattr(cdo_obj.identity, "overall_status", "SUCCESS"))])
 
-            ext_content = self.get_extracted_content(document_id)
-            tables = ext_content.tables or []
+            if cdo_obj and cdo_obj.reconstruction and cdo_obj.reconstruction.tables:
+                tables = [
+                    {
+                        "table_id": t.table_id,
+                        "page_number": t.page_number,
+                        "extraction_method": "cdo_canonical",
+                        "cells": [
+                            {
+                                "row_index": c.row_index,
+                                "col_index": c.col_index,
+                                "raw_text": c.raw_text,
+                            }
+                            for c in t.cells
+                        ],
+                    }
+                    for t in cdo_obj.reconstruction.tables
+                ]
+            else:
+                ext_content = self.get_extracted_content(document_id)
+                tables = ext_content.tables or []
             for idx, table in enumerate(tables, 1):
                 t_id = table.get("table_id") or f"table_{idx}"
                 p_num = table.get("page_number", 1)
