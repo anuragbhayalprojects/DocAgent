@@ -6,6 +6,7 @@ indexes, and UTC ISO-8601 timestamps for robust local persistence.
 
 import json
 import sqlite3
+import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -180,8 +181,10 @@ CREATE INDEX IF NOT EXISTS idx_document_extractions_hash ON document_extractions
 CREATE TABLE IF NOT EXISTS canonical_documents (
     cdo_id TEXT PRIMARY KEY,
     document_id TEXT NOT NULL,
+    revision_number INTEGER NOT NULL DEFAULT 1,
+    parent_cdo_hash TEXT,
     file_hash TEXT NOT NULL,
-    schema_version TEXT NOT NULL DEFAULT '1.0.0',
+    schema_version TEXT NOT NULL DEFAULT '1.2.0',
     status TEXT NOT NULL,
     domain TEXT NOT NULL,
     document_type TEXT NOT NULL,
@@ -235,6 +238,28 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
     def _init_db(self) -> None:
         with self.connection() as conn:
             conn.executescript(SCHEMA_SQL)
+            self._migrate_schema(conn)
+
+    def _migrate_schema(self, conn: sqlite3.Connection) -> None:
+        """Safe non-destructive SQLite schema migration for revision support."""
+        cursor = conn.cursor()
+        cursor.execute("PRAGMA table_info(canonical_documents)")
+        columns = {row["name"] for row in cursor.fetchall()}
+        if not columns:
+            return
+
+        if "revision_number" not in columns:
+            cursor.execute(
+                "ALTER TABLE canonical_documents ADD COLUMN revision_number INTEGER NOT NULL DEFAULT 1"
+            )
+        if "parent_cdo_hash" not in columns:
+            cursor.execute(
+                "ALTER TABLE canonical_documents ADD COLUMN parent_cdo_hash TEXT"
+            )
+        cursor.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_canonical_docs_doc_revision "
+            "ON canonical_documents(document_id, revision_number)"
+        )
 
     @contextmanager
     def transaction(self) -> Generator[sqlite3.Connection]:
@@ -1051,51 +1076,99 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             )
 
     def save_canonical_document(self, record: CanonicalDocumentRecord) -> None:
-        """Persist or update canonical document metadata record."""
+        """Persist or update canonical document metadata record with revision immutability governance."""
         now_iso = datetime.now(UTC).isoformat()
         created = record.created_at or now_iso
         updated = record.updated_at or now_iso
         with self.transaction() as conn:
-            conn.execute(
+            cursor = conn.cursor()
+            # 1. Check if an immutable revision already exists for (document_id, revision_number)
+            cursor.execute(
                 """
-                INSERT INTO canonical_documents (
-                    cdo_id, document_id, file_hash, schema_version, status,
-                    domain, document_type, subtype, page_count, section_count,
-                    entity_count, value_count, artifact_path, metadata_json,
-                    created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(cdo_id) DO UPDATE SET
-                    status=excluded.status,
-                    domain=excluded.domain,
-                    document_type=excluded.document_type,
-                    subtype=excluded.subtype,
-                    page_count=excluded.page_count,
-                    section_count=excluded.section_count,
-                    entity_count=excluded.entity_count,
-                    value_count=excluded.value_count,
-                    artifact_path=excluded.artifact_path,
-                    metadata_json=excluded.metadata_json,
-                    updated_at=excluded.updated_at;
+                SELECT cdo_id, file_hash, artifact_path FROM canonical_documents
+                WHERE document_id = ? AND revision_number = ?
                 """,
-                (
-                    record.cdo_id,
-                    record.document_id,
-                    record.file_hash,
-                    record.schema_version,
-                    record.status,
-                    record.domain,
-                    record.document_type,
-                    record.subtype,
-                    record.page_count,
-                    record.section_count,
-                    record.entity_count,
-                    record.value_count,
-                    record.artifact_path,
-                    record.metadata_json,
-                    created,
-                    updated,
-                ),
+                (record.document_id, record.revision_number),
             )
+            existing = cursor.fetchone()
+            if not existing and record.cdo_id:
+                # Also check by primary key cdo_id
+                cursor.execute(
+                    "SELECT cdo_id, file_hash, artifact_path FROM canonical_documents WHERE cdo_id = ?",
+                    (record.cdo_id,),
+                )
+                existing = cursor.fetchone()
+
+            if existing:
+                if existing["file_hash"] != record.file_hash:
+                    raise ValueError(
+                        f"Cannot overwrite immutable revision {record.revision_number} of document "
+                        f"'{record.document_id}' with conflicting content hash '{record.file_hash}' "
+                        f"(existing hash is '{existing['file_hash']}')"
+                    )
+                # Idempotent update: refresh metadata and updated_at without mutating immutable artifact
+                cursor.execute(
+                    """
+                    UPDATE canonical_documents SET
+                        status = ?,
+                        domain = ?,
+                        document_type = ?,
+                        subtype = ?,
+                        page_count = ?,
+                        section_count = ?,
+                        entity_count = ?,
+                        value_count = ?,
+                        artifact_path = ?,
+                        metadata_json = ?,
+                        updated_at = ?
+                    WHERE cdo_id = ?
+                    """,
+                    (
+                        record.status,
+                        record.domain,
+                        record.document_type,
+                        record.subtype,
+                        record.page_count,
+                        record.section_count,
+                        record.entity_count,
+                        record.value_count,
+                        record.artifact_path,
+                        record.metadata_json,
+                        updated,
+                        existing["cdo_id"],
+                    ),
+                )
+            else:
+                cursor.execute(
+                    """
+                    INSERT INTO canonical_documents (
+                        cdo_id, document_id, revision_number, parent_cdo_hash, file_hash,
+                        schema_version, status, domain, document_type, subtype,
+                        page_count, section_count, entity_count, value_count,
+                        artifact_path, metadata_json, created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        record.cdo_id,
+                        record.document_id,
+                        record.revision_number,
+                        record.parent_cdo_hash,
+                        record.file_hash,
+                        record.schema_version,
+                        record.status,
+                        record.domain,
+                        record.document_type,
+                        record.subtype,
+                        record.page_count,
+                        record.section_count,
+                        record.entity_count,
+                        record.value_count,
+                        record.artifact_path,
+                        record.metadata_json,
+                        created,
+                        updated,
+                    ),
+                )
 
     def get_canonical_document(self, cdo_id: str) -> CanonicalDocumentRecord | None:
         """Retrieve canonical document record by cdo_id."""
@@ -1108,6 +1181,8 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             row = cursor.fetchone()
             if not row:
                 return None
+            rev_num = row["revision_number"] if "revision_number" in row.keys() else 1
+            parent_hash = row["parent_cdo_hash"] if "parent_cdo_hash" in row.keys() else None
             return CanonicalDocumentRecord(
                 cdo_id=row["cdo_id"],
                 document_id=row["document_id"],
@@ -1125,56 +1200,150 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
                 metadata_json=row["metadata_json"],
                 created_at=row["created_at"],
                 updated_at=row["updated_at"],
+                revision_number=rev_num,
+                parent_cdo_hash=parent_hash,
             )
 
-    def get_canonical_document_by_doc_id(self, document_id: str) -> CanonicalDocumentRecord | None:
-        """Retrieve canonical document record by document_id."""
+    def get_canonical_document_by_doc_id(
+        self, document_id: str, revision_number: int | None = None
+    ) -> CanonicalDocumentRecord | None:
+        """Retrieve canonical document record by document_id and optional revision number."""
+        with self.connection() as conn:
+            cursor = conn.cursor()
+            if revision_number is not None:
+                cursor.execute(
+                    """
+                    SELECT * FROM canonical_documents
+                    WHERE document_id = ? AND revision_number = ?
+                    """,
+                    (document_id, revision_number),
+                )
+                row = cursor.fetchone()
+                if not row and revision_number == 1:
+                    # Fallback check for legacy record without revision_number or keyed as cdo_{document_id}
+                    cursor.execute(
+                        "SELECT * FROM canonical_documents WHERE cdo_id = ?",
+                        (f"cdo_{document_id}",),
+                    )
+                    row = cursor.fetchone()
+            else:
+                cursor.execute(
+                    """
+                    SELECT * FROM canonical_documents
+                    WHERE document_id = ?
+                    ORDER BY revision_number DESC, updated_at DESC LIMIT 1
+                    """,
+                    (document_id,),
+                )
+                row = cursor.fetchone()
+
+            if not row:
+                return None
+            rev_num = row["revision_number"] if "revision_number" in row.keys() else 1
+            parent_hash = row["parent_cdo_hash"] if "parent_cdo_hash" in row.keys() else None
+            return CanonicalDocumentRecord(
+                cdo_id=row["cdo_id"],
+                document_id=row["document_id"],
+                file_hash=row["file_hash"],
+                schema_version=row["schema_version"],
+                status=row["status"],
+                domain=row["domain"],
+                document_type=row["document_type"],
+                subtype=row["subtype"],
+                page_count=row["page_count"],
+                section_count=row["section_count"],
+                entity_count=row["entity_count"],
+                value_count=row["value_count"],
+                artifact_path=row["artifact_path"],
+                metadata_json=row["metadata_json"],
+                created_at=row["created_at"],
+                updated_at=row["updated_at"],
+                revision_number=rev_num,
+                parent_cdo_hash=parent_hash,
+            )
+
+    def list_canonical_document_revisions(
+        self, document_id: str
+    ) -> list[CanonicalDocumentRecord]:
+        """Retrieve all canonical document revision records for a document in ascending order."""
         with self.connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
                 """
                 SELECT * FROM canonical_documents
                 WHERE document_id = ?
-                ORDER BY updated_at DESC LIMIT 1
+                ORDER BY revision_number ASC, created_at ASC
                 """,
                 (document_id,),
             )
-            row = cursor.fetchone()
-            if not row:
-                return None
-            return CanonicalDocumentRecord(
-                cdo_id=row["cdo_id"],
-                document_id=row["document_id"],
-                file_hash=row["file_hash"],
-                schema_version=row["schema_version"],
-                status=row["status"],
-                domain=row["domain"],
-                document_type=row["document_type"],
-                subtype=row["subtype"],
-                page_count=row["page_count"],
-                section_count=row["section_count"],
-                entity_count=row["entity_count"],
-                value_count=row["value_count"],
-                artifact_path=row["artifact_path"],
-                metadata_json=row["metadata_json"],
-                created_at=row["created_at"],
-                updated_at=row["updated_at"],
-            )
+            rows = cursor.fetchall()
+            recs: list[CanonicalDocumentRecord] = []
+            for row in rows:
+                rev_num = row["revision_number"] if "revision_number" in row.keys() else 1
+                parent_hash = row["parent_cdo_hash"] if "parent_cdo_hash" in row.keys() else None
+                recs.append(
+                    CanonicalDocumentRecord(
+                        cdo_id=row["cdo_id"],
+                        document_id=row["document_id"],
+                        file_hash=row["file_hash"],
+                        schema_version=row["schema_version"],
+                        status=row["status"],
+                        domain=row["domain"],
+                        document_type=row["document_type"],
+                        subtype=row["subtype"],
+                        page_count=row["page_count"],
+                        section_count=row["section_count"],
+                        entity_count=row["entity_count"],
+                        value_count=row["value_count"],
+                        artifact_path=row["artifact_path"],
+                        metadata_json=row["metadata_json"],
+                        created_at=row["created_at"],
+                        updated_at=row["updated_at"],
+                        revision_number=rev_num,
+                        parent_cdo_hash=parent_hash,
+                    )
+                )
+            return recs
 
     def save_cdo_artifact(
         self,
         cdo: Any,
-        artifact_path: str,
+        artifact_path: str | None = None,
     ) -> CanonicalDocumentRecord:
         """
-        Serialize and persist a CDO v1.2 object to JSON at artifact_path,
-        and update the canonical_documents SQLite table.
+        Serialize and persist an immutable CDO revision to JSON at artifact_path,
+        and update the canonical_documents SQLite table. Rejects conflicting content
+        for the same (document_id, revision_number).
         """
+        rev = getattr(cdo, "revision_number", 1)
+        parent_hash = getattr(cdo, "parent_cdo_hash", None)
+        cdo_content_hash = (
+            cdo.compute_content_hash()
+            if hasattr(cdo, "compute_content_hash")
+            else getattr(cdo.identity, "content_hash", "")
+        )
+
+        if artifact_path is None:
+            artifact_path = f"data/artifacts/cdos/{cdo.document_id}_r{rev}.json"
+
         path = Path(artifact_path)
         path.parent.mkdir(parents=True, exist_ok=True)
+
+        # Pre-validate immutability conflict before modifying filesystem
+        existing = self.get_canonical_document_by_doc_id(cdo.document_id, revision_number=rev)
+        if existing and existing.file_hash != cdo_content_hash:
+            raise ValueError(
+                f"Cannot overwrite immutable revision {rev} of document '{cdo.document_id}' "
+                f"with conflicting content hash '{cdo_content_hash}' "
+                f"(existing hash is '{existing.file_hash}')"
+            )
+
+        # Atomic file persistence
+        temp_path = path.with_name(f".tmp_{path.name}_{uuid.uuid4().hex[:6]}")
         json_content = cdo.model_dump_json(indent=2)
-        with path.open("w", encoding="utf-8") as f:
+        with temp_path.open("w", encoding="utf-8") as f:
             f.write(json_content)
+        temp_path.replace(path)
 
         status_str = (
             cdo.identity.overall_status.value
@@ -1202,10 +1371,11 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             else getattr(cdo.metadata, "subtype", None)
         )
 
+        cdo_id = f"cdo_{cdo.document_id}_r{rev}"
         record = CanonicalDocumentRecord(
-            cdo_id=f"cdo_{cdo.document_id}",
+            cdo_id=cdo_id,
             document_id=cdo.document_id,
-            file_hash=cdo.identity.content_hash,
+            file_hash=cdo_content_hash,
             schema_version=cdo.schema_version,
             status=status_str,
             domain=primary_domain,
@@ -1218,33 +1388,67 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             artifact_path=str(path),
             metadata_json=json.dumps(
                 {
-                    "revision_number": getattr(cdo, "revision_number", 1),
-                    "parent_cdo_hash": getattr(cdo, "parent_cdo_hash", None),
+                    "revision_number": rev,
+                    "parent_cdo_hash": parent_hash,
                     "validation_status": val_status,
                 }
             ),
+            revision_number=rev,
+            parent_cdo_hash=parent_hash,
         )
         self.save_canonical_document(record)
         return record
 
-    def load_cdo_artifact(self, document_id: str) -> Any | None:
+    def load_cdo_artifact(
+        self, document_id: str, revision_number: int | None = None
+    ) -> Any | None:
         """
         Load, deserialize, and validate a CDO artifact from SQLite record and JSON disk cache.
-        If the record or JSON is v1.1.0, automatically up-converts using CDOMigrationAdapter.
+        Supports revision-specific loading and automatic migration for v1.1.0 payloads.
         """
-        record = self.get_canonical_document_by_doc_id(document_id)
-        if not record or not record.artifact_path:
-            return None
-        path = Path(record.artifact_path)
-        if not path.exists():
+        record = self.get_canonical_document_by_doc_id(document_id, revision_number=revision_number)
+        path: Path | None = None
+        schema_ver: str | None = None
+
+        if record and record.artifact_path:
+            p = Path(record.artifact_path)
+            if p.exists():
+                path = p
+                schema_ver = record.schema_version
+
+        # Fallback to standard artifact locations if no DB record found
+        if path is None and revision_number in (None, 1):
+            candidates = [
+                Path(f"data/artifacts/cdos/{document_id}.json"),
+                Path(f"data/artifacts/cdos/doc_{document_id}.json"),
+                Path(f"data/processed/{document_id}_cdo.json"),
+                Path(f"data/processed/doc_{document_id}_cdo.json"),
+            ]
+            for c in candidates:
+                if c.exists():
+                    path = c
+                    break
+
+        if not path or not path.exists():
             return None
 
-        with path.open("r", encoding="utf-8") as f:
-            raw_data = json.load(f)
+        try:
+            with path.open("r", encoding="utf-8") as f:
+                raw_data = json.load(f)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Corrupted CDO JSON for document '{document_id}': {e}") from e
+
+        if not isinstance(raw_data, dict):
+            raise ValueError(f"Invalid CDO structure for document '{document_id}': expected JSON object")
+
+        actual_ver = str(raw_data.get("schema_version") or schema_ver or "")
+        if actual_ver and actual_ver.split(".")[0] not in ("1", ""):
+            raise ValueError(
+                f"Unsupported CDO schema version '{actual_ver}' for document '{document_id}'"
+            )
 
         is_legacy = (
-            record.schema_version == "1.1.0"
-            or raw_data.get("schema_version") == "1.1.0"
+            actual_ver == "1.1.0"
             or ("pages" in raw_data and "reconstruction" not in raw_data)
         )
 

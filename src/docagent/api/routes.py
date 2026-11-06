@@ -280,6 +280,45 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=str(e)
             ) from e
 
+    @router.get("/documents/{document_id}/cdo")
+    def get_document_cdo(
+        document_id: str, revision: int | None = None
+    ) -> dict[str, Any]:
+        """Retrieve authoritative Canonical Document Object (CDO) representation."""
+        try:
+            cdo = svc.get_cdo(document_id, revision_number=revision)
+            if not cdo:
+                raise HTTPException(
+                    status_code=status.HTTP_404_NOT_FOUND,
+                    detail=f"CDO not found for document '{document_id}'",
+                )
+            return cdo.model_dump(mode="json")
+        except ValueError as e:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                detail=str(e),
+            ) from e
+        except HTTPException:
+            raise
+        except Exception as e:
+            logger.error("CDO retrieval failed for %s: %s", document_id, e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to retrieve CDO: {e}",
+            ) from e
+
+    @router.get("/documents/{document_id}/revisions")
+    def list_document_revisions(document_id: str) -> list[dict[str, Any]]:
+        """List all persisted CDO revisions for a document."""
+        try:
+            return svc.list_cdo_revisions(document_id)
+        except Exception as e:
+            logger.error("Listing CDO revisions failed for %s: %s", document_id, e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Failed to list revisions: {e}",
+            ) from e
+
     @router.get(
         "/documents/{document_id}/pages/{page_number}/layout",
         response_model=PageLayoutResponse,

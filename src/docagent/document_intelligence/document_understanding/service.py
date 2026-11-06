@@ -19,13 +19,20 @@ from docagent.document_intelligence.canonical_document.models import (
     CDO_PROCESSING_VERSION,
     CDO_SCHEMA_VERSION,
     CanonicalDocumentObject,
+    CDODerivedData,
     CDOFigure,
+    CDOInterpretation,
     CDOPage,
+    CDOReconstructedDocument,
+    CDOSourceEvidence,
     CDOTable,
     DocumentClassification,
     DocumentIdentity,
     DocumentMetadata,
     DocumentStructure,
+    EvidenceFragment,
+    FrozenDict,
+    WordBox,
 )
 from docagent.document_intelligence.classification.classifier import DocumentClassifier
 from docagent.document_intelligence.document_understanding.entities import EntityExtractor
@@ -154,68 +161,144 @@ class DocumentUnderstandingService:
             evidence_ref=classification.primary_label.evidence_ref,
         )
 
-        # 10. Assemble CDO
+        # 10. Assemble CDO Layers (A, B, C, D)
         duration_ms = (time.perf_counter() - start_time) * 1000.0
+
+        # Layer A: Source Evidence
+        evidence_fragments: list[EvidenceFragment] = []
+        for p in extraction.pages:
+            for b in p.blocks:
+                word_boxes = [
+                    WordBox(text=s.text, bbox=s.bbox or b.bbox)
+                    for s in b.spans
+                    if s.text
+                ]
+                method_str = (
+                    b.extraction_method.value
+                    if hasattr(b.extraction_method, "value")
+                    else str(b.extraction_method)
+                )
+                evidence_fragments.append(
+                    EvidenceFragment(
+                        evidence_id=f"doc:{doc_id}#p{p.page_number}_b{b.block_id}",
+                        page_number=p.page_number,
+                        raw_text=b.text,
+                        bbox=b.bbox,
+                        word_boxes=tuple(word_boxes),
+                        extraction_method=method_str,
+                        processor_name=getattr(extraction, "processor_name", "native_pdf"),
+                        confidence=b.confidence if b.confidence is not None else 1.0,
+                        uncertainty_flags=(),
+                    )
+                )
+        evidence = CDOSourceEvidence(
+            fragments=tuple(evidence_fragments),
+            content_hash=extraction.sha256,
+        )
+
+        # Layer B: Reconstructed Document
+        reconstruction = CDOReconstructedDocument(
+            pages=tuple(cdo_pages),
+            tables=tuple(cdo_tables),
+            figures=tuple(cdo_figures),
+            sections=tuple(structure.sections),
+            headings=tuple(structure.headings),
+            clauses=tuple(structure.clauses),
+        )
+
+        # Layer C: Derived Data
+        derived_data = CDODerivedData(
+            values=tuple(values),
+            entities=tuple(entities),
+            relationships=tuple(relationships),
+        )
+
+        # Layer D: Domain Interpretation
+        interpretation = CDOInterpretation(
+            primary_domain=metadata.domain,
+            document_type=metadata.document_type,
+            subtype=metadata.subtype,
+            classification_confidence=classification.primary_label.confidence,
+            classification=classification,
+        )
+
+        # Assemble Native CDO v1.2
         cdo = CanonicalDocumentObject(
             identity=identity,
             metadata=metadata,
-            classification=classification,
-            pages=cdo_pages,
-            structure=structure,
-            tables=cdo_tables,
-            figures=cdo_figures,
-            entities=entities,
-            relationships=relationships,
-            values=values,
-            processing_history=[
-                {
-                    "stage": "document_understanding",
-                    "duration_ms": duration_ms,
-                    "completed_at": datetime.now(UTC).isoformat(),
-                    "sections_count": len(structure.sections),
-                    "entities_count": len(entities),
-                    "values_count": len(values),
-                }
-            ],
+            evidence=evidence,
+            reconstruction=reconstruction,
+            derived_data=derived_data,
+            interpretation=interpretation,
+            processing_history=(
+                FrozenDict(
+                    {
+                        "stage": "document_understanding",
+                        "duration_ms": duration_ms,
+                        "completed_at": datetime.now(UTC).isoformat(),
+                        "sections_count": len(structure.sections),
+                        "entities_count": len(entities),
+                        "values_count": len(values),
+                    }
+                ),
+            ),
+            revision_number=1,
         )
 
         # 11. Run Layered Validation
         validation_report = self.validator.validate(cdo)
         cdo = cdo.model_copy(update={"validation_report": validation_report})
 
-        # 12. Atomic Persistence
-        artifact_path = self._persist_cdo_artifact(cdo)
-
-        # 13. Relational Database Metadata Persistence
-        if self.repository:
-            record = CanonicalDocumentRecord(
-                cdo_id=f"cdo_{doc_id}",
-                document_id=doc_id,
-                file_hash=extraction.sha256,
-                schema_version=CDO_SCHEMA_VERSION,
-                status=cdo.identity.overall_status.value,
-                domain=metadata.domain,
-                document_type=metadata.document_type,
-                subtype=metadata.subtype,
-                page_count=len(cdo_pages),
-                section_count=len(structure.sections),
-                entity_count=len(entities),
-                value_count=len(values),
-                artifact_path=artifact_path,
-                metadata_json=json.dumps(
-                    {
-                        "validation_status": validation_report.overall_status.value,
-                        "primary_label": classification.primary_label.model_dump(),
-                        "is_mixed": classification.is_mixed_document,
-                    }
-                ),
-            )
-            self.repository.save_canonical_document(record)
+        # 12. Authoritative Persistence (DEF-03)
+        artifact_file_path = str(self.artifacts_dir / f"{doc_id}.json")
+        if self.repository and hasattr(self.repository, "save_cdo_artifact"):
+            self.repository.save_cdo_artifact(cdo, artifact_path=artifact_file_path)
+        else:
+            artifact_file_path = self._persist_cdo_artifact(cdo)
+            if self.repository:
+                val_status = (
+                    validation_report.overall_status.value
+                    if validation_report and hasattr(validation_report.overall_status, "value")
+                    else "VALID"
+                )
+                record = CanonicalDocumentRecord(
+                    cdo_id=f"cdo_{doc_id}_r{cdo.revision_number}",
+                    document_id=doc_id,
+                    file_hash=extraction.sha256,
+                    schema_version=CDO_SCHEMA_VERSION,
+                    status=cdo.identity.overall_status.value if hasattr(cdo.identity.overall_status, "value") else str(cdo.identity.overall_status),
+                    domain=metadata.domain,
+                    document_type=metadata.document_type,
+                    subtype=metadata.subtype,
+                    page_count=len(cdo_pages),
+                    section_count=len(structure.sections),
+                    entity_count=len(entities),
+                    value_count=len(values),
+                    artifact_path=artifact_file_path,
+                    metadata_json=json.dumps(
+                        {
+                            "revision_number": cdo.revision_number,
+                            "validation_status": val_status,
+                            "primary_label": classification.primary_label.model_dump(),
+                            "is_mixed": classification.is_mixed_document,
+                        }
+                    ),
+                    revision_number=cdo.revision_number,
+                    parent_cdo_hash=cdo.parent_cdo_hash,
+                )
+                self.repository.save_canonical_document(record)
 
         return cdo
 
-    def get_canonical_document(self, document_id: str) -> CanonicalDocumentObject | None:
-        """Retrieve and deserialize a persisted CDO artifact by document_id."""
+    def get_canonical_document(
+        self, document_id: str, revision_number: int | None = None
+    ) -> CanonicalDocumentObject | None:
+        """Retrieve and deserialize a persisted CDO artifact by document_id and optional revision."""
+        if self.repository and hasattr(self.repository, "load_cdo_artifact"):
+            cdo = self.repository.load_cdo_artifact(document_id, revision_number=revision_number)
+            if cdo is not None:
+                return cdo
+
         target_path = self.artifacts_dir / f"{document_id}.json"
         if not target_path.exists():
             return None

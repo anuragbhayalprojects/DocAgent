@@ -68,6 +68,12 @@ from docagent.models.providers.mock import MockProviderAdapter
 from docagent.models.providers.ollama import OllamaProviderAdapter
 from docagent.models.registry.models import ModelLifecycleState
 from docagent.models.registry.registry import ModelRegistry
+from docagent.document_intelligence.canonical_document.models import (
+    CanonicalDocumentObject,
+)
+from docagent.document_intelligence.canonical_document.migration import (
+    CDOMigrationAdapter,
+)
 from docagent.document_intelligence.classification.page_classifier import PageClassifier
 from docagent.document_intelligence.extraction.models import (
     BlockType,
@@ -648,6 +654,86 @@ class PipelineAPIService:
             return p
         return None
 
+    def get_cdo(
+        self, document_id: str, revision_number: int | None = None
+    ) -> CanonicalDocumentObject | None:
+        """
+        Authoritative, schema-aware CDO retrieval service.
+        Supports native CDO v1.2, auto-migrated legacy v1.1 payloads, and revision-specific loading.
+        Raises ValueError for corrupted JSON or unsupported schema versions.
+        """
+        # 1. Try repository persistence
+        repo = self.repository or self.task_repo
+        if repo and hasattr(repo, "load_cdo_artifact"):
+            try:
+                cdo = repo.load_cdo_artifact(document_id, revision_number=revision_number)
+                if cdo is not None:
+                    return cdo
+            except ValueError:
+                raise
+            except Exception as e:
+                logger.warning("Repository failed to load CDO for %s: %s", document_id, e)
+
+        # 2. Check filesystem artifact candidates
+        cdo_path = self._find_cdo_path(document_id)
+        if not cdo_path or not cdo_path.exists():
+            return None
+
+        # 3. Read and deserialize with schema-awareness
+        try:
+            content_text = cdo_path.read_text(encoding="utf-8")
+        except Exception as e:
+            raise ValueError(f"Failed to read CDO artifact file at {cdo_path}: {e}") from e
+
+        try:
+            raw_data = json.loads(content_text)
+        except json.JSONDecodeError as e:
+            raise ValueError(f"Corrupted CDO JSON for document '{document_id}': {e}") from e
+
+        if not isinstance(raw_data, dict):
+            raise ValueError(f"Invalid CDO structure for document '{document_id}': expected JSON object")
+
+        schema_version = str(raw_data.get("schema_version", ""))
+        # Check for unsupported major versions (e.g. 2.x, 9.x)
+        if schema_version and schema_version.split(".")[0] not in ("1", ""):
+            raise ValueError(
+                f"Unsupported CDO schema version '{schema_version}' for document '{document_id}'"
+            )
+
+        # Check legacy v1.1 format
+        is_legacy = (
+            schema_version == "1.1.0"
+            or ("pages" in raw_data and "reconstruction" not in raw_data)
+        )
+        if is_legacy:
+            return CDOMigrationAdapter.migrate_v1_1_to_v1_2(raw_data)
+
+        return CanonicalDocumentObject.model_validate(raw_data)
+
+    def list_cdo_revisions(self, document_id: str) -> list[dict[str, Any]]:
+        """Retrieve all persisted CDO revisions for a document from repository."""
+        repo = self.repository or self.task_repo
+        if repo and hasattr(repo, "list_canonical_document_revisions"):
+            records = repo.list_canonical_document_revisions(document_id)
+            return [
+                {
+                    "cdo_id": r.cdo_id,
+                    "document_id": r.document_id,
+                    "revision_number": r.revision_number,
+                    "file_hash": r.file_hash,
+                    "parent_cdo_hash": r.parent_cdo_hash,
+                    "schema_version": r.schema_version,
+                    "status": r.status,
+                    "domain": r.domain,
+                    "document_type": r.document_type,
+                    "created_at": r.created_at,
+                    "updated_at": r.updated_at,
+                    "artifact_path": r.artifact_path,
+                }
+                for r in records
+            ]
+        return []
+
     def upload_document(
         self, file_bytes: bytes, filename: str, pipeline_id: str | None = None
     ) -> DocumentUploadResponse:
@@ -747,34 +833,48 @@ class PipelineAPIService:
     def get_document_metadata(self, document_id: str) -> DocumentMetadataResponse:
         """Fetch document registration and metadata."""
         doc_path = self._find_document_path(document_id)
-        if not doc_path:
-            raise FileNotFoundError(f"Document not found for ID '{document_id}'")
+        cdo_obj: CanonicalDocumentObject | None = None
+        try:
+            cdo_obj = self.get_cdo(document_id)
+        except Exception as e:
+            logger.warning("Error inspecting CDO for document %s metadata: %s", document_id, e)
 
         cdo_path = self._find_cdo_path(document_id)
-        inspection = PDFModalityDetector.inspect_pdf(doc_path)
-        content_hash = hashlib.sha256(doc_path.read_bytes()).hexdigest()
+        if not doc_path and not cdo_obj and not cdo_path:
+            raise FileNotFoundError(f"Document not found for ID '{document_id}'")
+
+        if doc_path:
+            inspection = PDFModalityDetector.inspect_pdf(doc_path)
+            content_hash = hashlib.sha256(doc_path.read_bytes()).hexdigest()
+            filename = doc_path.name
+            file_size_bytes = doc_path.stat().st_size
+            page_count = inspection.page_count
+            modality = inspection.modality.value
+        else:
+            filename = getattr(cdo_obj.metadata, "title", None) or f"{document_id}.pdf"
+            content_hash = cdo_obj.identity.content_hash if cdo_obj else ""
+            file_size_bytes = 0
+            page_count = cdo_obj.total_pages if cdo_obj else 0
+            modality = "digital"
 
         domain = None
         doc_type = None
-        if cdo_path and cdo_path.exists():
-            try:
-                cdo = json.loads(cdo_path.read_text(encoding="utf-8"))
-                meta = cdo.get("metadata") or {}
-                domain = meta.get("domain")
-                doc_type = meta.get("document_type")
-            except Exception:
-                pass
+        has_cdo = False
+        if cdo_obj is not None:
+            has_cdo = True
+            domain = cdo_obj.metadata.domain
+            doc_type = cdo_obj.metadata.document_type
 
         return DocumentMetadataResponse(
             document_id=document_id,
-            filename=doc_path.name,
+            filename=filename,
             content_hash=content_hash,
-            file_size_bytes=doc_path.stat().st_size,
-            page_count=inspection.page_count,
-            modality=inspection.modality.value,
+            file_size_bytes=file_size_bytes,
+            page_count=page_count,
+            modality=modality,
             domain=domain,
             document_type=doc_type,
-            has_cdo=cdo_path is not None,
+            has_cdo=has_cdo or (cdo_path is not None),
         )
 
     def get_extracted_content(self, document_id: str) -> ExtractedContentResponse:
@@ -787,17 +887,18 @@ class PipelineAPIService:
         page_count = 0
         sections: list[dict[str, Any]] = []
         tables: list[dict[str, Any]] = []
+        cdo_obj: CanonicalDocumentObject | None = None
         cdo_data: dict[str, Any] | None = None
         ext_data: dict[str, Any] | None = None
         warnings: list[str] = []
 
-        if cdo_path and cdo_path.exists():
-            try:
-                cdo_data = json.loads(cdo_path.read_text(encoding="utf-8"))
-                meta = cdo_data.get("metadata") or {}
-                page_count = meta.get("page_count") or len(cdo_data.get("pages") or [])
-            except Exception as e:
-                warnings.append(f"Failed to parse CDO: {e}")
+        try:
+            cdo_obj = self.get_cdo(document_id)
+            if cdo_obj is not None:
+                cdo_data = cdo_obj.model_dump(mode="json")
+                page_count = cdo_obj.total_pages
+        except Exception as e:
+            warnings.append(f"Failed to parse CDO: {e}")
 
         if ext_path and ext_path.exists():
             try:
@@ -825,6 +926,12 @@ class PipelineAPIService:
                             "bbox": b.get("bbox"),
                             "page_number": p_num,
                         }
+        elif cdo_obj:
+            for cp in cdo_obj.pages:
+                p_num = cp.page_number
+                w = float(cp.width_pts or 595.28)
+                h = float(cp.height_pts or 841.89)
+                page_dims[p_num] = (w, h)
         elif cdo_data:
             for p in cdo_data.get("pages") or []:
                 p_num = p.get("page_number", 1)
@@ -833,7 +940,66 @@ class PipelineAPIService:
                 page_dims[p_num] = (w, h)
 
         # 1. Process Sections
-        if cdo_data:
+        if cdo_obj:
+            for s in cdo_obj.reconstruction.sections:
+                raw_title = s.title.strip()
+                if not raw_title or re.match(r"^\d+(\.\d+)?$", raw_title):
+                    continue
+
+                p_range = list(s.page_range) if s.page_range else [1]
+                p_num = p_range[0]
+                w_pts, h_pts = page_dims.get(p_num, (595.28, 841.89))
+
+                sec_block_ids = list(s.block_ids)
+                collected_texts: list[str] = []
+                sec_bbox: dict[str, Any] | None = None
+
+                for b_id in sec_block_ids:
+                    if b_id in block_map:
+                        b_info = block_map[b_id]
+                        if b_info.get("text"):
+                            collected_texts.append(b_info["text"])
+                        if sec_bbox is None and b_info.get("bbox"):
+                            raw_b = b_info["bbox"]
+                            if isinstance(raw_b, dict):
+                                l_val = raw_b.get("l", 0.0)
+                                b_val = raw_b.get("b", 0.0)
+                                r_val = raw_b.get("r", 0.0)
+                                top = raw_b.get("t", 0.0)
+                                left_p = round(max(0.0, min(100.0, (l_val / w_pts) * 100)), 2)
+                                top_p = round(
+                                    max(0.0, min(100.0, ((h_pts - top) / h_pts) * 100)), 2
+                                )
+                                width_p = round(
+                                    max(0.0, min(100.0, ((r_val - l_val) / w_pts) * 100)), 2
+                                )
+                                height_p = round(
+                                    max(0.0, min(100.0, ((top - b_val) / h_pts) * 100)), 2
+                                )
+                                sec_bbox = {
+                                    "l": l_val,
+                                    "b": b_val,
+                                    "r": r_val,
+                                    "t": top,
+                                    "left_pct": left_p,
+                                    "top_pct": top_p,
+                                    "width_pct": width_p,
+                                    "height_pct": height_p,
+                                }
+
+                collected_str = "\n\n".join(collected_texts) if collected_texts else ""
+                content_str = getattr(s, "content", None) or collected_str
+                sections.append(
+                    {
+                        "section_id": s.section_id or f"sec_{len(sections) + 1}",
+                        "title": raw_title,
+                        "level": s.level,
+                        "page_number": p_num,
+                        "content": content_str,
+                        "bounding_box": sec_bbox,
+                    }
+                )
+        elif cdo_data:
             raw_sections = (cdo_data.get("structure") or {}).get("sections") or []
             for s in raw_sections:
                 raw_title = (s.get("title") or "").strip()
@@ -896,8 +1062,13 @@ class PipelineAPIService:
                 )
 
         # 2. Process Tables with Sub-Fragment Consolidation
-        raw_tables = (cdo_data.get("tables") if cdo_data else []) or []
-        if not raw_tables and ext_data:
+        raw_tables: list[dict[str, Any]] = []
+        if cdo_obj and cdo_obj.tables:
+            for tbl in cdo_obj.tables:
+                raw_tables.append(tbl.model_dump(mode="json"))
+        elif cdo_data and cdo_data.get("tables"):
+            raw_tables = cdo_data["tables"]
+        elif ext_data:
             for p in ext_data.get("pages") or []:
                 p_num = p.get("page_number", 1)
                 for t in p.get("tables") or []:
@@ -1018,7 +1189,10 @@ class PipelineAPIService:
         # 3. Build Page-Level Structured and Synchronized Content
         pages_content: list[ExtractedPageContent] = []
         cdo_pages_dict: dict[int, dict[str, Any]] = {}
-        if cdo_data and isinstance(cdo_data.get("pages"), list):
+        if cdo_obj:
+            for cp in cdo_obj.pages:
+                cdo_pages_dict[cp.page_number] = cp.model_dump(mode="json")
+        elif cdo_data and isinstance(cdo_data.get("pages"), list):
             for cp in cdo_data["pages"]:
                 cdo_pages_dict[cp.get("page_number", 1)] = cp
 
@@ -1028,7 +1202,11 @@ class PipelineAPIService:
                 ext_pages_dict[ep.get("page_number", 1)] = ep
 
         total_pages_to_build = max(page_count, max(page_dims.keys(), default=1))
-        pdf_path = self.get_document_pdf_path(document_id)
+        pdf_path: Path | None = None
+        try:
+            pdf_path = self.get_document_pdf_path(document_id)
+        except Exception:
+            pdf_path = None
 
         for p_num in range(1, total_pages_to_build + 1):
             w_pts, h_pts = page_dims.get(p_num, (595.28, 841.89))
@@ -1043,6 +1221,31 @@ class PipelineAPIService:
             p_tables = [t for t in tables if t.get("page_number") == p_num]
 
             raw_blocks = ep.get("blocks") or []
+            if not raw_blocks and cdo_obj and hasattr(cdo_obj, "evidence") and cdo_obj.evidence:
+                frag_blocks: list[dict[str, Any]] = []
+                for frag in cdo_obj.evidence.fragments:
+                    if frag.page_number != p_num:
+                        continue
+                    is_heading = False
+                    for s in p_sections:
+                        s_title = s.get("title", "") if isinstance(s, dict) else getattr(s, "title", "")
+                        if s_title and s_title.strip() == frag.raw_text.strip():
+                            is_heading = True
+                            break
+                    b_type = "heading" if is_heading else "paragraph"
+                    b_id = frag.evidence_id.split("#")[-1] if "#" in frag.evidence_id else frag.evidence_id
+                    frag_bbox = getattr(frag, "bbox", None) or getattr(frag, "bounding_box", None)
+                    frag_blocks.append(
+                        {
+                            "block_id": b_id,
+                            "block_type": b_type,
+                            "text": frag.raw_text,
+                            "bbox": frag_bbox.model_dump() if frag_bbox else None,
+                            "confidence": frag.confidence,
+                            "evidence_ref": frag.evidence_id,
+                        }
+                    )
+                raw_blocks = frag_blocks
             p_blocks: list[dict[str, Any]] = []
             extracted_blocks: list[ExtractedBlock] = []
             p_headings: list[str] = []
@@ -1246,7 +1449,7 @@ class PipelineAPIService:
             target_processors = [routing_dec.primary_processor] + routing_dec.secondary_processors
 
             # 1. Surya Document AI (for layout analysis / table recognition when routed)
-            if any(p in (ProcessorType.SURYA_FULL, ProcessorType.SURYA_LAYOUT, ProcessorType.SURYA_TABLE) for p in target_processors):
+            if pdf_path and any(p in (ProcessorType.SURYA_FULL, ProcessorType.SURYA_LAYOUT, ProcessorType.SURYA_TABLE) for p in target_processors):
                 if self._surya_adapter.is_available():
                     try:
                         surya_res = self._surya_adapter.process_page(
@@ -1261,7 +1464,7 @@ class PipelineAPIService:
                         logger.warning("Surya execution skipped on page %d: %s", p_num, e)
 
             # 2. Marker PDF Pipeline (for composite extraction / reading order when routed)
-            if any(p == ProcessorType.MARKER_PDF for p in target_processors):
+            if pdf_path and any(p == ProcessorType.MARKER_PDF for p in target_processors):
                 if self._marker_adapter.is_available():
                     try:
                         marker_res = self._marker_adapter.process_page(
@@ -1275,7 +1478,7 @@ class PipelineAPIService:
                         logger.warning("Marker execution skipped on page %d: %s", p_num, e)
 
             # 3. Chandra OCR 2 (when routed and endpoint available)
-            if any(p == ProcessorType.CHANDRA_OCR_2 for p in target_processors):
+            if pdf_path and any(p == ProcessorType.CHANDRA_OCR_2 for p in target_processors):
                 if self._chandra_adapter.is_available():
                     try:
                         chandra_res = self._chandra_adapter.process_page(

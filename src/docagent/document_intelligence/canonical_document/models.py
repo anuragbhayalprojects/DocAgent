@@ -1191,6 +1191,8 @@ class CanonicalDocumentObject(BaseModel):
     def create_snapshot(
         self,
         *,
+        metadata: DocumentMetadata | None = None,
+        metadata_updates: dict[str, Any] | None = None,
         evidence: CDOSourceEvidence | None = None,
         reconstruction: CDOReconstructedDocument | None = None,
         derived_data: CDODerivedData | None = None,
@@ -1221,9 +1223,13 @@ class CanonicalDocumentObject(BaseModel):
                 )
             )
 
+        active_meta = metadata if metadata is not None else self.metadata
+        if metadata_updates:
+            active_meta = active_meta.model_copy(update=metadata_updates)
+
         data = {
             "identity": self.identity,
-            "metadata": self.metadata,
+            "metadata": active_meta,
             "evidence": evidence if evidence is not None else self.evidence,
             "reconstruction": reconstruction if reconstruction is not None else self.reconstruction,
             "derived_data": derived_data if derived_data is not None else self.derived_data,
@@ -1236,6 +1242,8 @@ class CanonicalDocumentObject(BaseModel):
         }
 
         return CanonicalDocumentObject.model_validate(data)
+
+    snapshot = create_snapshot
 
     def model_copy(
         self,

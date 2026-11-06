@@ -224,9 +224,30 @@ class DocumentRepository(ABC):
 
     @abstractmethod
     def get_canonical_document_by_doc_id(
-        self, document_id: str
+        self, document_id: str, revision_number: int | None = None
     ) -> "CanonicalDocumentRecord | None":
-        """Retrieve canonical document record by document_id."""
+        """Retrieve canonical document record by document_id and optional revision number."""
+        ...
+
+    @abstractmethod
+    def list_canonical_document_revisions(
+        self, document_id: str
+    ) -> list["CanonicalDocumentRecord"]:
+        """Retrieve all canonical document revision records for a document in ascending order."""
+        ...
+
+    @abstractmethod
+    def save_cdo_artifact(
+        self, cdo: Any, artifact_path: str | None = None
+    ) -> "CanonicalDocumentRecord":
+        """Serialize and persist a CDO to disk and record revision metadata in database."""
+        ...
+
+    @abstractmethod
+    def load_cdo_artifact(
+        self, document_id: str, revision_number: int | None = None
+    ) -> Any | None:
+        """Load, deserialize, and validate a CDO artifact by document_id and optional revision."""
         ...
 
 
@@ -283,9 +304,13 @@ class CanonicalDocumentRecord:
         metadata_json: str = "{}",
         created_at: str | None = None,
         updated_at: str | None = None,
+        revision_number: int = 1,
+        parent_cdo_hash: str | None = None,
     ) -> None:
         self.cdo_id = cdo_id
         self.document_id = document_id
+        self.revision_number = revision_number
+        self.parent_cdo_hash = parent_cdo_hash
         self.file_hash = file_hash
         self.schema_version = schema_version
         self.status = status
