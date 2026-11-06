@@ -5,7 +5,10 @@ indexes, and UTC ISO-8601 timestamps for robust local persistence.
 """
 
 import json
+import logging
+import os
 import sqlite3
+import time
 import uuid
 from collections.abc import Generator
 from contextlib import contextmanager
@@ -29,12 +32,15 @@ from docagent.agent_core.domain import (
     TaskStatus,
 )
 from docagent.persistence.repository import (
+    CDOIntegrityError,
     CanonicalDocumentRecord,
     DocumentExtractionRecord,
     DocumentJobRecord,
     DocumentRepository,
     TaskRepository,
 )
+
+logger = logging.getLogger(__name__)
 
 SCHEMA_SQL = """
 PRAGMA journal_mode=WAL;
@@ -239,6 +245,10 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
         with self.connection() as conn:
             conn.executescript(SCHEMA_SQL)
             self._migrate_schema(conn)
+        try:
+            self.reconcile_orphans()
+        except Exception as e:
+            logger.debug("Startup orphan reconciliation skipped: %s", e)
 
     def _migrate_schema(self, conn: sqlite3.Connection) -> None:
         """Safe non-destructive SQLite schema migration for revision support."""
@@ -1305,6 +1315,84 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
                 )
             return recs
 
+    def verify_cdo_integrity(
+        self,
+        cdo: Any,
+        record: CanonicalDocumentRecord | None,
+        document_id: str,
+        expected_revision: int | None = None,
+    ) -> None:
+        """
+        Verify cryptographic and structural integrity of a loaded CDO.
+        Raises CDOIntegrityError on any mismatch.
+        """
+        actual_rev = getattr(cdo, "revision_number", 1)
+        if expected_revision is not None and actual_rev != expected_revision:
+            raise CDOIntegrityError(
+                f"Revision mismatch for document '{document_id}': expected revision {expected_revision}, "
+                f"loaded artifact contains revision {actual_rev}",
+                document_id=document_id,
+                revision_number=actual_rev,
+            )
+
+        if not record or not record.file_hash:
+            # Documented legacy compatibility policy: records without an integrity hash
+            # are permitted with an audit log to support non-destructive backward compatibility.
+            logger.debug(
+                "CDO integrity check skipped for document %s revision %s: no recorded file_hash in database",
+                document_id,
+                actual_rev,
+            )
+            return
+
+        actual_hash = (
+            cdo.compute_content_hash()
+            if hasattr(cdo, "compute_content_hash")
+            else getattr(getattr(cdo, "identity", None), "content_hash", "")
+        )
+
+        if actual_hash == record.file_hash:
+            return
+
+        # Legacy backward-compatibility check: pre-Phase-1B records stored source document hash
+        source_hash = getattr(getattr(cdo, "identity", None), "content_hash", "")
+        if source_hash and source_hash == record.file_hash:
+            return
+
+        raise CDOIntegrityError(
+            f"Integrity verification failed for document '{document_id}' revision {actual_rev}: "
+            f"expected hash '{record.file_hash}', got '{actual_hash}'",
+            document_id=document_id,
+            revision_number=actual_rev,
+            expected_hash=record.file_hash,
+            actual_hash=actual_hash,
+        )
+
+    def reconcile_orphans(self, directory: str | None = None, max_age_seconds: int = 300) -> int:
+        """
+        Scan and clean up incomplete or uncommitted temporary/staged artifact files.
+        Never removes committed revision files. Safe to run repeatedly.
+        """
+        target_dir = Path(directory) if directory else Path("data/artifacts/cdos")
+        if not target_dir.exists():
+            return 0
+
+        pruned_count = 0
+        now = time.time()
+        for f in target_dir.iterdir():
+            if not f.is_file():
+                continue
+            # Only inspect temporary and staged files
+            if f.name.startswith(".stage_") or f.name.startswith(".tmp_"):
+                try:
+                    file_age = now - f.stat().st_mtime
+                    if file_age >= max_age_seconds:
+                        f.unlink(missing_ok=True)
+                        pruned_count += 1
+                except Exception as e:
+                    logger.debug("Could not inspect/prune orphan candidate %s: %s", f, e)
+        return pruned_count
+
     def save_cdo_artifact(
         self,
         cdo: Any,
@@ -1312,8 +1400,8 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
     ) -> CanonicalDocumentRecord:
         """
         Serialize and persist an immutable CDO revision to JSON at artifact_path,
-        and update the canonical_documents SQLite table. Rejects conflicting content
-        for the same (document_id, revision_number).
+        and update the canonical_documents SQLite table using a failure-safe staged-write protocol.
+        Rejects conflicting content for the same (document_id, revision_number).
         """
         rev = getattr(cdo, "revision_number", 1)
         parent_hash = getattr(cdo, "parent_cdo_hash", None)
@@ -1329,21 +1417,30 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
         path = Path(artifact_path)
         path.parent.mkdir(parents=True, exist_ok=True)
 
-        # Pre-validate immutability conflict before modifying filesystem
+        # 1. Pre-validate immutability conflict against database
         existing = self.get_canonical_document_by_doc_id(cdo.document_id, revision_number=rev)
-        if existing and existing.file_hash != cdo_content_hash:
-            raise ValueError(
-                f"Cannot overwrite immutable revision {rev} of document '{cdo.document_id}' "
-                f"with conflicting content hash '{cdo_content_hash}' "
-                f"(existing hash is '{existing.file_hash}')"
-            )
+        if existing:
+            if existing.file_hash != cdo_content_hash:
+                raise ValueError(
+                    f"Cannot overwrite immutable revision {rev} of document '{cdo.document_id}' "
+                    f"with conflicting content hash '{cdo_content_hash}' "
+                    f"(existing hash is '{existing.file_hash}')"
+                )
+            # Idempotent re-save: if artifact file already exists on disk and matches hash, return existing record
+            if path.exists():
+                return existing
 
-        # Atomic file persistence
-        temp_path = path.with_name(f".tmp_{path.name}_{uuid.uuid4().hex[:6]}")
+        # 2. Stage artifact write to an isolated unique staging file
+        staging_path = path.with_name(f".stage_{path.name}_{uuid.uuid4().hex}")
         json_content = cdo.model_dump_json(indent=2)
-        with temp_path.open("w", encoding="utf-8") as f:
-            f.write(json_content)
-        temp_path.replace(path)
+        try:
+            with staging_path.open("w", encoding="utf-8") as f:
+                f.write(json_content)
+                f.flush()
+                os.fsync(f.fileno())
+        except Exception:
+            staging_path.unlink(missing_ok=True)
+            raise
 
         status_str = (
             cdo.identity.overall_status.value
@@ -1396,15 +1493,31 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             revision_number=rev,
             parent_cdo_hash=parent_hash,
         )
-        self.save_canonical_document(record)
+
+        # 3. Commit to database inside transaction
+        try:
+            self.save_canonical_document(record)
+        except Exception:
+            # Clean up staging file immediately if database save fails or is rejected
+            staging_path.unlink(missing_ok=True)
+            raise
+
+        # 4. Finalize: atomically promote staging file to final artifact path
+        try:
+            staging_path.replace(path)
+        except Exception as e:
+            logger.error("Failed to atomically rename staged artifact %s to %s: %s", staging_path, path, e)
+            raise
+
         return record
 
     def load_cdo_artifact(
         self, document_id: str, revision_number: int | None = None
     ) -> Any | None:
         """
-        Load, deserialize, and validate a CDO artifact from SQLite record and JSON disk cache.
-        Supports revision-specific loading and automatic migration for v1.1.0 payloads.
+        Load, deserialize, and authoritatively validate a CDO artifact from SQLite record and JSON disk cache.
+        Supports revision-specific loading, crash recovery for staged files, automatic migration for v1.1.0 payloads,
+        and cryptographic integrity verification against the database record.
         """
         record = self.get_canonical_document_by_doc_id(document_id, revision_number=revision_number)
         path: Path | None = None
@@ -1415,6 +1528,29 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
             if p.exists():
                 path = p
                 schema_ver = record.schema_version
+            else:
+                # Crash recovery: check if a matching staged file exists in the directory
+                if p.parent.exists():
+                    staged_candidates = list(p.parent.glob(f".stage_{p.name}_*"))
+                    for candidate in staged_candidates:
+                        try:
+                            candidate_data = json.loads(candidate.read_text(encoding="utf-8"))
+                            if candidate_data.get("schema_version") == "1.1.0":
+                                from docagent.document_intelligence.canonical_document.migration import CDOMigrationAdapter
+                                candidate_cdo = CDOMigrationAdapter.migrate_v1_1_to_v1_2(candidate_data)
+                            else:
+                                from docagent.document_intelligence.canonical_document.models import CanonicalDocumentObject
+                                candidate_cdo = CanonicalDocumentObject.model_validate(candidate_data)
+
+                            c_hash = candidate_cdo.compute_content_hash()
+                            if c_hash == record.file_hash:
+                                candidate.replace(p)
+                                path = p
+                                schema_ver = record.schema_version
+                                logger.info("Recovered committed CDO artifact from staged file %s to %s", candidate, p)
+                                break
+                        except Exception:
+                            continue
 
         # Fallback to standard artifact locations if no DB record found
         if path is None and revision_number in (None, 1):
@@ -1457,10 +1593,15 @@ class SQLiteTaskRepository(TaskRepository, DocumentRepository):
                 CDOMigrationAdapter,
             )
 
-            return CDOMigrationAdapter.migrate_v1_1_to_v1_2(raw_data)
+            cdo = CDOMigrationAdapter.migrate_v1_1_to_v1_2(raw_data)
+        else:
+            from docagent.document_intelligence.canonical_document.models import (
+                CanonicalDocumentObject,
+            )
 
-        from docagent.document_intelligence.canonical_document.models import (
-            CanonicalDocumentObject,
-        )
+            cdo = CanonicalDocumentObject.model_validate(raw_data)
 
-        return CanonicalDocumentObject.model_validate(raw_data)
+        # Authoritative cryptographic integrity verification (AUD-01)
+        self.verify_cdo_integrity(cdo, record, document_id, expected_revision=revision_number)
+
+        return cdo

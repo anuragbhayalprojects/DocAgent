@@ -46,6 +46,7 @@ from docagent.api.models import (
     WorkspaceViewResponse,
 )
 from docagent.api.service import PipelineAPIService
+from docagent.persistence.repository import CDOIntegrityError
 
 logger = logging.getLogger("docagent.api.routes")
 
@@ -293,6 +294,14 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
                     detail=f"CDO not found for document '{document_id}'",
                 )
             return cdo.model_dump(mode="json")
+        except CDOIntegrityError as e:
+            logger.error("CDO integrity verification failed for %s: %s", document_id, e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Integrity verification failed for document '{e.document_id}'"
+                + (f" revision {e.revision_number}" if e.revision_number is not None else "")
+                + f": {e}",
+            ) from e
         except ValueError as e:
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,

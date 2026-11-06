@@ -7,6 +7,24 @@ step executions, checkpoints, and append-only task events.
 from abc import ABC, abstractmethod
 from typing import Any
 
+
+class CDOIntegrityError(Exception):
+    """Raised when a Canonical Document Object fails cryptographic or structural integrity verification."""
+
+    def __init__(
+        self,
+        message: str,
+        document_id: str,
+        revision_number: int | None = None,
+        expected_hash: str | None = None,
+        actual_hash: str | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.document_id = document_id
+        self.revision_number = revision_number
+        self.expected_hash = expected_hash
+        self.actual_hash = actual_hash
+
 from docagent.agent_core.domain import (
     PlanStep,
     StepExecution,
@@ -248,6 +266,22 @@ class DocumentRepository(ABC):
         self, document_id: str, revision_number: int | None = None
     ) -> Any | None:
         """Load, deserialize, and validate a CDO artifact by document_id and optional revision."""
+        ...
+
+    @abstractmethod
+    def verify_cdo_integrity(
+        self,
+        cdo: Any,
+        record: "CanonicalDocumentRecord | None",
+        document_id: str,
+        expected_revision: int | None = None,
+    ) -> None:
+        """Verify cryptographic and structural integrity of a loaded CDO."""
+        ...
+
+    @abstractmethod
+    def reconcile_orphans(self, directory: str | None = None, max_age_seconds: int = 300) -> int:
+        """Scan and clean up incomplete or uncommitted temporary/staged artifact files."""
         ...
 
 

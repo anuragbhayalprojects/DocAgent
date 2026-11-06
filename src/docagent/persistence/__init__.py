@@ -7,6 +7,7 @@ Responsibilities:
 """
 
 from docagent.persistence.repository import (
+    CDOIntegrityError,
     DocumentJobRecord,
     DocumentRepository,
     TaskRepository,
@@ -14,6 +15,7 @@ from docagent.persistence.repository import (
 from docagent.persistence.sqlite_repository import SQLiteTaskRepository
 
 __all__ = [
+    "CDOIntegrityError",
     "DocumentJobRecord",
     "DocumentRepository",
     "SQLiteTaskRepository",

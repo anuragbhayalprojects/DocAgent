@@ -50,7 +50,7 @@ from docagent.document_intelligence.extraction.models import (
     ExtractionMethod,
     ExtractionStatus,
 )
-from docagent.persistence.repository import CanonicalDocumentRecord
+from docagent.persistence.repository import CDOIntegrityError, CanonicalDocumentRecord
 from docagent.persistence.sqlite_repository import SQLiteTaskRepository
 
 
@@ -317,17 +317,16 @@ class TestAdversarialImmutabilityAndPersistence:
         with art_path.open("w", encoding="utf-8") as f:
             json.dump(data, f)
 
-        # Load artifact via repository
-        loaded = repo.load_cdo_artifact("doc_tamper_01", revision_number=1)
-        assert loaded is not None
+        # Load artifact via repository -> MUST fail integrity verification (AUD-01)
+        with pytest.raises(CDOIntegrityError) as exc_info:
+            repo.load_cdo_artifact("doc_tamper_01", revision_number=1)
+        assert exc_info.value.document_id == "doc_tamper_01"
+        assert exc_info.value.expected_hash == orig_hash
+        assert exc_info.value.actual_hash != orig_hash
 
-        # Check whether repository validates on-disk hash against SQLite record hash
+        # Verify that SQLite record remains intact with original hash
         rec_after = repo.get_canonical_document_by_doc_id("doc_tamper_01", revision_number=1)
         assert rec_after.file_hash == orig_hash
-        # AUDIT OBSERVATION:
-        # load_cdo_artifact loads the file without checking `cdo.compute_content_hash() == rec.file_hash`
-        loaded_hash = loaded.compute_content_hash()
-        assert loaded_hash != orig_hash
 
     def test_concurrent_revision_writes_race_condition(self, tmp_path: Path) -> None:
         """Probe race conditions when two concurrent threads attempt conflicting writes to the same revision."""

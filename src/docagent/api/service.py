@@ -109,7 +109,7 @@ from docagent.evaluation.benchmark.runner import BenchmarkRunner
 from docagent.evaluation.dataset_registry import DatasetRegistry
 from docagent.evaluation.evaluation_runner import EvaluationRunner
 from docagent.evaluation.tracking import RunTracker
-from docagent.persistence.repository import DocumentRepository
+from docagent.persistence.repository import CDOIntegrityError, DocumentRepository
 from docagent.persistence.sqlite_repository import SQLiteTaskRepository
 from docagent.tools.executor import ToolExecutionEngine
 from docagent.tools.isolation.runner import SubprocessRunner
@@ -669,7 +669,7 @@ class PipelineAPIService:
                 cdo = repo.load_cdo_artifact(document_id, revision_number=revision_number)
                 if cdo is not None:
                     return cdo
-            except ValueError:
+            except (ValueError, CDOIntegrityError):
                 raise
             except Exception as e:
                 logger.warning("Repository failed to load CDO for %s: %s", document_id, e)
@@ -888,14 +888,12 @@ class PipelineAPIService:
         sections: list[dict[str, Any]] = []
         tables: list[dict[str, Any]] = []
         cdo_obj: CanonicalDocumentObject | None = None
-        cdo_data: dict[str, Any] | None = None
         ext_data: dict[str, Any] | None = None
         warnings: list[str] = []
 
         try:
             cdo_obj = self.get_cdo(document_id)
             if cdo_obj is not None:
-                cdo_data = cdo_obj.model_dump(mode="json")
                 page_count = cdo_obj.total_pages
         except Exception as e:
             warnings.append(f"Failed to parse CDO: {e}")
@@ -931,12 +929,6 @@ class PipelineAPIService:
                 p_num = cp.page_number
                 w = float(cp.width_pts or 595.28)
                 h = float(cp.height_pts or 841.89)
-                page_dims[p_num] = (w, h)
-        elif cdo_data:
-            for p in cdo_data.get("pages") or []:
-                p_num = p.get("page_number", 1)
-                w = float(p.get("width_pts") or 595.28)
-                h = float(p.get("height_pts") or 841.89)
                 page_dims[p_num] = (w, h)
 
         # 1. Process Sections
@@ -999,75 +991,12 @@ class PipelineAPIService:
                         "bounding_box": sec_bbox,
                     }
                 )
-        elif cdo_data:
-            raw_sections = (cdo_data.get("structure") or {}).get("sections") or []
-            for s in raw_sections:
-                raw_title = (s.get("title") or "").strip()
-                # Filter bare numeric headings (e.g. 0.02, 7.18)
-                if not raw_title or re.match(r"^\d+(\.\d+)?$", raw_title):
-                    continue
-
-                p_range = s.get("page_range") or [1]
-                p_num = s.get("page_number") or p_range[0]
-                w_pts, h_pts = page_dims.get(p_num, (595.28, 841.89))
-
-                sec_block_ids = s.get("block_ids") or []
-                collected_texts: list[str] = []
-                sec_bbox: dict[str, Any] | None = None
-
-                for b_id in sec_block_ids:
-                    if b_id in block_map:
-                        b_info = block_map[b_id]
-                        if b_info.get("text"):
-                            collected_texts.append(b_info["text"])
-                        if sec_bbox is None and b_info.get("bbox"):
-                            raw_b = b_info["bbox"]
-                            if isinstance(raw_b, dict):
-                                l_val = raw_b.get("l", 0.0)
-                                b_val = raw_b.get("b", 0.0)
-                                r_val = raw_b.get("r", 0.0)
-                                top = raw_b.get("t", 0.0)
-                                left_p = round(max(0.0, min(100.0, (l_val / w_pts) * 100)), 2)
-                                top_p = round(
-                                    max(0.0, min(100.0, ((h_pts - top) / h_pts) * 100)), 2
-                                )
-                                width_p = round(
-                                    max(0.0, min(100.0, ((r_val - l_val) / w_pts) * 100)), 2
-                                )
-                                height_p = round(
-                                    max(0.0, min(100.0, ((top - b_val) / h_pts) * 100)), 2
-                                )
-                                sec_bbox = {
-                                    "l": l_val,
-                                    "b": b_val,
-                                    "r": r_val,
-                                    "t": top,
-                                    "left_pct": left_p,
-                                    "top_pct": top_p,
-                                    "width_pct": width_p,
-                                    "height_pct": height_p,
-                                }
-
-                collected_str = "\n\n".join(collected_texts) if collected_texts else ""
-                content_str = s.get("content") or collected_str
-                sections.append(
-                    {
-                        "section_id": s.get("section_id") or f"sec_{len(sections) + 1}",
-                        "title": raw_title,
-                        "level": s.get("level", 1),
-                        "page_number": p_num,
-                        "content": content_str,
-                        "bounding_box": sec_bbox,
-                    }
-                )
 
         # 2. Process Tables with Sub-Fragment Consolidation
         raw_tables: list[dict[str, Any]] = []
         if cdo_obj and cdo_obj.tables:
             for tbl in cdo_obj.tables:
                 raw_tables.append(tbl.model_dump(mode="json"))
-        elif cdo_data and cdo_data.get("tables"):
-            raw_tables = cdo_data["tables"]
         elif ext_data:
             for p in ext_data.get("pages") or []:
                 p_num = p.get("page_number", 1)
@@ -1192,9 +1121,6 @@ class PipelineAPIService:
         if cdo_obj:
             for cp in cdo_obj.pages:
                 cdo_pages_dict[cp.page_number] = cp.model_dump(mode="json")
-        elif cdo_data and isinstance(cdo_data.get("pages"), list):
-            for cp in cdo_data["pages"]:
-                cdo_pages_dict[cp.get("page_number", 1)] = cp
 
         ext_pages_dict: dict[int, dict[str, Any]] = {}
         if ext_data and isinstance(ext_data.get("pages"), list):
@@ -1632,7 +1558,7 @@ class PipelineAPIService:
             tables=tables,
             pages=pages_content,
             raw_markdown=raw_md,
-            raw_json=cdo_data,
+            raw_json=cdo_obj.model_dump(mode="json") if cdo_obj is not None else None,
             warnings=warnings,
         )
 
