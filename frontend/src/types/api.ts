@@ -39,6 +39,11 @@ export interface DocumentMetadataResponse {
   has_cdo: boolean;
 }
 
+export interface DocumentListResponse {
+  documents: DocumentMetadataResponse[];
+  total: number;
+}
+
 export interface DocumentPageRenderResponse {
   document_id: string;
   page_number: number;

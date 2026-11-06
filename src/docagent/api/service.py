@@ -33,6 +33,7 @@ from docagent.api.models import (
     DocumentChatCitation,
     DocumentChatRequest,
     DocumentChatResponse,
+    DocumentListResponse,
     DocumentMetadataResponse,
     DocumentPageRenderResponse,
     DocumentResolveElementResponse,
@@ -786,6 +787,33 @@ class PipelineAPIService:
             raise ValueError(f"Uploaded PDF is corrupted: {err_msg}")
         cdo_exists = self._find_cdo_path(doc_id) is not None
 
+        # Register document in repository for library queries
+        if self.repository and hasattr(self.repository, "save_document"):
+            try:
+                from docagent.document_intelligence.ingestion.models import (
+                    DocumentRecord,
+                    DocumentStatus,
+                )
+                doc_rec = DocumentRecord(
+                    document_id=doc_id,
+                    file_hash=content_hash,
+                    original_filename=clean_filename,
+                    file_size_bytes=len(file_bytes),
+                    mime_type="application/pdf",
+                    detected_format="pdf",
+                    storage_path=target_path,
+                    status=DocumentStatus.PROCESSED if cdo_exists else DocumentStatus.PENDING,
+                    metadata={
+                        "page_count": inspection.page_count,
+                        "modality": inspection.modality.value,
+                    },
+                    created_at=datetime.now(UTC).isoformat(),
+                    updated_at=datetime.now(UTC).isoformat(),
+                )
+                self.repository.save_document(doc_rec)
+            except Exception as reg_err:
+                logger.warning("Failed saving document record for %s: %s", doc_id, reg_err)
+
         return DocumentUploadResponse(
             document_id=doc_id,
             filename=clean_filename,
@@ -876,6 +904,139 @@ class PipelineAPIService:
             document_type=doc_type,
             has_cdo=has_cdo or (cdo_path is not None),
         )
+
+    def list_documents(self) -> DocumentListResponse:
+        """List all available documents in the library (persisted and discovered)."""
+        seen_ids: set[str] = set()
+        docs: list[DocumentMetadataResponse] = []
+
+        # 1. Query SQLite repository
+        if self.repository and hasattr(self.repository, "list_documents"):
+            try:
+                repo_docs = self.repository.list_documents(limit=100)
+                for d in repo_docs:
+                    if d.document_id not in seen_ids:
+                        seen_ids.add(d.document_id)
+                        try:
+                            meta = self.get_document_metadata(d.document_id)
+                            docs.append(meta)
+                        except Exception as e:
+                            logger.debug("Failed getting metadata for repo doc %s: %s", d.document_id, e)
+            except Exception as e:
+                logger.warning("Failed listing documents from repository: %s", e)
+
+        # 2. Discover documents from disk (data/raw, data/sample_documents)
+        search_dirs = [
+            Path("data/raw"),
+            Path("data/sample_documents/legal"),
+            Path("data/sample_documents/financial"),
+        ]
+        for sdir in search_dirs:
+            if not sdir.exists():
+                continue
+            for f in sdir.glob("*.pdf"):
+                fname = f.name
+                doc_id = None
+                if "_" in fname and len(fname.split("_")[0]) == 16:
+                    doc_id = f"doc_{fname.split('_')[0]}"
+                else:
+                    try:
+                        hasher = hashlib.sha256()
+                        with f.open("rb") as stream:
+                            while chunk := stream.read(65536):
+                                hasher.update(chunk)
+                        doc_id = f"doc_{hasher.hexdigest()[:16]}"
+                    except Exception:
+                        continue
+
+                if doc_id and doc_id not in seen_ids:
+                    seen_ids.add(doc_id)
+                    try:
+                        meta = self.get_document_metadata(doc_id)
+                        docs.append(meta)
+                    except Exception as e:
+                        logger.debug("Failed to get metadata for discovered PDF %s: %s", f, e)
+
+        # Sort documents with CDO first, then by filename
+        docs.sort(key=lambda m: (not m.has_cdo, m.filename.lower()))
+        return DocumentListResponse(documents=docs, total=len(docs))
+
+    def export_document(self, document_id: str, export_format: str = "json") -> tuple[bytes, str, str]:
+        """
+        Export document data as JSON or Excel (.xlsx).
+        Returns: (data_bytes, mime_type, filename)
+        """
+        fmt = export_format.lower().strip()
+        cdo_obj = self.get_cdo(document_id)
+        doc_path = self._find_document_path(document_id)
+        base_name = doc_path.stem if doc_path else document_id
+
+        if fmt == "json":
+            if cdo_obj is not None:
+                json_bytes = cdo_obj.model_dump_json(indent=2).encode("utf-8")
+            else:
+                cdo_path = self._find_cdo_path(document_id)
+                if cdo_path and cdo_path.exists():
+                    json_bytes = cdo_path.read_bytes()
+                else:
+                    ext_content = self.get_extracted_content(document_id)
+                    json_bytes = json.dumps(ext_content.model_dump(), indent=2).encode("utf-8")
+            return json_bytes, "application/json", f"{base_name}_cdo.json"
+
+        if fmt in ("xlsx", "excel"):
+            import io
+            import openpyxl
+
+            wb = openpyxl.Workbook()
+            ws_summary = wb.active
+            ws_summary.title = "Summary"
+            ws_summary.append(["Document Intelligence Export Summary"])
+            ws_summary.append(["Document ID", document_id])
+            if cdo_obj:
+                ws_summary.append(["Filename", cdo_obj.metadata.title or cdo_obj.identity.original_filename])
+                ws_summary.append(["Total Pages", cdo_obj.total_pages])
+                ws_summary.append(["Domain", cdo_obj.metadata.domain])
+                ws_summary.append(["Document Type", cdo_obj.metadata.document_type])
+                ws_summary.append(["Content Hash", cdo_obj.identity.content_hash])
+                ws_summary.append(["Revision", cdo_obj.revision_number])
+                ws_summary.append(["Extraction Status", str(getattr(cdo_obj.identity, "overall_status", "SUCCESS"))])
+
+            ext_content = self.get_extracted_content(document_id)
+            tables = ext_content.tables or []
+            for idx, table in enumerate(tables, 1):
+                t_id = table.get("table_id") or f"table_{idx}"
+                p_num = table.get("page_number", 1)
+                sheet_title = f"Table {idx} (P{p_num})"[:31]
+                ws_table = wb.create_sheet(title=sheet_title)
+
+                ws_table.append([f"Table ID: {t_id}", f"Page: {p_num}", f"Method: {table.get('extraction_method', 'native')}"])
+                ws_table.append([])
+
+                rows_map: dict[int, dict[int, str]] = {}
+                max_r = 0
+                max_c = 0
+                for cell in table.get("cells", []):
+                    r = cell.get("row_index", cell.get("row", 0))
+                    c = cell.get("col_index", cell.get("col", 0))
+                    txt = cell.get("raw_text", cell.get("text", ""))
+                    if r not in rows_map:
+                        rows_map[r] = {}
+                    rows_map[r][c] = txt
+                    if r > max_r:
+                        max_r = r
+                    if c > max_c:
+                        max_c = c
+
+                for r_idx in range(max_r + 1):
+                    row_data = [rows_map.get(r_idx, {}).get(c_idx, "") for c_idx in range(max_c + 1)]
+                    ws_table.append(row_data)
+
+            buf = io.BytesIO()
+            wb.save(buf)
+            xlsx_bytes = buf.getvalue()
+            return xlsx_bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", f"{base_name}_tables.xlsx"
+
+        raise ValueError(f"Unsupported export format '{export_format}'. Supported formats: 'json', 'xlsx'.")
 
     def get_extracted_content(self, document_id: str) -> ExtractedContentResponse:
         """Retrieve complete extracted intelligence including sections, tables, and raw views."""

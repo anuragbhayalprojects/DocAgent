@@ -123,6 +123,105 @@ class WorkflowExecutionContext:
         return None
 
 
+def evaluate_condition_expression(
+    condition: Any, wf_ctx: WorkflowExecutionContext | dict[str, Any]
+) -> bool:
+    """
+    Safely evaluate a condition expression without eval() or arbitrary code execution (AUD-2A-01).
+    Supports:
+    - Direct boolean values or resolved booleans
+    - String comparison operators: ==, !=, <=, >=, <, >
+      e.g. "${steps.gate.outputs.decision} == 'ESCALATE'"
+           "${steps.inspect.outputs.page_count} > 5"
+    - Falsy values: False, "False", "false", 0, "0", ""
+    """
+    if condition is None:
+        return True
+    if isinstance(condition, bool):
+        return condition
+    if isinstance(condition, (int, float)):
+        return bool(condition)
+
+    if not isinstance(condition, str):
+        return bool(condition)
+
+    raw_cond = condition.strip()
+    if not raw_cond:
+        return False
+
+    def _resolve(val: str) -> Any:
+        if hasattr(wf_ctx, "resolve_value"):
+            return wf_ctx.resolve_value(val)
+        if isinstance(wf_ctx, dict):
+            m = EXPR_PATTERN.match(val.strip())
+            if m:
+                path = m.group(1).strip()
+                if path in wf_ctx:
+                    return wf_ctx[path]
+                # Try parts
+                curr: Any = wf_ctx
+                for p in path.split("."):
+                    if isinstance(curr, dict) and p in curr:
+                        curr = curr[p]
+                    else:
+                        return None
+                return curr
+        return val
+
+    # Check for binary comparison operators (2-char before 1-char)
+    for op in ("==", "!=", "<=", ">=", "<", ">"):
+        if op in raw_cond:
+            parts = raw_cond.split(op, 1)
+            left_raw = parts[0].strip()
+            right_raw = parts[1].strip()
+
+            left_val = _resolve(left_raw)
+            right_val = _resolve(right_raw)
+
+            if isinstance(left_val, str):
+                left_val = left_val.strip("'\"")
+            if isinstance(right_val, str):
+                right_val = right_val.strip("'\"")
+
+            try:
+                left_num = float(left_val)
+                right_num = float(right_val)
+                if op == "==":
+                    return left_num == right_num
+                if op == "!=":
+                    return left_num != right_num
+                if op == "<=":
+                    return left_num <= right_num
+                if op == ">=":
+                    return left_num >= right_num
+                if op == "<":
+                    return left_num < right_num
+                if op == ">":
+                    return left_num > right_num
+            except (ValueError, TypeError):
+                left_str = str(left_val) if left_val is not None else ""
+                right_str = str(right_val) if right_val is not None else ""
+                if op == "==":
+                    return left_str == right_str
+                if op == "!=":
+                    return left_str != right_str
+                if op == "<=":
+                    return left_str <= right_str
+                if op == ">=":
+                    return left_str >= right_str
+                if op == "<":
+                    return left_str < right_str
+                if op == ">":
+                    return left_str > right_str
+
+    resolved = _resolve(raw_cond)
+    if isinstance(resolved, bool):
+        return resolved
+    if resolved in (False, "False", "false", 0, "0", ""):
+        return False
+    return bool(resolved)
+
+
 class GovernedWorkflowStepExecutor(StepExecutor):
     """
     StepExecutor connecting AgentCore execution loops to the Workflow StepRegistry.
@@ -172,11 +271,11 @@ class GovernedWorkflowStepExecutor(StepExecutor):
         raw_inputs = (step.parameters or {}).get("inputs", {})
         resolved_inputs = {k: wf_ctx.resolve_value(v) for k, v in raw_inputs.items()}
 
-        # Evaluate condition if specified
+        # Evaluate condition if specified (AUD-2A-01)
         condition = (step.parameters or {}).get("condition")
-        if condition:
-            resolved_cond = wf_ctx.resolve_value(condition)
-            if resolved_cond in (False, "False", "false", 0, "0"):
+        if condition is not None:
+            should_execute = evaluate_condition_expression(condition, wf_ctx)
+            if not should_execute:
                 logger.info("Step '%s' condition evaluated to False; skipping", step.step_id)
                 step.transition_to(StepStatus.SKIPPED)
                 return {"step_id": step.step_id, "status": "SKIPPED"}

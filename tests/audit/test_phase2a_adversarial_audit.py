@@ -280,7 +280,7 @@ def test_audit_finding_nested_parameter_validation_gap(audit_env) -> None:
     with pytest.raises(WorkflowCompilationError, match="references output from unknown step"):
         compiler.compile(wf_top)
 
-    # BUT nested reference inside a dict passes compiler without error:
+    # Nested reference inside a dict is now caught recursively by DAGCompiler (AUD-2A-02 resolved):
     wf_nested = WorkflowDefinition(
         workflow_id="wf_nested_ref",
         name="Nested Ref",
@@ -293,10 +293,8 @@ def test_audit_finding_nested_parameter_validation_gap(audit_env) -> None:
             ),
         ],
     )
-    # This succeeds at compile time despite referencing unknown step 'ghost_step'
-    compiled_nested = compiler.compile(wf_nested)
-    assert compiled_nested is not None
-    # Verifies Finding 2: Nested parameter validation is missing at compile time!
+    with pytest.raises(WorkflowCompilationError, match="references output from unknown step 'ghost_step'"):
+        compiler.compile(wf_nested)
 
 
 # =========================================================================
@@ -379,9 +377,9 @@ def test_audit_finding_condition_evaluator_expression_gap(audit_env) -> None:
 
     escalate_step = task.plan.get_step("escalate")
     assert escalate_step is not None
-    # Because 'PASS == \"ESCALATE\"' is a non-empty string and not in (False, 'False', '0'),
-    # it was executed rather than SKIPPED!
-    assert escalate_step.status == StepStatus.COMPLETED  # Proves Finding 1!
+    # Because 'PASS == \"ESCALATE\"' evaluates to False via safe expression evaluator (AUD-2A-01 resolved),
+    # the step is correctly SKIPPED!
+    assert escalate_step.status == StepStatus.SKIPPED
 
 
 # =========================================================================
@@ -525,11 +523,9 @@ def test_audit_finding_skip_dependents_policy_behavior(audit_env) -> None:
         ],
     )
 
-    task = engine.execute_workflow(wf)
-    # Currently fails the workflow rather than skipping dependent steps
-    assert task.status == TaskStatus.FAILED
-    assert task.plan.get_step("failing_step").status == StepStatus.FAILED
-    assert task.plan.get_step("dependent_step").status == StepStatus.PENDING
+    # AUD-2A-03 resolved: compiling a workflow specifying SKIP_DEPENDENTS is safely rejected
+    with pytest.raises(WorkflowCompilationError, match="SKIP_DEPENDENTS.*not currently supported"):
+        engine.execute_workflow(wf)
 
 
 # =========================================================================

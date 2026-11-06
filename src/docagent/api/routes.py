@@ -26,6 +26,7 @@ from docagent.api.models import (
     CancelExecutionResponse,
     DocumentChatRequest,
     DocumentChatResponse,
+    DocumentListResponse,
     DocumentMetadataResponse,
     DocumentResolveElementResponse,
     DocumentUploadResponse,
@@ -161,6 +162,15 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
         return svc
 
     router = APIRouter(prefix="/api/v1", tags=["DocAgent Application"])
+
+    @router.get(
+        "/documents",
+        response_model=DocumentListResponse,
+        summary="List documents",
+        description="List all available documents in the document library.",
+    )
+    def list_documents() -> DocumentListResponse:
+        return svc.list_documents()
 
     @router.post(
         "/documents/upload",
@@ -326,6 +336,30 @@ def create_application_router(service: PipelineAPIService | None = None) -> Any:
             raise HTTPException(
                 status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
                 detail=f"Failed to list revisions: {e}",
+            ) from e
+
+    @router.get("/documents/{document_id}/export")
+    def export_document(
+        document_id: str,
+        format: str = Query(default="json", description="Export format: 'json' or 'xlsx'"),
+    ) -> Response:
+        """Export document intelligence as JSON or Excel (.xlsx)."""
+        try:
+            data_bytes, mime_type, filename = svc.export_document(document_id, export_format=format)
+            return Response(
+                content=data_bytes,
+                media_type=mime_type,
+                headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+            )
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e)) from e
+        except FileNotFoundError as e:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(e)) from e
+        except Exception as e:
+            logger.error("Export failed for document %s: %s", document_id, e)
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail=f"Export failed: {e}",
             ) from e
 
     @router.get(

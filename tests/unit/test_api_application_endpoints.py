@@ -446,3 +446,64 @@ def test_models_endpoints(client: TestClient, mock_service: MagicMock) -> None:
     assert resp_invalid.status_code == 400
     assert "not found" in resp_invalid.json()["detail"]
 
+
+def test_list_documents_endpoint(client: TestClient, mock_service: MagicMock) -> None:
+    """Test GET /api/v1/documents returns document list."""
+    from docagent.api.models import DocumentListResponse
+
+    mock_service.list_documents.return_value = DocumentListResponse(
+        documents=[
+            DocumentMetadataResponse(
+                document_id="doc_123",
+                filename="doc1.pdf",
+                page_count=5,
+                modality="digital",
+                content_hash="hash123",
+                file_size_bytes=1000,
+                has_cdo=True,
+            )
+        ],
+        total=1,
+    )
+
+    resp = client.get("/api/v1/documents")
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total"] == 1
+    assert len(data["documents"]) == 1
+    assert data["documents"][0]["document_id"] == "doc_123"
+    assert data["documents"][0]["has_cdo"] is True
+
+
+def test_export_document_endpoint(client: TestClient, mock_service: MagicMock) -> None:
+    """Test GET /api/v1/documents/{id}/export for json and xlsx."""
+    mock_service.export_document.return_value = (
+        b'{"document_id": "doc_123"}',
+        "application/json",
+        "doc_123_cdo.json",
+    )
+
+    resp = client.get("/api/v1/documents/doc_123/export?format=json")
+    assert resp.status_code == 200
+    assert resp.headers["content-type"] == "application/json"
+    assert "doc_123_cdo.json" in resp.headers["content-disposition"]
+    assert resp.content == b'{"document_id": "doc_123"}'
+
+    # Excel export
+    mock_service.export_document.return_value = (
+        b"PK\x03\x04fake_excel_bytes",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "doc_123_tables.xlsx",
+    )
+    resp_xlsx = client.get("/api/v1/documents/doc_123/export?format=xlsx")
+    assert resp_xlsx.status_code == 200
+    assert "spreadsheetml" in resp_xlsx.headers["content-type"]
+    assert "doc_123_tables.xlsx" in resp_xlsx.headers["content-disposition"]
+
+    # Unsupported format
+    mock_service.export_document.side_effect = ValueError("Unsupported export format 'pdf'")
+    resp_bad = client.get("/api/v1/documents/doc_123/export?format=pdf")
+    assert resp_bad.status_code == 400
+    assert "Unsupported export format" in resp_bad.json()["detail"]
+
+

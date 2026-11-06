@@ -26,6 +26,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from docagent.agent_core.domain import PlanStep, StepStatus, TaskPlan
 from docagent.workflows.contracts import (
+    FailureAction,
     StepDefinition,
     WorkflowDefinition,
 )
@@ -38,6 +39,21 @@ logger = logging.getLogger(__name__)
 
 # Pattern for parameter references: ${inputs.xyz} or ${steps.step_id.outputs.abc}
 PARAM_REF_REGEX = re.compile(r"\$\{\s*([a-zA-Z0-9_.-]+)\s*\}")
+
+
+def _extract_param_references(value: Any) -> list[str]:
+    """Recursively extract parameter reference identifiers (${...}) from strings, dicts, and lists."""
+    refs: list[str] = []
+    if isinstance(value, str):
+        for match in PARAM_REF_REGEX.finditer(value):
+            refs.append(match.group(1).strip())
+    elif isinstance(value, dict):
+        for v in value.values():
+            refs.extend(_extract_param_references(v))
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            refs.extend(_extract_param_references(item))
+    return refs
 
 
 class WorkflowCompilationError(ValueError):
@@ -111,34 +127,46 @@ class DAGCompiler:
                         f"Step '{s.step_id}' depends on non-existent prerequisite step '{dep}'."
                     )
 
-        # 3. Validate parameter reference paths
+        # 3. Validate failure policies (AUD-2A-03: explicitly guard against unsupported SKIP_DEPENDENTS)
+        for s in workflow.steps:
+            if s.on_failure == FailureAction.SKIP_DEPENDENTS:
+                errors.append(
+                    f"Step '{s.step_id}' specifies 'on_failure: SKIP_DEPENDENTS', which is not currently supported in Phase 2A/2B runtime. Use FAIL_WORKFLOW, RETRY, or CONTINUE."
+                )
+
+        # 4. Validate parameter reference paths (AUD-2A-02: recursive validation)
         input_keys = set((inputs or {}).keys()) | set(workflow.input_schema.keys())
         for s in workflow.steps:
-            for k, val in s.inputs.items():
-                if isinstance(val, str):
-                    for match in PARAM_REF_REGEX.finditer(val):
-                        ref = match.group(1).strip()
-                        if ref.startswith("inputs."):
-                            inp_name = ref[len("inputs.") :]
-                            if inp_name not in input_keys:
-                                # Non-fatal warning if inputs schema is open, but flagged if schema is defined
-                                if workflow.input_schema:
-                                    errors.append(
-                                        f"Step '{s.step_id}' references input '{inp_name}' not defined in workflow input schema."
-                                    )
-                        elif ref.startswith("steps."):
-                            parts = ref.split(".")
-                            if len(parts) >= 4 and parts[2] == "outputs":
-                                dep_step = parts[1]
-                                if dep_step not in step_map:
-                                    errors.append(
-                                        f"Step '{s.step_id}' references output from unknown step '{dep_step}'."
-                                    )
-                                elif dep_step not in s.dependencies:
-                                    errors.append(
-                                        f"Step '{s.step_id}' references output from step '{dep_step}', "
-                                        f"but does not declare it in 'dependencies'."
-                                    )
+            refs = _extract_param_references(s.inputs)
+            if s.condition:
+                refs.extend(_extract_param_references(s.condition))
+            for ref in refs:
+                if ref.startswith("inputs."):
+                    inp_name = ref[len("inputs.") :]
+                    if inp_name not in input_keys:
+                        # Non-fatal warning if inputs schema is open, but flagged if schema is defined
+                        if workflow.input_schema:
+                            errors.append(
+                                f"Step '{s.step_id}' references input '{inp_name}' not defined in workflow input schema."
+                            )
+                elif ref.startswith("steps."):
+                    parts = ref.split(".")
+                    if len(parts) >= 4 and parts[2] == "outputs":
+                        dep_step = parts[1]
+                        if dep_step not in step_map:
+                            errors.append(
+                                f"Step '{s.step_id}' references output from unknown step '{dep_step}'."
+                            )
+                        elif dep_step not in s.dependencies:
+                            errors.append(
+                                f"Step '{s.step_id}' references output from step '{dep_step}', "
+                                f"but does not declare it in 'dependencies'."
+                            )
+                else:
+                    errors.append(
+                        f"Step '{s.step_id}' references invalid expression root '${{{ref}}}'. "
+                        "Expression roots must begin with 'inputs.' or 'steps.<step_id>.outputs.'."
+                    )
 
         # 4. Cycle detection and stable topological ordering via Kahn's algorithm
         in_degree: dict[str, int] = {s.step_id: 0 for s in workflow.steps}

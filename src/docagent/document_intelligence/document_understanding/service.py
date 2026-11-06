@@ -26,6 +26,7 @@ from docagent.document_intelligence.canonical_document.models import (
     CDOReconstructedDocument,
     CDOSourceEvidence,
     CDOTable,
+    CDOTableCell,
     DocumentClassification,
     DocumentIdentity,
     DocumentMetadata,
@@ -222,6 +223,25 @@ class DocumentUnderstandingService:
             classification=classification,
         )
 
+        # Stage 4: Processing Strategy Selection & Explainability
+        is_tabular = any(len(p.blocks) > 0 and classification.primary_label.domain == "financial" for p in extraction.pages) or len(cdo_tables) > 0
+        if is_tabular:
+            selected_route = "deterministic_native_vector_with_table_reconstruction"
+            strategy_reasoning = (
+                "Document contains tabular financial structures and native vector text streams. "
+                "Selected deterministic parser with spatial alignment and rule-based table reconstruction."
+            )
+            caps_invoked = ("parse_digital_pdf", "extract_table_data", "identify_sections", "extract_entities_and_values", "validate_layered_cdo")
+            caps_skipped = ("datalab_chandra_v2", "datalab_surya_layout", "tesseract_full_ocr")
+        else:
+            selected_route = "deterministic_native_vector"
+            strategy_reasoning = (
+                "Document contains standard digital vector text. "
+                "Selected native vector parsing and hierarchical structure analysis."
+            )
+            caps_invoked = ("parse_digital_pdf", "identify_sections", "extract_entities_and_values", "validate_layered_cdo")
+            caps_skipped = ("datalab_chandra_v2", "datalab_surya_layout", "tesseract_full_ocr")
+
         # Assemble Native CDO v1.2
         cdo = CanonicalDocumentObject(
             identity=identity,
@@ -233,12 +253,24 @@ class DocumentUnderstandingService:
             processing_history=(
                 FrozenDict(
                     {
+                        "stage": "processing_strategy_selection",
+                        "route": selected_route,
+                        "reasoning": strategy_reasoning,
+                        "capabilities_invoked": caps_invoked,
+                        "capabilities_skipped": caps_skipped,
+                        "selected_at": datetime.now(UTC).isoformat(),
+                    }
+                ),
+                FrozenDict(
+                    {
                         "stage": "document_understanding",
                         "duration_ms": duration_ms,
                         "completed_at": datetime.now(UTC).isoformat(),
                         "sections_count": len(structure.sections),
                         "entities_count": len(entities),
                         "values_count": len(values),
+                        "tables_count": len(cdo_tables),
+                        "figures_count": len(cdo_figures),
                     }
                 ),
             ),
@@ -369,10 +401,21 @@ class DocumentUnderstandingService:
                         bbox=t.bbox,
                         row_count=t.row_count,
                         col_count=t.col_count,
-                        headers=headers,
-                        cells=t.cells,
-                        units=None,
-                        period=None,
+                        headers=tuple(headers),
+                        cells=tuple(
+                            CDOTableCell(
+                                cell_id=getattr(c, "cell_id", f"c_{idx}"),
+                                row_index=getattr(c, "row_index", getattr(c, "row", 0)),
+                                col_index=getattr(c, "col_index", getattr(c, "col", 0)),
+                                row_span=getattr(c, "row_span", 1),
+                                col_span=getattr(c, "col_span", 1),
+                                raw_text=getattr(c, "raw_text", getattr(c, "text", "")),
+                                is_header=getattr(c, "is_header", False),
+                                bbox=getattr(c, "bbox", None),
+                                confidence=getattr(c, "confidence", 1.0),
+                            )
+                            for idx, c in enumerate(t.cells)
+                        ),
                         extraction_method=t.extraction_method,
                         confidence=t.confidence,
                         evidence_ref=f"page:{t.page_number}#table:{t.table_id}",

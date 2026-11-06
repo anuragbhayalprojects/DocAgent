@@ -213,6 +213,15 @@ class DocumentMetadataResponse(BaseModel):
     has_cdo: bool = False
 
 
+class DocumentListResponse(BaseModel):
+    """List of registered and discovered documents in library."""
+
+    model_config = ConfigDict(frozen=True)
+
+    documents: list[DocumentMetadataResponse] = Field(default_factory=list)
+    total: int = 0
+
+
 class DocumentPageRenderResponse(BaseModel):
     """Rendered page visual metadata and base64 payload."""
 
