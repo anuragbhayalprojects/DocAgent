@@ -84,6 +84,18 @@ export const PDFViewer: React.FC<PDFViewerProps> = ({
   const handleZoomOut = () => setZoom((z) => Math.max(0.5, z - 0.25));
   const handleResetZoom = () => setZoom(1.0);
 
+  if (!documentId) {
+    return (
+      <div className="flex flex-col h-full bg-slate-900 border-r border-slate-700 items-center justify-center p-8 text-slate-400 select-none">
+        <div className="text-4xl mb-3 text-slate-600">📄</div>
+        <p className="font-medium text-slate-300">No document selected</p>
+        <p className="text-xs text-slate-500 mt-1 text-center max-w-xs">
+          Select a document from the library or upload a PDF to inspect its rendered pages, layout regions, and citations.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col h-full bg-slate-900 border-r border-slate-700 select-none">
       {/* Viewer Header Toolbar */}

@@ -175,10 +175,16 @@ export const App: React.FC = () => {
 
   // Load document metadata and extracted content whenever activeDocId changes
   useEffect(() => {
-    if (!activeDocId) return;
+    if (!activeDocId) {
+      setMetadata(null);
+      setExtractedContent(null);
+      return;
+    }
 
     let isMounted = true;
     setIsLoading(true);
+    setMetadata(null);
+    setExtractedContent(null);
     setCurrentPage(1);
     setActiveHighlight(null);
     setSelectedElementId(null);
@@ -841,6 +847,12 @@ export const App: React.FC = () => {
                 onPageClick={handlePageElementClick}
                 layoutRegions={activePage?.layout_regions || []}
                 rulingLines={activePage?.ruling_lines || []}
+                onSelectRegion={(reg) => {
+                  setActiveHighlight({
+                    ...reg.bbox,
+                    label: `${reg.region_type.toUpperCase()} #${reg.reading_order}`,
+                  });
+                }}
               />
             </div>
 

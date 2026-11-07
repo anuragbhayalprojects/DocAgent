@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import {
   ExtractedContentResponse,
   ExtractedTableItem,
+  ExtractedSectionItem,
   BoundingBox,
   ExtractedPageContent,
   ExtractedBlockItem,
@@ -93,15 +94,22 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
     );
   }
 
+  // Safe defaults for array and string properties
+  const allTables: ExtractedTableItem[] = content.tables || [];
+  const allSections: ExtractedSectionItem[] = content.sections || [];
+  const allPages: ExtractedPageContent[] = content.pages || [];
+  const rawMarkdown: string = content.raw_markdown || '';
+  const rawJson: Record<string, any> = content.raw_json || {};
+
   // Active page extraction data
-  const activePage: ExtractedPageContent | undefined = content.pages?.find(
+  const activePage: ExtractedPageContent | undefined = allPages.find(
     (p) => p.page_number === currentPage
   );
 
   const currentPageTables: ExtractedTableItem[] =
-    activePage?.tables || content.tables.filter((t) => t.page_number === currentPage);
+    activePage?.tables || allTables.filter((t) => t.page_number === currentPage);
   const currentPageSections =
-    activePage?.sections || content.sections.filter((s) => s.page_number === currentPage);
+    activePage?.sections || allSections.filter((s) => s.page_number === currentPage);
 
   const pageGeometry: PageGeometryItem | undefined = activePage?.geometry || undefined;
   const layoutRegions: LayoutRegionItem[] = activePage?.layout_regions || [];
@@ -168,10 +176,10 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
         reconciliationAudit.length
       : 1.0;
 
-  const filteredSections = content.sections.filter(
+  const filteredSections = allSections.filter(
     (s) =>
-      s.title.toLowerCase().includes(searchFilter.toLowerCase()) ||
-      s.content.toLowerCase().includes(searchFilter.toLowerCase())
+      (s.title || '').toLowerCase().includes(searchFilter.toLowerCase()) ||
+      (s.content || '').toLowerCase().includes(searchFilter.toLowerCase())
   );
 
   const handleExportCSV = (table: ExtractedTableItem) => {
@@ -233,7 +241,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
             }`}
           >
-            📑 All Sections ({content.sections.length})
+            📑 All Sections ({allSections.length})
           </button>
 
           {/* All Tables Tab */}
@@ -245,7 +253,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                 : 'text-slate-400 hover:text-slate-200 hover:bg-slate-700'
             }`}
           >
-            📊 All Tables ({content.tables.length})
+            📊 All Tables ({allTables.length})
           </button>
 
           {/* Full Raw View Tab */}
@@ -1607,7 +1615,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
         {/* ========================================================================= */}
         {activeMainTab === 'tables' && (
           <div className="flex-1 flex flex-col overflow-hidden p-4">
-            {content.tables.length === 0 ? (
+            {allTables.length === 0 ? (
               <p className="text-slate-500 text-xs text-center py-8">No tables detected.</p>
             ) : (
               <>
@@ -1619,12 +1627,12 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                       onChange={(e) => {
                         const idx = parseInt(e.target.value, 10);
                         setSelectedDocTableIndex(idx);
-                        const tbl = content.tables[idx];
+                        const tbl = allTables[idx];
                         if (tbl && tbl.page_number) onPageChange(tbl.page_number);
                       }}
                       className="bg-slate-900 border border-slate-600 rounded text-xs px-2 py-1 text-slate-200"
                     >
-                      {content.tables.map((tbl, idx) => (
+                      {allTables.map((tbl, idx) => (
                         <option key={tbl.table_id || idx} value={idx}>
                           Table {idx + 1} (Page {tbl.page_number}, {tbl.num_rows}×{tbl.num_cols})
                         </option>
@@ -1632,20 +1640,20 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                     </select>
                   </div>
 
-                  {content.tables[selectedDocTableIndex] && (
+                  {allTables[selectedDocTableIndex] && (
                     <div className="flex items-center space-x-2">
                       <button
                         onClick={() => {
-                          const tbl = content.tables[selectedDocTableIndex];
+                          const tbl = allTables[selectedDocTableIndex];
                           onPageChange(tbl.page_number);
                           onNavigateToCitation(tbl.page_number, tbl.bounding_box);
                         }}
                         className="px-2.5 py-1 text-xs rounded bg-indigo-600/80 hover:bg-indigo-600 text-white transition-colors"
                       >
-                        Jump to Page {content.tables[selectedDocTableIndex].page_number} ↗
+                        Jump to Page {allTables[selectedDocTableIndex].page_number} ↗
                       </button>
                       <button
-                        onClick={() => handleExportCSV(content.tables[selectedDocTableIndex])}
+                        onClick={() => handleExportCSV(allTables[selectedDocTableIndex])}
                         className="px-2.5 py-1 text-xs rounded bg-slate-700 hover:bg-slate-600 text-slate-200 transition-colors"
                       >
                         Export CSV ⤓
@@ -1654,14 +1662,14 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                   )}
                 </div>
 
-                {content.tables[selectedDocTableIndex] && (
+                {allTables[selectedDocTableIndex] && (
                   <div className="flex-1 overflow-auto rounded border border-slate-700 bg-slate-950">
                     <table className="w-full text-xs text-left border-collapse">
-                      {content.tables[selectedDocTableIndex].headers &&
-                        content.tables[selectedDocTableIndex].headers!.length > 0 && (
+                      {allTables[selectedDocTableIndex].headers &&
+                        allTables[selectedDocTableIndex].headers!.length > 0 && (
                           <thead className="sticky top-0 bg-slate-800 text-slate-300 font-semibold border-b border-slate-700">
                             <tr>
-                              {content.tables[selectedDocTableIndex].headers!.map((h, i) => (
+                              {allTables[selectedDocTableIndex].headers!.map((h, i) => (
                                 <th
                                   key={i}
                                   className="px-3 py-2 border-r border-slate-700 last:border-r-0 whitespace-nowrap"
@@ -1673,7 +1681,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                           </thead>
                         )}
                       <tbody className="divide-y divide-slate-800">
-                        {content.tables[selectedDocTableIndex].rows.map((row, rIdx) => (
+                        {allTables[selectedDocTableIndex].rows.map((row, rIdx) => (
                           <tr key={rIdx} className="hover:bg-slate-900/60 transition-colors">
                             {row.map((cell, cIdx) => (
                               <td
@@ -1709,7 +1717,7 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                       : 'text-slate-400 hover:text-slate-200'
                   }`}
                 >
-                  Raw Markdown ({content.raw_markdown.length} chars)
+                  Raw Markdown ({rawMarkdown.length} chars)
                 </button>
                 <button
                   onClick={() => setRawTab('cdo')}
@@ -1727,8 +1735,8 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
                 onClick={() =>
                   handleCopy(
                     rawTab === 'markdown'
-                      ? content.raw_markdown
-                      : JSON.stringify(content.raw_json || {}, null, 2)
+                      ? rawMarkdown
+                      : JSON.stringify(rawJson, null, 2)
                   )
                 }
                 className="px-2 py-1 bg-slate-700 hover:bg-slate-600 rounded text-slate-200 transition-colors text-xs"
@@ -1739,8 +1747,8 @@ export const ExtractedContent: React.FC<ExtractedContentProps> = ({
 
             <div className="flex-1 overflow-auto p-4 bg-slate-950 font-mono text-xs leading-relaxed text-slate-300 whitespace-pre-wrap select-text">
               {rawTab === 'markdown'
-                ? content.raw_markdown || 'No raw markdown available.'
-                : JSON.stringify(content.raw_json || {}, null, 2)}
+                ? rawMarkdown || 'No raw markdown available.'
+                : JSON.stringify(rawJson, null, 2)}
             </div>
           </div>
         )}
