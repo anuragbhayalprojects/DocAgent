@@ -6,6 +6,7 @@ and structural element layout regions.
 
 from __future__ import annotations
 
+import contextlib
 import logging
 import re
 import uuid
@@ -14,6 +15,8 @@ from typing import Sequence
 
 import pypdfium2 as pdfium
 import yaml
+
+from docagent.document_intelligence.pdfium_lock import PDFIUM_LOCK
 
 from docagent.document_intelligence.extraction.models import (
     BlockType,
@@ -97,55 +100,61 @@ class VisualLayoutEngine:
             return []
 
         ruling_lines: list[RulingLine] = []
+        doc = None
         try:
-            doc = pdfium.PdfDocument(path)
-            if page_number < 1 or page_number > len(doc):
-                return []
-            page = doc.get_page(page_number - 1)
-            line_idx = 1
+            with PDFIUM_LOCK:
+                doc = pdfium.PdfDocument(path)
+                if page_number < 1 or page_number > len(doc):
+                    return []
+                page = doc.get_page(page_number - 1)
+                line_idx = 1
 
-            for obj in page.get_objects():
-                if obj.type == 2:  # FPDF_PAGEOBJ_PATH
-                    l, b, r, t = obj.get_bounds()
-                    w = r - l
-                    h = t - b
+                for obj in page.get_objects():
+                    if obj.type == 2:  # FPDF_PAGEOBJ_PATH
+                        l, b, r, t = obj.get_bounds()
+                        w = r - l
+                        h = t - b
 
-                    # Horizontal line: thin height, substantial width
-                    if h <= self.ruling_line_max_thickness_pts and w >= self.ruling_line_min_length_pts:
-                        ruling_lines.append(
-                            RulingLine(
-                                line_id=f"line_h_p{page_number}_{line_idx}",
-                                page_number=page_number,
-                                orientation="horizontal",
-                                x1=l,
-                                y1=(b + t) / 2.0,
-                                x2=r,
-                                y2=(b + t) / 2.0,
-                                length_pts=w,
-                                thickness_pts=max(0.2, h),
-                                bbox=BoundingBox(l=l, b=b, r=r, t=t),
+                        # Horizontal line: thin height, substantial width
+                        if h <= self.ruling_line_max_thickness_pts and w >= self.ruling_line_min_length_pts:
+                            ruling_lines.append(
+                                RulingLine(
+                                    line_id=f"line_h_p{page_number}_{line_idx}",
+                                    page_number=page_number,
+                                    orientation="horizontal",
+                                    x1=l,
+                                    y1=(b + t) / 2.0,
+                                    x2=r,
+                                    y2=(b + t) / 2.0,
+                                    length_pts=w,
+                                    thickness_pts=max(0.2, h),
+                                    bbox=BoundingBox(l=l, b=b, r=r, t=t),
+                                )
                             )
-                        )
-                        line_idx += 1
-                    # Vertical line: thin width, substantial height
-                    elif w <= self.ruling_line_max_thickness_pts and h >= self.ruling_line_min_length_pts:
-                        ruling_lines.append(
-                            RulingLine(
-                                line_id=f"line_v_p{page_number}_{line_idx}",
-                                page_number=page_number,
-                                orientation="vertical",
-                                x1=(l + r) / 2.0,
-                                y1=b,
-                                x2=(l + r) / 2.0,
-                                y2=t,
-                                length_pts=h,
-                                thickness_pts=max(0.2, w),
-                                bbox=BoundingBox(l=l, b=b, r=r, t=t),
+                            line_idx += 1
+                        # Vertical line: thin width, substantial height
+                        elif w <= self.ruling_line_max_thickness_pts and h >= self.ruling_line_min_length_pts:
+                            ruling_lines.append(
+                                RulingLine(
+                                    line_id=f"line_v_p{page_number}_{line_idx}",
+                                    page_number=page_number,
+                                    orientation="vertical",
+                                    x1=(l + r) / 2.0,
+                                    y1=b,
+                                    x2=(l + r) / 2.0,
+                                    y2=t,
+                                    length_pts=h,
+                                    thickness_pts=max(0.2, w),
+                                    bbox=BoundingBox(l=l, b=b, r=r, t=t),
+                                )
                             )
-                        )
-                        line_idx += 1
+                            line_idx += 1
         except Exception as e:
             logger.warning("Failed to extract vector ruling lines for page %d: %s", page_number, e)
+        finally:
+            if doc is not None:
+                with contextlib.suppress(Exception):
+                    doc.close()
 
         return ruling_lines
 

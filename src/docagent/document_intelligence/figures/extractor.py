@@ -9,6 +9,8 @@ import logging
 import uuid
 from pathlib import Path
 
+from docagent.document_intelligence.pdfium_lock import PDFIUM_LOCK
+
 from docagent.document_intelligence.extraction.models import (
     BoundingBox,
     ExtractedFigure,
@@ -55,15 +57,17 @@ class FigureExtractor:
             return []
 
         figures: list[ExtractedFigure] = []
+        doc = None
 
         try:
-            doc = pdfium.PdfDocument(str(pdf_path))
-            if page_number < 1 or page_number > len(doc):
-                return []
+            with PDFIUM_LOCK:
+                doc = pdfium.PdfDocument(str(pdf_path))
+                if page_number < 1 or page_number > len(doc):
+                    return []
 
-            page = doc[page_number - 1]
-            page_w = page.get_width()
-            page_h = page.get_height()
+                page = doc[page_number - 1]
+                page_w = page.get_width()
+                page_h = page.get_height()
 
             # Iterate through page objects to find FPDF_PAGEOBJ_IMAGE
             # In pypdfium2, page.get_objects() yields PdfObject instances
@@ -215,6 +219,12 @@ class FigureExtractor:
             return figures
         except Exception:
             return []
+        finally:
+            if doc is not None:
+                try:
+                    doc.close()
+                except Exception:
+                    pass
 
     def save_figure_bytes(
         self,

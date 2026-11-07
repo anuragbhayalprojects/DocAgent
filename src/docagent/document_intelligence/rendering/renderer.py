@@ -10,6 +10,7 @@ from pathlib import Path
 
 from docagent.document_intelligence.config import IngestionConfig, load_ingestion_config
 from docagent.document_intelligence.identification.modality import PDFModalityDetector
+from docagent.document_intelligence.pdfium_lock import PDFIUM_LOCK
 from docagent.document_intelligence.rendering.models import RenderedPage
 
 logger = logging.getLogger(__name__)
@@ -122,32 +123,33 @@ class PDFRenderer:
         try:
             import pypdfium2 as pdfium
 
-            doc = pdfium.PdfDocument(str(src))
-            page = doc.get_page(page_idx)
-            scale = effective_dpi / 72.0
-            # rev_byteorder=True switches default BGR to standard RGB order
-            bitmap = page.render(scale=scale, rev_byteorder=True)
-            actual_w = bitmap.width
-            actual_h = bitmap.height
-            stride = bitmap.stride
-            raw_bytes = bytes(bitmap.buffer)
-            row_len = actual_w * 3
+            with PDFIUM_LOCK:
+                doc = pdfium.PdfDocument(str(src))
+                page = doc.get_page(page_idx)
+                scale = effective_dpi / 72.0
+                # rev_byteorder=True switches default BGR to standard RGB order
+                bitmap = page.render(scale=scale, rev_byteorder=True)
+                actual_w = bitmap.width
+                actual_h = bitmap.height
+                stride = bitmap.stride
+                raw_bytes = bytes(bitmap.buffer)
+                row_len = actual_w * 3
 
-            if stride == row_len:
-                rgb_data = raw_bytes
-            else:
-                rgb_data = b"".join(
-                    raw_bytes[y * stride : y * stride + row_len] for y in range(actual_h)
-                )
+                if stride == row_len:
+                    rgb_data = raw_bytes
+                else:
+                    rgb_data = b"".join(
+                        raw_bytes[y * stride : y * stride + row_len] for y in range(actual_h)
+                    )
 
-            tmp_img_path = out_dir / f".tmp_{img_filename}"
-            if fmt == "png":
-                png_bytes = encode_rgb_to_png(actual_w, actual_h, rgb_data)
-                tmp_img_path.write_bytes(png_bytes)
-            else:
-                header = f"P6\n{actual_w} {actual_h}\n255\n".encode("ascii")
-                tmp_img_path.write_bytes(header + rgb_data)
-            tmp_img_path.replace(img_path)
+                tmp_img_path = out_dir / f".tmp_{img_filename}"
+                if fmt == "png":
+                    png_bytes = encode_rgb_to_png(actual_w, actual_h, rgb_data)
+                    tmp_img_path.write_bytes(png_bytes)
+                else:
+                    header = f"P6\n{actual_w} {actual_h}\n255\n".encode("ascii")
+                    tmp_img_path.write_bytes(header + rgb_data)
+                tmp_img_path.replace(img_path)
         except ImportError as e:
             raise PDFRenderingError("pypdfium2 is required for PDF page rendering") from e
         except Exception as e:

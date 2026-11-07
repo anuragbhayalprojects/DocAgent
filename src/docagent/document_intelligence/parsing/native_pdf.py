@@ -22,6 +22,7 @@ from docagent.document_intelligence.extraction.models import (
 from docagent.document_intelligence.identification.modality import _decompress_bounded
 from docagent.document_intelligence.identification.models import DocumentModality
 from docagent.document_intelligence.parsing.base import BaseDocumentParser
+from docagent.document_intelligence.pdfium_lock import PDFIUM_LOCK
 
 logger = logging.getLogger(__name__)
 
@@ -66,116 +67,117 @@ class NativePDFParser(BaseDocumentParser):
         """Extract pages using permissively licensed pypdfium2."""
         import pypdfium2 as pdfium
 
-        doc = pdfium.PdfDocument(pdf_path)
-        extracted_pages: list[ExtractedPage] = []
+        with PDFIUM_LOCK:
+            doc = pdfium.PdfDocument(pdf_path)
+            extracted_pages: list[ExtractedPage] = []
 
-        try:
-            for page_idx in range(len(doc)):
-                start_time = time.perf_counter()
-                page_num = page_idx + 1
-                page = doc.get_page(page_idx)
-                width, height = page.get_size()
-                rotation = page.get_rotation()
+            try:
+                for page_idx in range(len(doc)):
+                    start_time = time.perf_counter()
+                    page_num = page_idx + 1
+                    page = doc.get_page(page_idx)
+                    width, height = page.get_size()
+                    rotation = page.get_rotation()
 
-                text_page = page.get_textpage()
-                n_rects = text_page.count_rects()
+                    text_page = page.get_textpage()
+                    n_rects = text_page.count_rects()
 
-                raw_rect_items: list[tuple[BoundingBox, str]] = []
-                for i in range(n_rects):
-                    rx_l, rx_b, rx_r, rx_t = text_page.get_rect(i)
-                    chunk_text = text_page.get_text_bounded(rx_l, rx_b, rx_r, rx_t).strip()
-                    if chunk_text:
-                        raw_rect_items.append(
-                            (BoundingBox(l=rx_l, b=rx_b, r=rx_r, t=rx_t), chunk_text)
+                    raw_rect_items: list[tuple[BoundingBox, str]] = []
+                    for i in range(n_rects):
+                        rx_l, rx_b, rx_r, rx_t = text_page.get_rect(i)
+                        chunk_text = text_page.get_text_bounded(rx_l, rx_b, rx_r, rx_t).strip()
+                        if chunk_text:
+                            raw_rect_items.append(
+                                (BoundingBox(l=rx_l, b=rx_b, r=rx_r, t=rx_t), chunk_text)
+                            )
+
+                    # Extract image objects
+                    figures: list[ExtractedFigure] = []
+                    for obj in page.get_objects():
+                        if obj.type == 3:  # FPDF_PAGEOBJ_IMAGE
+                            ol, ob, or_, ot = obj.get_bounds()
+                            fig_id = f"fig_p{page_num}_{uuid.uuid4().hex[:6]}"
+                            figures.append(
+                                ExtractedFigure(
+                                    figure_id=fig_id,
+                                    page_number=page_num,
+                                    figure_type=FigureType.IMAGE,
+                                    bbox=BoundingBox(l=ol, b=ob, r=or_, t=ot),
+                                    is_embedded_image=True,
+                                    extraction_method="native_pdfium",
+                                    confidence=1.0,
+                                )
+                            )
+
+                    # Sort text rects: top-to-bottom (descending t), left-to-right (ascending l)
+                    raw_rect_items.sort(key=lambda item: (-item[0].t, item[0].l))
+
+                    # Group into paragraphs/blocks based on vertical proximity
+                    blocks: list[ExtractedBlock] = []
+                    header_candidates: list[str] = []
+                    footer_candidates: list[str] = []
+
+                    for r_idx, (bbox, text) in enumerate(raw_rect_items):
+                        block_id = f"blk_p{page_num}_{r_idx + 1}"
+                        btype = BlockType.PARAGRAPH
+
+                        # Check header / footer candidate positions in PDF bottom-left origin
+                        if bbox.t >= (0.90 * height):
+                            btype = BlockType.HEADER
+                            header_candidates.append(text)
+                        elif bbox.b <= (0.10 * height):
+                            btype = BlockType.FOOTER
+                            footer_candidates.append(text)
+
+                        span = ExtractedSpan(
+                            span_id=f"spn_p{page_num}_{r_idx + 1}",
+                            text=text,
+                            bbox=bbox,
                         )
 
-                # Extract image objects
-                figures: list[ExtractedFigure] = []
-                for obj in page.get_objects():
-                    if obj.type == 3:  # FPDF_PAGEOBJ_IMAGE
-                        ol, ob, or_, ot = obj.get_bounds()
-                        fig_id = f"fig_p{page_num}_{uuid.uuid4().hex[:6]}"
-                        figures.append(
-                            ExtractedFigure(
-                                figure_id=fig_id,
+                        blocks.append(
+                            ExtractedBlock(
+                                block_id=block_id,
                                 page_number=page_num,
-                                figure_type=FigureType.IMAGE,
-                                bbox=BoundingBox(l=ol, b=ob, r=or_, t=ot),
-                                is_embedded_image=True,
-                                extraction_method="native_pdfium",
+                                block_type=btype,
+                                text=text,
+                                bbox=bbox,
+                                reading_order=r_idx,
+                                extraction_method=ExtractionMethod.NATIVE_PDF,
                                 confidence=1.0,
+                                spans=[span],
+                                evidence_ref=f"page:{page_num}#rect:{r_idx}",
                             )
                         )
 
-                # Sort text rects: top-to-bottom (descending t), left-to-right (ascending l)
-                raw_rect_items.sort(key=lambda item: (-item[0].t, item[0].l))
-
-                # Group into paragraphs/blocks based on vertical proximity
-                blocks: list[ExtractedBlock] = []
-                header_candidates: list[str] = []
-                footer_candidates: list[str] = []
-
-                for r_idx, (bbox, text) in enumerate(raw_rect_items):
-                    block_id = f"blk_p{page_num}_{r_idx + 1}"
-                    btype = BlockType.PARAGRAPH
-
-                    # Check header / footer candidate positions in PDF bottom-left origin
-                    if bbox.t >= (0.90 * height):
-                        btype = BlockType.HEADER
-                        header_candidates.append(text)
-                    elif bbox.b <= (0.10 * height):
-                        btype = BlockType.FOOTER
-                        footer_candidates.append(text)
-
-                    span = ExtractedSpan(
-                        span_id=f"spn_p{page_num}_{r_idx + 1}",
-                        text=text,
-                        bbox=bbox,
+                    duration_ms = (time.perf_counter() - start_time) * 1000.0
+                    modality = (
+                        DocumentModality.MIXED
+                        if blocks and figures
+                        else (DocumentModality.DIGITAL if blocks else DocumentModality.UNKNOWN)
                     )
 
-                    blocks.append(
-                        ExtractedBlock(
-                            block_id=block_id,
+                    extracted_pages.append(
+                        ExtractedPage(
                             page_number=page_num,
-                            block_type=btype,
-                            text=text,
-                            bbox=bbox,
-                            reading_order=r_idx,
+                            width_pts=width,
+                            height_pts=height,
+                            rotation=rotation,
+                            modality=modality,
                             extraction_method=ExtractionMethod.NATIVE_PDF,
-                            confidence=1.0,
-                            spans=[span],
-                            evidence_ref=f"page:{page_num}#rect:{r_idx}",
+                            engine_name="pypdfium2",
+                            engine_version="5.14.0",
+                            blocks=blocks,
+                            figures=figures,
+                            header_candidates=header_candidates,
+                            footer_candidates=footer_candidates,
+                            duration_ms=duration_ms,
                         )
                     )
+            finally:
+                doc.close()
 
-                duration_ms = (time.perf_counter() - start_time) * 1000.0
-                modality = (
-                    DocumentModality.MIXED
-                    if blocks and figures
-                    else (DocumentModality.DIGITAL if blocks else DocumentModality.UNKNOWN)
-                )
-
-                extracted_pages.append(
-                    ExtractedPage(
-                        page_number=page_num,
-                        width_pts=width,
-                        height_pts=height,
-                        rotation=rotation,
-                        modality=modality,
-                        extraction_method=ExtractionMethod.NATIVE_PDF,
-                        engine_name="pypdfium2",
-                        engine_version="5.14.0",
-                        blocks=blocks,
-                        figures=figures,
-                        header_candidates=header_candidates,
-                        footer_candidates=footer_candidates,
-                        duration_ms=duration_ms,
-                    )
-                )
-        finally:
-            doc.close()
-
-        return extracted_pages
+            return extracted_pages
 
     def _parse_with_pure_python(self, pdf_path: Path) -> list[ExtractedPage]:
         """Pure-Python ISO 32000-1 content-stream parser fallback with bounded resources."""

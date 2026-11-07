@@ -1086,6 +1086,36 @@ class PipelineAPIService:
                 warnings.append(f"Failed to parse extraction artifact: {e}")
 
         has_persisted_content = bool(cdo_obj is not None or ext_data is not None)
+        if not has_persisted_content and doc_path and doc_path.exists():
+            try:
+                native_pages = self._pdf_parser.parse_document(doc_path)
+                page_count = len(native_pages)
+                ext_data = {
+                    "document_id": document_id,
+                    "page_count": page_count,
+                    "pages": [
+                        {
+                            "page_number": np.page_number,
+                            "width_pts": np.width_pts,
+                            "height_pts": np.height_pts,
+                            "rotation": np.rotation,
+                            "blocks": [
+                                {
+                                    "block_id": b.block_id,
+                                    "block_type": b.block_type.value if hasattr(b.block_type, "value") else str(b.block_type),
+                                    "text": b.text,
+                                    "bbox": b.bbox.model_dump() if b.bbox else None,
+                                    "confidence": b.confidence,
+                                    "reading_order": b.reading_order,
+                                }
+                                for b in np.blocks
+                            ],
+                        }
+                        for np in native_pages
+                    ],
+                }
+            except Exception as e:
+                logger.warning("Native on-the-fly parsing failed for %s: %s", document_id, e)
 
         # Build page dimensions and block map
         page_dims: dict[int, tuple[float, float]] = {}
@@ -1555,14 +1585,10 @@ class PipelineAPIService:
             active_processor_results: dict[str, Any] = {}
             target_processors = [routing_dec.primary_processor] + routing_dec.secondary_processors
 
-            # Guard against redundant secondary processor execution on read/retrieval.
-            # When extraction artifacts or CDO are already available, avoid re-invoking
-            # heavy neural processors (Marker/Surya) across multi-page documents to prevent
-            # latency spikes, resource exhaustion, and MPS runtime crashes.
-            should_execute_secondary = (
-                not has_persisted_content
-                and pdf_path is not None
-            )
+            # Secondary processors (Marker/Surya/Chandra) are heavy asynchronous tasks.
+            # In get_extracted_content, avoid invoking them synchronously during API read/retrieval
+            # to guarantee deterministic sub-second response times and prevent MPS/PyTorch crashes.
+            should_execute_secondary = False
 
             if should_execute_secondary:
                 # 1. Surya Document AI (for layout analysis / table recognition when routed)
