@@ -1,0 +1,255 @@
+{
+  "identity": {
+    "document_id": "doc_audit_gov_1",
+    "original_filename": "test_gov.pdf",
+    "content_hash": "d9f41442af698ce5e141ee975ee3df65b362029db158d32edabeb8f13d02732e",
+    "mime_type": "application/pdf",
+    "detected_format": "pdf",
+    "file_size_bytes": 648,
+    "ingested_at": "2026-11-01T07:53:41.910679Z",
+    "storage_ref": "/private/var/folders/34/vj33brrs2dz4czp9_7pwx3zr0000gn/T/tmpcjiy9_jr/test_gov.pdf",
+    "schema_version": "1.0.0",
+    "processing_version": "2.3.0",
+    "overall_status": "success"
+  },
+  "metadata": {
+    "title": "1. Scope",
+    "document_type": "general.other_unknown",
+    "subtype": "unclassified_document",
+    "domain": "general",
+    "jurisdiction": null,
+    "issuing_entity": null,
+    "author": null,
+    "relevant_dates": [],
+    "reporting_period": null,
+    "currency": null,
+    "units": null,
+    "language": "en",
+    "confidence": 0.0,
+    "evidence_ref": null
+  },
+  "classification": {
+    "primary_label": {
+      "taxonomy_id": "general.other_unknown",
+      "domain": "general",
+      "document_type": "other_unknown",
+      "subtype": "unclassified_document",
+      "confidence": 0.0,
+      "evidence_ref": null,
+      "method": "fallback_unknown"
+    },
+    "secondary_labels": [],
+    "page_classifications": {
+      "1": [
+        {
+          "taxonomy_id": "legal.agreement",
+          "domain": "legal",
+          "document_type": "agreement",
+          "subtype": "commercial_agreement",
+          "confidence": 0.65,
+          "evidence_ref": "page:1#text",
+          "method": "deterministic_alias_match"
+        }
+      ]
+    },
+    "segment_classifications": [
+      {
+        "segment_id": "seg_1",
+        "start_page": 1,
+        "end_page": 1,
+        "label": {
+          "taxonomy_id": "legal.agreement",
+          "domain": "legal",
+          "document_type": "agreement",
+          "subtype": "commercial_agreement",
+          "confidence": 0.65,
+          "evidence_ref": "page:1#text",
+          "method": "deterministic_alias_match"
+        },
+        "title": "Agreement Section",
+        "block_ids": []
+      }
+    ],
+    "is_mixed_document": false,
+    "classification_method": "deterministic_taxonomy",
+    "taxonomy_version": "2.0.0"
+  },
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "provenance": "native_pdf",
+      "status": "success",
+      "errors": [],
+      "warnings": [],
+      "reading_order_blocks": [
+        "blk_p1_1"
+      ],
+      "classification": [
+        {
+          "taxonomy_id": "legal.agreement",
+          "domain": "legal",
+          "document_type": "agreement",
+          "subtype": "commercial_agreement",
+          "confidence": 0.65,
+          "evidence_ref": "page:1#text",
+          "method": "deterministic_alias_match"
+        }
+      ],
+      "sections": [
+        "sec_1"
+      ],
+      "evidence_ref": "page:1"
+    }
+  ],
+  "structure": {
+    "sections": [
+      {
+        "section_id": "sec_1",
+        "title": "1. Scope",
+        "level": 1,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "blk_p1_1"
+        ],
+        "parent_section_id": null,
+        "subsections": [],
+        "evidence_ref": "page:1#rect:0",
+        "classification_label": null
+      }
+    ],
+    "headings": [
+      {
+        "heading_id": "hdg_1_1",
+        "page_number": 1,
+        "text": "1. Scope",
+        "level": 1,
+        "bbox": {
+          "l": 51.961997985839844,
+          "b": 696.2379760742188,
+          "r": 648.2659912109375,
+          "t": 713.10400390625,
+          "page_width": null,
+          "page_height": null
+        },
+        "evidence_ref": "page:1#rect:0"
+      }
+    ],
+    "clauses": [],
+    "paragraphs_count": 0,
+    "lists_count": 2,
+    "captions_count": 0,
+    "footnotes_count": 0
+  },
+  "tables": [],
+  "figures": [],
+  "entities": [
+    {
+      "entity_id": "ent_4c78ef0e",
+      "name": "Scope\nAcme Corp",
+      "entity_type": "company",
+      "mentions": [
+        {
+          "mention_id": "mnt_ec397bf1",
+          "page_number": 1,
+          "bbox": {
+            "l": 51.961997985839844,
+            "b": 696.2379760742188,
+            "r": 648.2659912109375,
+            "t": 713.10400390625,
+            "page_width": null,
+            "page_height": null
+          },
+          "text": "Scope\nAcme Corp",
+          "evidence_ref": "page:1#rect:0",
+          "confidence": 0.95
+        }
+      ],
+      "aliases": [
+        "Scope\nAcme Corp"
+      ],
+      "attributes": {},
+      "result_classification": "extracted"
+    },
+    {
+      "entity_id": "ent_9528cb63",
+      "name": "Beta LLC",
+      "entity_type": "company",
+      "mentions": [
+        {
+          "mention_id": "mnt_a6d06ca6",
+          "page_number": 1,
+          "bbox": {
+            "l": 51.961997985839844,
+            "b": 696.2379760742188,
+            "r": 648.2659912109375,
+            "t": 713.10400390625,
+            "page_width": null,
+            "page_height": null
+          },
+          "text": "Beta LLC",
+          "evidence_ref": "page:1#rect:0",
+          "confidence": 0.95
+        }
+      ],
+      "aliases": [
+        "Beta LLC"
+      ],
+      "attributes": {},
+      "result_classification": "extracted"
+    }
+  ],
+  "relationships": [
+    {
+      "relationship_id": "rel_1",
+      "source_entity_id": "ent_4c78ef0e",
+      "target_entity_id": "ent_9528cb63",
+      "relation_type": "subsidiary_of",
+      "evidence_ref": "page:1#rect:0",
+      "confidence": 0.88,
+      "result_classification": "extracted"
+    }
+  ],
+  "values": [
+    {
+      "value_id": "val_1_1",
+      "raw_text": "USD 100,000",
+      "normalized_value": 100000.0,
+      "value_type": "monetary",
+      "currency": "USD",
+      "unit": "currency",
+      "period": null,
+      "label_context": "1. Scope\nAcme Corp is a subsidiary of Beta LLC.\nAmount is USD 100,000.",
+      "evidence_ref": "page:1#rect:0",
+      "extraction_method": "regex_monetary",
+      "confidence": 0.95,
+      "result_classification": "extracted",
+      "validation_status": "valid"
+    }
+  ],
+  "validation_report": {
+    "overall_status": "valid",
+    "total_checks": 7,
+    "passed_checks": 7,
+    "failed_checks": 0,
+    "warning_checks": 0,
+    "issues": [],
+    "validated_at": "2026-11-01T07:53:41.911234Z"
+  },
+  "processing_history": [
+    {
+      "stage": "document_understanding",
+      "duration_ms": 0.2207089855801314,
+      "completed_at": "2026-11-01T07:53:41.911195+00:00",
+      "sections_count": 1,
+      "entities_count": 2,
+      "values_count": 1
+    }
+  ]
+}

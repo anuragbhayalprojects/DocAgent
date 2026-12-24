@@ -1,0 +1,315 @@
+{
+  "execution_id": "pipe_exec_157c7aebb8e6",
+  "pipeline_id": "standard_document_pipeline",
+  "pipeline_version": "1.0.0",
+  "task_id": null,
+  "document_id": "doc_d10cfdb4694f53b7",
+  "input_file_hash": "d10cfdb4694f53b780a69190117dd3a77fb587b31b2d4b90b345c50a3459a0a3",
+  "status": "COMPLETED",
+  "start_time": "2026-11-06T10:10:33.828863Z",
+  "end_time": "2026-11-06T10:10:35.679350Z",
+  "duration_seconds": 1.8505658329813741,
+  "stages": [
+    {
+      "stage_id": "ingest",
+      "stage_name": "Document Ingestion",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:33.828872Z",
+      "end_time": "2026-11-06T10:10:33.991074Z",
+      "duration_seconds": 0.1622142919804901,
+      "retry_count": 0,
+      "tool_id": "ingest_document",
+      "input_keys": [
+        "source_path"
+      ],
+      "output_keys": [
+        "document_id",
+        "file_hash",
+        "storage_path",
+        "file_path"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.1606772500090301
+      }
+    },
+    {
+      "stage_id": "identify",
+      "stage_name": "Format and Modality Identification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:33.991136Z",
+      "end_time": "2026-11-06T10:10:34.153403Z",
+      "duration_seconds": 0.16227874998003244,
+      "retry_count": 0,
+      "tool_id": "identify_file_format",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "detected_format",
+        "mime_type",
+        "modality"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16062508296454325
+      }
+    },
+    {
+      "stage_id": "inspect",
+      "stage_name": "PDF Geometry and Security Inspection",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:34.153456Z",
+      "end_time": "2026-11-06T10:10:34.316273Z",
+      "duration_seconds": 0.16282941598910838,
+      "retry_count": 0,
+      "tool_id": "inspect_pdf",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "page_count",
+        "is_encrypted",
+        "pdf_metadata"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16107020899653435
+      }
+    },
+    {
+      "stage_id": "parse",
+      "stage_name": "Digital PDF Text and Vector Parsing",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:34.316316Z",
+      "end_time": "2026-11-06T10:10:34.490786Z",
+      "duration_seconds": 0.17448291700566188,
+      "retry_count": 0,
+      "tool_id": "parse_digital_pdf",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "parsed_pages",
+        "text_blocks",
+        "char_count"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.17266454198397696
+      }
+    },
+    {
+      "stage_id": "extract",
+      "stage_name": "Document and Table Extraction",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:34.490826Z",
+      "end_time": "2026-11-06T10:10:34.825454Z",
+      "duration_seconds": 0.33464950002962723,
+      "retry_count": 0,
+      "tool_id": "extract_document",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "extracted_document",
+        "extracted_pages",
+        "table_count"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.3329151659854688
+      }
+    },
+    {
+      "stage_id": "classify",
+      "stage_name": "Document Classification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:34.825512Z",
+      "end_time": "2026-11-06T10:10:34.994172Z",
+      "duration_seconds": 0.16867375001311302,
+      "retry_count": 0,
+      "tool_id": "classify_document",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "classification",
+        "document_type",
+        "domain"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16676562500651926
+      }
+    },
+    {
+      "stage_id": "sections",
+      "stage_name": "Document Structure and Section Identification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:34.994224Z",
+      "end_time": "2026-11-06T10:10:35.157210Z",
+      "duration_seconds": 0.1629978750133887,
+      "retry_count": 0,
+      "tool_id": "identify_sections",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "sections"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16132424998795614
+      }
+    },
+    {
+      "stage_id": "entities",
+      "stage_name": "Entity and Financial Value Extraction",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:35.157252Z",
+      "end_time": "2026-11-06T10:10:35.321410Z",
+      "duration_seconds": 0.16417287499643862,
+      "retry_count": 0,
+      "tool_id": "extract_entities_and_values",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "entities",
+        "values"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.1624102079658769
+      }
+    },
+    {
+      "stage_id": "cdo",
+      "stage_name": "Canonical Document Object Assembly",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:35.321495Z",
+      "end_time": "2026-11-06T10:10:35.507812Z",
+      "duration_seconds": 0.18633100000442937,
+      "retry_count": 0,
+      "tool_id": "construct_canonical_document",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "cdo",
+        "cdo_data"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.1845181249664165
+      }
+    },
+    {
+      "stage_id": "validate",
+      "stage_name": "CDO Multi-layer Verification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-06T10:10:35.508209Z",
+      "end_time": "2026-11-06T10:10:35.679279Z",
+      "duration_seconds": 0.1710817090352066,
+      "retry_count": 0,
+      "tool_id": "validate_canonical_document",
+      "input_keys": [
+        "document_id"
+      ],
+      "output_keys": [
+        "is_cdo_valid",
+        "validation_checks"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16919474996393546
+      }
+    }
+  ],
+  "artifacts": {},
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "total_duration_seconds": 1.8505658329813741,
+    "stage_durations": {
+      "ingest": 0.1622142919804901,
+      "identify": 0.16227874998003244,
+      "inspect": 0.16282941598910838,
+      "parse": 0.17448291700566188,
+      "extract": 0.33464950002962723,
+      "classify": 0.16867375001311302,
+      "sections": 0.1629978750133887,
+      "entities": 0.16417287499643862,
+      "cdo": 0.18633100000442937,
+      "validate": 0.1710817090352066
+    },
+    "stages_completed": 10,
+    "stages_skipped": 0,
+    "stages_failed": 0,
+    "peak_memory_mb": null
+  },
+  "metadata": {
+    "summary": {
+      "source_path": "/Users/anurag/Projects/DocAgent/data/raw/d10cfdb4694f53b7_doc_a.pdf",
+      "original_filename": "d10cfdb4694f53b7_doc_a.pdf",
+      "document_id": "doc_d10cfdb4694f53b7",
+      "file_hash": "d10cfdb4694f53b780a69190117dd3a77fb587b31b2d4b90b345c50a3459a0a3",
+      "storage_path": "/Users/anurag/Projects/DocAgent/data/processed/d1/d10cfdb4694f53b780a69190117dd3a77fb587b31b2d4b90b345c50a3459a0a3.pdf",
+      "file_path": "/Users/anurag/Projects/DocAgent/data/processed/d1/d10cfdb4694f53b780a69190117dd3a77fb587b31b2d4b90b345c50a3459a0a3.pdf",
+      "file_size_bytes": 606,
+      "detected_format": "pdf",
+      "mime_type": "application/pdf",
+      "modality": "DIGITAL",
+      "page_count": 1,
+      "is_encrypted": false,
+      "parsed_pages": "<list>",
+      "sections": [
+        {
+          "section_id": "sec_root",
+          "title": "Document Content",
+          "level": 1,
+          "page_range": [
+            1,
+            1
+          ],
+          "block_ids": [
+            "blk_p1_1"
+          ],
+          "parent_section_id": null,
+          "subsections": [],
+          "evidence_ref": "page:1#text",
+          "classification_label": null,
+          "page_number": null,
+          "bbox": null,
+          "confidence": null
+        }
+      ],
+      "entities": [],
+      "values": [],
+      "cdo_path": "data/processed/doc_d10cfdb4694f53b7_cdo.json",
+      "cdo": "<CanonicalDocumentObject>",
+      "cdo_validation": {
+        "is_valid": true,
+        "document_id": "doc_d10cfdb4694f53b7",
+        "overall_status": "valid",
+        "total_checks": 2,
+        "passed_checks": 2,
+        "failed_checks": 0,
+        "warning_checks": 0,
+        "issues": []
+      },
+      "is_cdo_valid": true
+    }
+  }
+}

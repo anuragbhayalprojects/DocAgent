@@ -49,22 +49,14 @@ htmlcov/
 .env.*.local
 !.env.example
 
-# Runtime & Confidential Data (Strict Exclusion)
-data/raw/*
-data/processed/*
-data/database/*
-data/memory/*
-data/artifacts/*
+# Runtime & Confidential Data (data/raw, data/processed, data/database, data/artifacts are tracked)
 data/cache/*
 data/temporary/*
 !data/**/.gitkeep
 
-# SQLite database files & WAL journals
-*.db
+# SQLite WAL/SHM transient files
 *.db-wal
 *.db-shm
-*.sqlite
-*.sqlite3
 *.sqlite-wal
 *.sqlite-shm
 
@@ -76,8 +68,8 @@ data/temporary/*
 *.pt
 *.pth
 
-# Graphify & Automated analysis output
-graphify-out/
+# Graphify local AST cache (outputs graph.json, graph.html, GRAPH_REPORT.md, manifest.json are tracked)
+graphify-out/cache/
 
 # Frontend / Node
 frontend/**/node_modules/

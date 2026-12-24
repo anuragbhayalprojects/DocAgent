@@ -1,0 +1,42 @@
+{
+  "document_id": "doc_fa3b70e3db54",
+  "sha256": "7121cdc1f6714c35299575e3dd730515e809a1a684c422b67cefa6c0644e50a9",
+  "original_filename": "scanned.pdf",
+  "file_format": "pdf",
+  "page_count": 1,
+  "schema_version": "1.0.0",
+  "status": "failed",
+  "started_at": "2026-11-01T06:26:53.210108Z",
+  "completed_at": "2026-11-01T06:26:53.210101Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "SCANNED",
+      "extraction_method": "fallback",
+      "engine_name": "error_handler",
+      "engine_version": "1.0",
+      "blocks": [],
+      "tables": [],
+      "figures": [],
+      "header_candidates": [],
+      "footer_candidates": [],
+      "duration_ms": 0.0,
+      "warnings": [],
+      "errors": [
+        "Simulated OCR engine failure"
+      ]
+    }
+  ],
+  "total_blocks": 0,
+  "total_tables": 0,
+  "total_figures": 0,
+  "metadata": {
+    "overall_modality": "SCANNED",
+    "duration_ms": 47.84862499218434,
+    "ocr_adapter": "FailingOCR",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

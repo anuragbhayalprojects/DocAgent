@@ -1,0 +1,366 @@
+{
+  "execution_id": "pipe_exec_1beb25dd25c8",
+  "pipeline_id": "document_analysis_pipeline",
+  "pipeline_version": "1.0.0",
+  "task_id": null,
+  "document_id": "doc_ff35a81582ff0a3a",
+  "input_file_hash": "ff35a81582ff0a3aa8c4984725813e4e1f922cf285fa29736697a9f78c08fe49",
+  "status": "COMPLETED",
+  "start_time": "2026-11-05T19:57:47.684438Z",
+  "end_time": "2026-11-05T19:57:49.812315Z",
+  "duration_seconds": 2.1278667080332525,
+  "stages": [
+    {
+      "stage_id": "ingest",
+      "stage_name": "Document Ingestion",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:47.684449Z",
+      "end_time": "2026-11-05T19:57:47.843409Z",
+      "duration_seconds": 0.15896483301185071,
+      "retry_count": 0,
+      "tool_id": "ingest_document",
+      "input_keys": [
+        "source_path"
+      ],
+      "output_keys": [
+        "document_id",
+        "file_hash",
+        "file_path"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.1573066659620963
+      }
+    },
+    {
+      "stage_id": "identify",
+      "stage_name": "Format and Modality Identification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:47.843471Z",
+      "end_time": "2026-11-05T19:57:48.000713Z",
+      "duration_seconds": 0.1572503339848481,
+      "retry_count": 0,
+      "tool_id": "identify_file_format",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "detected_format",
+        "modality"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.15548874996602535
+      }
+    },
+    {
+      "stage_id": "extract",
+      "stage_name": "Document and Table Extraction",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:48.000770Z",
+      "end_time": "2026-11-05T19:57:48.340823Z",
+      "duration_seconds": 0.34005929197883233,
+      "retry_count": 0,
+      "tool_id": "extract_document",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "extracted_document",
+        "table_count"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.3383477079914883
+      }
+    },
+    {
+      "stage_id": "classify",
+      "stage_name": "Document Classification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:48.340881Z",
+      "end_time": "2026-11-05T19:57:48.503849Z",
+      "duration_seconds": 0.16297549998853356,
+      "retry_count": 0,
+      "tool_id": "classify_document",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "classification",
+        "document_type"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16123650001827627
+      }
+    },
+    {
+      "stage_id": "sections",
+      "stage_name": "Section Structure Identification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:48.503898Z",
+      "end_time": "2026-11-05T19:57:48.661056Z",
+      "duration_seconds": 0.15716541599249467,
+      "retry_count": 0,
+      "tool_id": "identify_sections",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "sections"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.15545308304717764
+      }
+    },
+    {
+      "stage_id": "entities",
+      "stage_name": "Entity and Financial Metric Extraction",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:48.661113Z",
+      "end_time": "2026-11-05T19:57:48.818542Z",
+      "duration_seconds": 0.15743287501391023,
+      "retry_count": 0,
+      "tool_id": "extract_entities_and_values",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "entities",
+        "values"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.15568399999756366
+      }
+    },
+    {
+      "stage_id": "cdo",
+      "stage_name": "Canonical Document Object Assembly",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:48.818579Z",
+      "end_time": "2026-11-05T19:57:48.997737Z",
+      "duration_seconds": 0.17916466703172773,
+      "retry_count": 0,
+      "tool_id": "construct_canonical_document",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "cdo",
+        "cdo_data",
+        "cdo_path"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.1773138749995269
+      }
+    },
+    {
+      "stage_id": "validate",
+      "stage_name": "CDO Multi-layer Verification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:48.998006Z",
+      "end_time": "2026-11-05T19:57:49.159252Z",
+      "duration_seconds": 0.16125250002369285,
+      "retry_count": 0,
+      "tool_id": "validate_canonical_document",
+      "input_keys": [
+        "document_id"
+      ],
+      "output_keys": [
+        "is_cdo_valid"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.15948595898225904
+      }
+    },
+    {
+      "stage_id": "transform",
+      "stage_name": "CDO Report-Ready Transformation",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:49.159336Z",
+      "end_time": "2026-11-05T19:57:49.319808Z",
+      "duration_seconds": 0.16047900001285598,
+      "retry_count": 0,
+      "tool_id": "transform_document",
+      "input_keys": [
+        "document_id"
+      ],
+      "output_keys": [
+        "transformed_document"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.15869212499819696
+      }
+    },
+    {
+      "stage_id": "generate_report",
+      "stage_name": "Deliverable Report Generation",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:49.319934Z",
+      "end_time": "2026-11-05T19:57:49.487909Z",
+      "duration_seconds": 0.16797920799581334,
+      "retry_count": 0,
+      "tool_id": "generate_report",
+      "input_keys": [
+        "document_id"
+      ],
+      "output_keys": [
+        "generated_report",
+        "report_id",
+        "report_path"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.1661417919676751
+      }
+    },
+    {
+      "stage_id": "validate_deliverable",
+      "stage_name": "Report Deliverable Verification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:49.488043Z",
+      "end_time": "2026-11-05T19:57:49.648104Z",
+      "duration_seconds": 0.1600660409894772,
+      "retry_count": 0,
+      "tool_id": "validate_report_deliverable",
+      "input_keys": [
+        "report_path"
+      ],
+      "output_keys": [
+        "is_deliverable_valid"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.1583195420098491
+      }
+    },
+    {
+      "stage_id": "export",
+      "stage_name": "Deliverable Format Export",
+      "status": "COMPLETED",
+      "start_time": "2026-11-05T19:57:49.648197Z",
+      "end_time": "2026-11-05T19:57:49.812236Z",
+      "duration_seconds": 0.16404275002423674,
+      "retry_count": 0,
+      "tool_id": "export_report",
+      "input_keys": [
+        "report_path"
+      ],
+      "output_keys": [
+        "export_result"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16209112497745082
+      }
+    }
+  ],
+  "artifacts": {
+    "primary_export": {
+      "artifact_id": "art_export_doc_ff35a81582ff0a3a_deliverable.json",
+      "artifact_type": "json",
+      "storage_path": "/Users/anurag/Projects/DocAgent/data/artifacts/doc_ff35a81582ff0a3a_deliverable.json",
+      "content_hash": "dad5c19b571c41be54453330a683ddce177ef2c4d581263e13a841c02c4bfef8",
+      "file_size_bytes": 3175,
+      "created_at": "2026-11-05T19:57:49.812284Z",
+      "metadata": {}
+    }
+  },
+  "errors": [],
+  "warnings": [],
+  "metrics": {
+    "total_duration_seconds": 2.1278667080332525,
+    "stage_durations": {
+      "ingest": 0.15896483301185071,
+      "identify": 0.1572503339848481,
+      "extract": 0.34005929197883233,
+      "classify": 0.16297549998853356,
+      "sections": 0.15716541599249467,
+      "entities": 0.15743287501391023,
+      "cdo": 0.17916466703172773,
+      "validate": 0.16125250002369285,
+      "transform": 0.16047900001285598,
+      "generate_report": 0.16797920799581334,
+      "validate_deliverable": 0.1600660409894772,
+      "export": 0.16404275002423674
+    },
+    "stages_completed": 12,
+    "stages_skipped": 0,
+    "stages_failed": 0,
+    "peak_memory_mb": null
+  },
+  "metadata": {
+    "summary": {
+      "source_path": "/Users/anurag/Projects/DocAgent/data/raw/audit_scenario_4_analytical.pdf",
+      "original_filename": "audit_scenario_4_analytical.pdf",
+      "report_type": "analytical_report",
+      "export_format": "json",
+      "title": "Structured Financial Analysis Report",
+      "format": "docx",
+      "document_id": "doc_ff35a81582ff0a3a",
+      "file_hash": "ff35a81582ff0a3aa8c4984725813e4e1f922cf285fa29736697a9f78c08fe49",
+      "storage_path": "/Users/anurag/Projects/DocAgent/data/processed/ff/ff35a81582ff0a3aa8c4984725813e4e1f922cf285fa29736697a9f78c08fe49.pdf",
+      "file_path": "/Users/anurag/Projects/DocAgent/data/processed/ff/ff35a81582ff0a3aa8c4984725813e4e1f922cf285fa29736697a9f78c08fe49.pdf",
+      "file_size_bytes": 602,
+      "detected_format": "pdf",
+      "mime_type": "application/pdf",
+      "modality": "DIGITAL",
+      "sections": [
+        {
+          "section_id": "sec_root",
+          "title": "Document Content",
+          "level": 1,
+          "page_range": [
+            1,
+            1
+          ],
+          "block_ids": [
+            "blk_p1_1"
+          ],
+          "parent_section_id": null,
+          "subsections": [],
+          "evidence_ref": "page:1#text",
+          "classification_label": null
+        }
+      ],
+      "entities": [],
+      "values": [],
+      "cdo_path": "data/processed/doc_ff35a81582ff0a3a_cdo.json",
+      "cdo": "<CanonicalDocumentObject>",
+      "cdo_validation": {
+        "is_valid": true,
+        "document_id": "doc_ff35a81582ff0a3a",
+        "overall_status": "valid",
+        "total_checks": 2,
+        "passed_checks": 2,
+        "failed_checks": 0,
+        "warning_checks": 0,
+        "issues": []
+      },
+      "is_cdo_valid": true,
+      "report_path": "data/temporary/doc_ff35a81582ff0a3a_report.json",
+      "generated_report": "<dict>",
+      "report_id": "rep_analytic_aace7955",
+      "is_deliverable_valid": true,
+      "primary_export_path": "/Users/anurag/Projects/DocAgent/data/artifacts/doc_ff35a81582ff0a3a_deliverable.json"
+    }
+  }
+}

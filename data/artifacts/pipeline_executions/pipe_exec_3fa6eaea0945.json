@@ -1,0 +1,80 @@
+{
+  "execution_id": "pipe_exec_3fa6eaea0945",
+  "pipeline_id": "standard_document_pipeline",
+  "pipeline_version": "1.0.0",
+  "task_id": null,
+  "document_id": "doc_361f202b749321ab",
+  "input_file_hash": "361f202b749321abaf8db449329e683fa003c80b9247857e734174728f64d030",
+  "status": "FAILED",
+  "start_time": "2026-11-07T06:36:25.391305Z",
+  "end_time": "2026-11-07T06:36:40.669621Z",
+  "duration_seconds": 15.278310499968939,
+  "stages": [
+    {
+      "stage_id": "ingest",
+      "stage_name": "Document Ingestion",
+      "status": "COMPLETED",
+      "start_time": "2026-11-07T06:36:25.391318Z",
+      "end_time": "2026-11-07T06:36:25.558256Z",
+      "duration_seconds": 0.1669402080005966,
+      "retry_count": 0,
+      "tool_id": "ingest_document",
+      "input_keys": [
+        "source_path"
+      ],
+      "output_keys": [
+        "document_id",
+        "file_hash",
+        "storage_path",
+        "file_path"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16522283398080617
+      }
+    },
+    {
+      "stage_id": "identify",
+      "stage_name": "Format and Modality Identification",
+      "status": "FAILED",
+      "start_time": null,
+      "end_time": null,
+      "duration_seconds": 0.0,
+      "retry_count": 0,
+      "tool_id": "identify_file_format",
+      "input_keys": [],
+      "output_keys": [],
+      "error_message": "Stage 'identify' exceeded timeout of 15.0s",
+      "warnings": [],
+      "metadata": {}
+    }
+  ],
+  "artifacts": {},
+  "errors": [
+    "Stage 'identify' error: Stage 'identify' exceeded timeout of 15.0s"
+  ],
+  "warnings": [],
+  "metrics": {
+    "total_duration_seconds": 15.278310499968939,
+    "stage_durations": {
+      "ingest": 0.1669402080005966,
+      "identify": 0.0
+    },
+    "stages_completed": 1,
+    "stages_skipped": 0,
+    "stages_failed": 1,
+    "peak_memory_mb": null
+  },
+  "metadata": {
+    "summary": {
+      "source_path": "/Users/anurag/Projects/DocAgent/data/raw/361f202b749321ab_Annual-Report-2025-26-PEL.pdf",
+      "original_filename": "361f202b749321ab_Annual-Report-2025-26-PEL.pdf",
+      "document_id": "doc_361f202b749321ab",
+      "file_hash": "361f202b749321abaf8db449329e683fa003c80b9247857e734174728f64d030",
+      "storage_path": "/Users/anurag/Projects/DocAgent/data/processed/36/361f202b749321abaf8db449329e683fa003c80b9247857e734174728f64d030.pdf",
+      "file_path": "/Users/anurag/Projects/DocAgent/data/processed/36/361f202b749321abaf8db449329e683fa003c80b9247857e734174728f64d030.pdf",
+      "file_size_bytes": 5117183
+    }
+  }
+}

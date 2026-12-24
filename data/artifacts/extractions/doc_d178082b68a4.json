@@ -1,0 +1,79 @@
+{
+  "document_id": "doc_d178082b68a4",
+  "sha256": "02f3093a6e43c5052736af9dc0cc79269a44b52aca824a81c801cc20f3c78635",
+  "original_filename": "sha_sample.pdf",
+  "file_format": "pdf",
+  "page_count": 1,
+  "schema_version": "1.0.0",
+  "status": "success",
+  "started_at": "2026-11-01T06:53:21.040660Z",
+  "completed_at": "2026-11-01T06:53:21.040655Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "extraction_method": "native_pdf",
+      "engine_name": "pypdfium2",
+      "engine_version": "5.14.0",
+      "blocks": [
+        {
+          "block_id": "blk_p1_1",
+          "page_number": 1,
+          "block_type": "list_item",
+          "text": "1. Definitions and Parties\nThis Shareholders Agreement (SHA) is entered into between Acme Corp and Beta LLC.\nSection 1.1 Scope\nThe total subscription amount is USD 10 million.",
+          "bbox": {
+            "l": 51.961997985839844,
+            "b": 696.2379760742188,
+            "r": 1498.62353515625,
+            "t": 713.10400390625,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 0,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_1",
+              "text": "1. Definitions and Parties\nThis Shareholders Agreement (SHA) is entered into between Acme Corp and Beta LLC.\nSection 1.1 Scope\nThe total subscription amount is USD 10 million.",
+              "bbox": {
+                "l": 51.961997985839844,
+                "b": 696.2379760742188,
+                "r": 1498.62353515625,
+                "t": 713.10400390625,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:0"
+        }
+      ],
+      "tables": [],
+      "figures": [],
+      "header_candidates": [
+        "1. Definitions and Parties\nThis Shareholders Agreement (SHA) is entered into between Acme Corp and Beta LLC.\nSection 1.1 Scope\nThe total subscription amount is USD 10 million."
+      ],
+      "footer_candidates": [],
+      "duration_ms": 0.5070420156698674,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "total_blocks": 1,
+  "total_tables": 0,
+  "total_figures": 0,
+  "metadata": {
+    "overall_modality": "DIGITAL",
+    "duration_ms": 1.033708977047354,
+    "ocr_adapter": "TesseractOCRAdapter",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

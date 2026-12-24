@@ -1,0 +1,120 @@
+{
+  "document_id": "doc_503e6d920a3004f6",
+  "sha256": "503e6d920a3004f66745eb9928f7cd1230d4a8e5f3e7c90247fabc3bb2e6eeec",
+  "original_filename": "503e6d920a3004f66745eb9928f7cd1230d4a8e5f3e7c90247fabc3bb2e6eeec.pdf",
+  "file_format": "pdf",
+  "page_count": 2,
+  "schema_version": "1.0.0",
+  "status": "success",
+  "started_at": "2026-11-07T06:25:59.702440Z",
+  "completed_at": "2026-11-07T06:25:59.702256Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "extraction_method": "native_pdf",
+      "engine_name": "pypdfium2",
+      "engine_version": "5.14.0",
+      "blocks": [
+        {
+          "block_id": "blk_p1_1",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "Page 1 Digital",
+          "bbox": {
+            "l": 51.38600158691406,
+            "b": 696.2379760742188,
+            "r": 160.79000854492188,
+            "t": 712.9420166015625,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 0,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_1",
+              "text": "Page 1 Digital",
+              "bbox": {
+                "l": 51.38600158691406,
+                "b": 696.2379760742188,
+                "r": 160.79000854492188,
+                "t": 712.9420166015625,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:0"
+        }
+      ],
+      "tables": [],
+      "figures": [],
+      "header_candidates": [
+        "Page 1 Digital"
+      ],
+      "footer_candidates": [],
+      "duration_ms": 13.002625026274472,
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "page_number": 2,
+      "width_pts": 842.4,
+      "height_pts": 595.1999999999999,
+      "rotation": 0,
+      "modality": "SCANNED",
+      "extraction_method": "ocr",
+      "engine_name": "tesseract",
+      "engine_version": "5.5.3",
+      "blocks": [],
+      "tables": [],
+      "figures": [
+        {
+          "figure_id": "fig_2_0_482995",
+          "page_number": 2,
+          "figure_type": "image",
+          "bbox": {
+            "l": 50.0,
+            "b": 600.0,
+            "r": 150.0,
+            "t": 700.0,
+            "page_width": 842.0,
+            "page_height": 595.0
+          },
+          "caption": null,
+          "artifact_path": null,
+          "content_hash": null,
+          "image_format": null,
+          "width_px": 10,
+          "height_px": 10,
+          "is_embedded_image": true,
+          "extraction_method": "pdfium_object",
+          "confidence": 0.7
+        }
+      ],
+      "header_candidates": [],
+      "footer_candidates": [],
+      "duration_ms": 153.88649998931214,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "total_blocks": 1,
+  "total_tables": 0,
+  "total_figures": 1,
+  "metadata": {
+    "overall_modality": "MIXED",
+    "duration_ms": 168.21462498046458,
+    "ocr_adapter": "TesseractOCRAdapter",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

@@ -1,0 +1,433 @@
+{
+  "document_id": "ext_mixed_001",
+  "sha256": "6e2f3dcfb0e1eb00efca1736bbc00bef266d2188047fe51194878f878d851a1a",
+  "original_filename": "mixed_quarterly_filing_q3.pdf",
+  "file_format": "pdf",
+  "page_count": 2,
+  "schema_version": "1.0.0",
+  "status": "success",
+  "started_at": "2026-11-07T06:26:05.142239Z",
+  "completed_at": "2026-11-07T06:26:05.142217Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "extraction_method": "native_pdf",
+      "engine_name": "pypdfium2",
+      "engine_version": "5.14.0",
+      "blocks": [
+        {
+          "block_id": "blk_p1_1",
+          "page_number": 1,
+          "block_type": "header",
+          "text": "Quarterly Financial Results Q3 FY25.",
+          "bbox": {
+            "l": 50.51599884033203,
+            "b": 717.4920043945312,
+            "r": 247.68798828125,
+            "t": 728.7479858398438,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 0,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_1",
+              "text": "Quarterly Financial Results Q3 FY25.",
+              "bbox": {
+                "l": 50.51599884033203,
+                "b": 717.4920043945312,
+                "r": 247.68798828125,
+                "t": 728.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:0"
+        },
+        {
+          "block_id": "blk_p1_2",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "Operating Cash Flow generated was 8,90,123.00.",
+          "bbox": {
+            "l": 50.57600021362305,
+            "b": 692.4920043945312,
+            "r": 313.75994873046875,
+            "t": 703.7479858398438,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 1,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_2",
+              "text": "Operating Cash Flow generated was 8,90,123.00.",
+              "bbox": {
+                "l": 50.57600021362305,
+                "b": 692.4920043945312,
+                "r": 313.75994873046875,
+                "t": 703.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:1"
+        },
+        {
+          "block_id": "blk_p1_3",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "Capital expenditure amounted to 2,50,000.00.",
+          "bbox": {
+            "l": 50.599998474121094,
+            "b": 667.6240234375,
+            "r": 292.4359436035156,
+            "t": 678.7360229492188,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 2,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_3",
+              "text": "Capital expenditure amounted to 2,50,000.00.",
+              "bbox": {
+                "l": 50.599998474121094,
+                "b": 667.6240234375,
+                "r": 292.4359436035156,
+                "t": 678.7360229492188,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:2"
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "tbl_rows_1_50291f21",
+          "page_number": 1,
+          "bbox": {
+            "l": 50.57600021362305,
+            "b": 667.6240234375,
+            "r": 313.75994873046875,
+            "t": 703.7479858398438,
+            "page_width": null,
+            "page_height": null
+          },
+          "row_count": 2,
+          "col_count": 6,
+          "cells": [
+            {
+              "cell_id": "tbl_rows_1_50291f21_r0_c0",
+              "row_index": 0,
+              "col_index": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Operating",
+              "bbox": {
+                "l": 50.57600021362305,
+                "b": 692.4920043945312,
+                "r": 94.43999163309732,
+                "t": 703.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r0_c1",
+              "row_index": 0,
+              "col_index": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Cash",
+              "bbox": {
+                "l": 94.43999163309732,
+                "b": 692.4920043945312,
+                "r": 138.3039830525716,
+                "t": 703.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r0_c2",
+              "row_index": 0,
+              "col_index": 2,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Flow",
+              "bbox": {
+                "l": 138.3039830525716,
+                "b": 692.4920043945312,
+                "r": 182.1679744720459,
+                "t": 703.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r0_c3",
+              "row_index": 0,
+              "col_index": 3,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "generated",
+              "bbox": {
+                "l": 182.1679744720459,
+                "b": 692.4920043945312,
+                "r": 226.03196589152017,
+                "t": 703.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r0_c4",
+              "row_index": 0,
+              "col_index": 4,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "was",
+              "bbox": {
+                "l": 226.03196589152017,
+                "b": 692.4920043945312,
+                "r": 269.89595731099445,
+                "t": 703.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r0_c5",
+              "row_index": 0,
+              "col_index": 5,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "8,90,123.00.",
+              "bbox": {
+                "l": 269.89595731099445,
+                "b": 692.4920043945312,
+                "r": 313.75994873046875,
+                "t": 703.7479858398438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r1_c0",
+              "row_index": 1,
+              "col_index": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Capital",
+              "bbox": {
+                "l": 50.599998474121094,
+                "b": 667.6240234375,
+                "r": 90.90598932902017,
+                "t": 678.7360229492188,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r1_c1",
+              "row_index": 1,
+              "col_index": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "expenditure",
+              "bbox": {
+                "l": 90.90598932902017,
+                "b": 667.6240234375,
+                "r": 131.21198018391925,
+                "t": 678.7360229492188,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r1_c2",
+              "row_index": 1,
+              "col_index": 2,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "amounted",
+              "bbox": {
+                "l": 131.21198018391925,
+                "b": 667.6240234375,
+                "r": 171.51797103881836,
+                "t": 678.7360229492188,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r1_c3",
+              "row_index": 1,
+              "col_index": 3,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "to",
+              "bbox": {
+                "l": 171.51797103881836,
+                "b": 667.6240234375,
+                "r": 211.82396189371744,
+                "t": 678.7360229492188,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r1_c4",
+              "row_index": 1,
+              "col_index": 4,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "2,50,000.00.",
+              "bbox": {
+                "l": 211.82396189371744,
+                "b": 667.6240234375,
+                "r": 252.12995274861652,
+                "t": 678.7360229492188,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_50291f21_r1_c5",
+              "row_index": 1,
+              "col_index": 5,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "",
+              "bbox": {
+                "l": 252.12995274861652,
+                "b": 667.6240234375,
+                "r": 292.4359436035156,
+                "t": 678.7360229492188,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            }
+          ],
+          "headers": [],
+          "caption": null,
+          "footnotes": [],
+          "extraction_status": "EXTRACTED",
+          "extraction_method": "rule_based",
+          "confidence": 0.85,
+          "csv_repr": "Operating,Cash,Flow,generated,was,\"8,90,123.00.\"\r\nCapital,expenditure,amounted,to,\"2,50,000.00.\",\r\n"
+        }
+      ],
+      "figures": [],
+      "header_candidates": [
+        "Quarterly Financial Results Q3 FY25.",
+        "quarterly financial results q# fy#."
+      ],
+      "footer_candidates": [],
+      "duration_ms": 0.8592920494265854,
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "page_number": 2,
+      "width_pts": 595.1999999999999,
+      "height_pts": 842.4,
+      "rotation": 0,
+      "modality": "SCANNED",
+      "extraction_method": "ocr",
+      "engine_name": "tesseract",
+      "engine_version": "5.5.3",
+      "blocks": [],
+      "tables": [],
+      "figures": [
+        {
+          "figure_id": "fig_2_0_fff463",
+          "page_number": 2,
+          "figure_type": "image",
+          "bbox": {
+            "l": 50.0,
+            "b": 600.0,
+            "r": 150.0,
+            "t": 700.0,
+            "page_width": 595.0,
+            "page_height": 842.0
+          },
+          "caption": null,
+          "artifact_path": null,
+          "content_hash": null,
+          "image_format": null,
+          "width_px": 10,
+          "height_px": 10,
+          "is_embedded_image": true,
+          "extraction_method": "pdfium_object",
+          "confidence": 0.7
+        }
+      ],
+      "header_candidates": [],
+      "footer_candidates": [],
+      "duration_ms": 161.42316698096693,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "total_blocks": 3,
+  "total_tables": 1,
+  "total_figures": 1,
+  "metadata": {
+    "overall_modality": "MIXED",
+    "duration_ms": 163.13562501454726,
+    "ocr_adapter": "TesseractOCRAdapter",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

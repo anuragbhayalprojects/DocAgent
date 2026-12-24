@@ -1,0 +1,158 @@
+{
+  "execution_id": "pipe_exec_737be7bb2731",
+  "pipeline_id": "standard_document_pipeline",
+  "pipeline_version": "1.0.0",
+  "task_id": null,
+  "document_id": "doc_b94e6b7d7915f5ef",
+  "input_file_hash": "b94e6b7d7915f5ef7cd5cf888ee6d3eb4fb89f934fc2d951a0a7661ef355af67",
+  "status": "FAILED",
+  "start_time": "2026-11-02T12:43:24.059881Z",
+  "end_time": "2026-11-02T12:43:28.119272Z",
+  "duration_seconds": 4.0593842919915915,
+  "stages": [
+    {
+      "stage_id": "ingest",
+      "stage_name": "Document Ingestion",
+      "status": "COMPLETED",
+      "start_time": "2026-11-02T12:43:24.059891Z",
+      "end_time": "2026-11-02T12:43:24.220360Z",
+      "duration_seconds": 0.16047558301943354,
+      "retry_count": 0,
+      "tool_id": "ingest_document",
+      "input_keys": [
+        "source_path"
+      ],
+      "output_keys": [
+        "document_id",
+        "file_hash",
+        "storage_path",
+        "file_path"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.15843812501407228
+      }
+    },
+    {
+      "stage_id": "identify",
+      "stage_name": "Format and Modality Identification",
+      "status": "COMPLETED",
+      "start_time": "2026-11-02T12:43:24.220419Z",
+      "end_time": "2026-11-02T12:43:24.386797Z",
+      "duration_seconds": 0.16638504099682905,
+      "retry_count": 0,
+      "tool_id": "identify_file_format",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "detected_format",
+        "mime_type",
+        "modality"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16459587501594797
+      }
+    },
+    {
+      "stage_id": "inspect",
+      "stage_name": "PDF Geometry and Security Inspection",
+      "status": "COMPLETED",
+      "start_time": "2026-11-02T12:43:24.386852Z",
+      "end_time": "2026-11-02T12:43:24.555266Z",
+      "duration_seconds": 0.16841879099956714,
+      "retry_count": 0,
+      "tool_id": "inspect_pdf",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "page_count",
+        "is_encrypted",
+        "pdf_metadata"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.16630966702359729
+      }
+    },
+    {
+      "stage_id": "parse",
+      "stage_name": "Digital PDF Text and Vector Parsing",
+      "status": "COMPLETED",
+      "start_time": "2026-11-02T12:43:24.555307Z",
+      "end_time": "2026-11-02T12:43:24.778361Z",
+      "duration_seconds": 0.22306004198617302,
+      "retry_count": 0,
+      "tool_id": "parse_digital_pdf",
+      "input_keys": [
+        "file_path"
+      ],
+      "output_keys": [
+        "parsed_pages",
+        "text_blocks",
+        "char_count"
+      ],
+      "error_message": null,
+      "warnings": [],
+      "metadata": {
+        "tool_execution_time": 0.21681487499154173
+      }
+    },
+    {
+      "stage_id": "extract",
+      "stage_name": "Document and Table Extraction",
+      "status": "FAILED",
+      "start_time": null,
+      "end_time": null,
+      "duration_seconds": 0.0,
+      "retry_count": 0,
+      "tool_id": "extract_document",
+      "input_keys": [],
+      "output_keys": [],
+      "error_message": "STEP_TIMEOUT: Tool 'extract_document' exceeded timeout of 1.0s and was terminated via SIGKILL.",
+      "warnings": [],
+      "metadata": {}
+    }
+  ],
+  "artifacts": {},
+  "errors": [
+    "Stage 'extract' error: STEP_TIMEOUT: Tool 'extract_document' exceeded timeout of 1.0s and was terminated via SIGKILL."
+  ],
+  "warnings": [],
+  "metrics": {
+    "total_duration_seconds": 4.0593842919915915,
+    "stage_durations": {
+      "ingest": 0.16047558301943354,
+      "identify": 0.16638504099682905,
+      "inspect": 0.16841879099956714,
+      "parse": 0.22306004198617302,
+      "extract": 0.0
+    },
+    "stages_completed": 4,
+    "stages_skipped": 0,
+    "stages_failed": 1,
+    "peak_memory_mb": null
+  },
+  "metadata": {
+    "summary": {
+      "source_path": "/Users/anurag/Projects/DocAgent/data/sample_documents/legal/startup_founders_sha.pdf",
+      "original_filename": "startup_founders_sha.pdf",
+      "document_id": "doc_b94e6b7d7915f5ef",
+      "file_hash": "b94e6b7d7915f5ef7cd5cf888ee6d3eb4fb89f934fc2d951a0a7661ef355af67",
+      "storage_path": "/Users/anurag/Projects/DocAgent/data/processed/b9/b94e6b7d7915f5ef7cd5cf888ee6d3eb4fb89f934fc2d951a0a7661ef355af67.pdf",
+      "file_path": "/Users/anurag/Projects/DocAgent/data/processed/b9/b94e6b7d7915f5ef7cd5cf888ee6d3eb4fb89f934fc2d951a0a7661ef355af67.pdf",
+      "file_size_bytes": 892545,
+      "detected_format": "pdf",
+      "mime_type": "application/pdf",
+      "modality": "DIGITAL",
+      "page_count": 13,
+      "is_encrypted": false,
+      "parsed_pages": "<list>"
+    }
+  }
+}

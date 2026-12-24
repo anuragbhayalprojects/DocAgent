@@ -1,0 +1,50 @@
+{
+  "execution_id": "pipe_exec_e4e855a2f309",
+  "pipeline_id": "standard_document_pipeline",
+  "pipeline_version": "1.0.0",
+  "task_id": null,
+  "document_id": null,
+  "input_file_hash": null,
+  "status": "FAILED",
+  "start_time": "2026-11-03T05:17:44.225498Z",
+  "end_time": "2026-11-03T05:17:44.851518Z",
+  "duration_seconds": 0.6260181249817833,
+  "stages": [
+    {
+      "stage_id": "ingest",
+      "stage_name": "Document Ingestion",
+      "status": "FAILED",
+      "start_time": null,
+      "end_time": null,
+      "duration_seconds": 0.0,
+      "retry_count": 0,
+      "tool_id": "ingest_document",
+      "input_keys": [],
+      "output_keys": [],
+      "error_message": "Worker execution error: File format integrity validation failed for 'b0b67eea51ea2ad8_corrupt.pdf': PDF file is truncated or missing %%EOF marker",
+      "warnings": [],
+      "metadata": {}
+    }
+  ],
+  "artifacts": {},
+  "errors": [
+    "Stage 'ingest' error: Worker execution error: File format integrity validation failed for 'b0b67eea51ea2ad8_corrupt.pdf': PDF file is truncated or missing %%EOF marker"
+  ],
+  "warnings": [],
+  "metrics": {
+    "total_duration_seconds": 0.6260181249817833,
+    "stage_durations": {
+      "ingest": 0.0
+    },
+    "stages_completed": 0,
+    "stages_skipped": 0,
+    "stages_failed": 1,
+    "peak_memory_mb": null
+  },
+  "metadata": {
+    "summary": {
+      "source_path": "/Users/anurag/Projects/DocAgent/data/raw/b0b67eea51ea2ad8_corrupt.pdf",
+      "original_filename": "b0b67eea51ea2ad8_corrupt.pdf"
+    }
+  }
+}

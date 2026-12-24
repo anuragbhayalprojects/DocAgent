@@ -1,0 +1,158 @@
+{
+  "identity": {
+    "document_id": "doc_28b92fa5094c554d",
+    "original_filename": "28b92fa5094c554d2ea869c723fa5d3ee882ae76592ed65a638137694508eced.pdf",
+    "content_hash": "28b92fa5094c554d2ea869c723fa5d3ee882ae76592ed65a638137694508eced",
+    "mime_type": "application/pdf",
+    "detected_format": "pdf",
+    "file_size_bytes": 606,
+    "ingested_at": "2026-11-02T04:56:18.653363Z",
+    "storage_ref": "/Users/anurag/Projects/DocAgent/data/processed/28/28b92fa5094c554d2ea869c723fa5d3ee882ae76592ed65a638137694508eced.pdf",
+    "schema_version": "1.0.0",
+    "processing_version": "2.3.0",
+    "overall_status": "success"
+  },
+  "metadata": {
+    "title": "Document Content",
+    "document_type": "general.other_unknown",
+    "subtype": "unclassified_document",
+    "domain": "general",
+    "jurisdiction": null,
+    "issuing_entity": null,
+    "author": null,
+    "relevant_dates": [],
+    "reporting_period": null,
+    "currency": null,
+    "units": null,
+    "language": "en",
+    "confidence": 0.0,
+    "evidence_ref": null
+  },
+  "classification": {
+    "primary_label": {
+      "taxonomy_id": "general.other_unknown",
+      "domain": "general",
+      "document_type": "other_unknown",
+      "subtype": "unclassified_document",
+      "confidence": 0.0,
+      "evidence_ref": null,
+      "method": "fallback_unknown"
+    },
+    "secondary_labels": [],
+    "page_classifications": {
+      "1": [
+        {
+          "taxonomy_id": "general.other_unknown",
+          "domain": "general",
+          "document_type": "other_unknown",
+          "subtype": "unclassified_page",
+          "confidence": 0.0,
+          "evidence_ref": "page:1",
+          "method": "no_alias_match"
+        }
+      ]
+    },
+    "segment_classifications": [
+      {
+        "segment_id": "seg_1",
+        "start_page": 1,
+        "end_page": 1,
+        "label": {
+          "taxonomy_id": "general.other_unknown",
+          "domain": "general",
+          "document_type": "other_unknown",
+          "subtype": "unclassified_page",
+          "confidence": 0.0,
+          "evidence_ref": "page:1",
+          "method": "no_alias_match"
+        },
+        "title": "Other Unknown Section",
+        "block_ids": []
+      }
+    ],
+    "is_mixed_document": false,
+    "classification_method": "deterministic_taxonomy",
+    "taxonomy_version": "2.0.0"
+  },
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "provenance": "native_pdf",
+      "status": "success",
+      "errors": [],
+      "warnings": [],
+      "reading_order_blocks": [
+        "blk_p1_1"
+      ],
+      "classification": [
+        {
+          "taxonomy_id": "general.other_unknown",
+          "domain": "general",
+          "document_type": "other_unknown",
+          "subtype": "unclassified_page",
+          "confidence": 0.0,
+          "evidence_ref": "page:1",
+          "method": "no_alias_match"
+        }
+      ],
+      "sections": [
+        "sec_root"
+      ],
+      "evidence_ref": "page:1"
+    }
+  ],
+  "structure": {
+    "sections": [
+      {
+        "section_id": "sec_root",
+        "title": "Document Content",
+        "level": 1,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "blk_p1_1"
+        ],
+        "parent_section_id": null,
+        "subsections": [],
+        "evidence_ref": "page:1#text",
+        "classification_label": null
+      }
+    ],
+    "headings": [],
+    "clauses": [],
+    "paragraphs_count": 1,
+    "lists_count": 0,
+    "captions_count": 0,
+    "footnotes_count": 0
+  },
+  "tables": [],
+  "figures": [],
+  "entities": [],
+  "relationships": [],
+  "values": [],
+  "validation_report": {
+    "overall_status": "valid",
+    "total_checks": 2,
+    "passed_checks": 2,
+    "failed_checks": 0,
+    "warning_checks": 0,
+    "issues": [],
+    "validated_at": "2026-11-02T04:56:18.653839Z"
+  },
+  "processing_history": [
+    {
+      "stage": "document_understanding",
+      "duration_ms": 0.12141698971390724,
+      "completed_at": "2026-11-02T04:56:18.653799+00:00",
+      "sections_count": 1,
+      "entities_count": 0,
+      "values_count": 0
+    }
+  ]
+}

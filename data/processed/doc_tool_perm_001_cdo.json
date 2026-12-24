@@ -1,0 +1,441 @@
+{
+  "identity": {
+    "document_id": "doc_tool_perm_001",
+    "original_filename": "sha_sample.pdf",
+    "content_hash": "02f3093a6e43c5052736af9dc0cc79269a44b52aca824a81c801cc20f3c78635",
+    "mime_type": "application/pdf",
+    "detected_format": "pdf",
+    "file_size_bytes": 753,
+    "ingested_at": "2026-11-07T06:25:16.669964Z",
+    "storage_ref": "/private/var/folders/34/vj33brrs2dz4czp9_7pwx3zr0000gn/T/pytest-of-anurag/pytest-792/test_governed_tools_execution_0/sha_sample.pdf",
+    "schema_version": "1.2.0",
+    "processing_version": "2.4.0",
+    "overall_status": "success",
+    "source_path": null,
+    "created_at": null
+  },
+  "metadata": {
+    "title": "1. Definitions and Parties",
+    "document_type": "corporate.shareholders_agreement",
+    "subtype": "promoter_investor_sha",
+    "domain": "corporate",
+    "jurisdiction": null,
+    "issuing_entity": null,
+    "author": null,
+    "relevant_dates": [],
+    "reporting_period": null,
+    "currency": null,
+    "units": null,
+    "language": "en",
+    "confidence": 0.99,
+    "evidence_ref": "page:1#text",
+    "legacy_payload_archive": null,
+    "filename": null,
+    "page_count": null,
+    "modality": null,
+    "mime_type": null
+  },
+  "evidence": {
+    "fragments": [
+      {
+        "evidence_id": "doc:doc_tool_perm_001#p1_bblk_p1_1",
+        "page_number": 1,
+        "raw_text": "1. Definitions and Parties\nThis Shareholders Agreement (SHA) is entered into between Acme Corp and Beta LLC.\nSection 1.1 Scope\nThe total subscription amount is USD 10 million.",
+        "bbox": {
+          "l": 51.961997985839844,
+          "b": 696.2379760742188,
+          "r": 1498.62353515625,
+          "t": 713.10400390625,
+          "page_width": null,
+          "page_height": null
+        },
+        "word_boxes": [
+          {
+            "text": "1. Definitions and Parties\nThis Shareholders Agreement (SHA) is entered into between Acme Corp and Beta LLC.\nSection 1.1 Scope\nThe total subscription amount is USD 10 million.",
+            "bbox": {
+              "l": 51.961997985839844,
+              "b": 696.2379760742188,
+              "r": 1498.62353515625,
+              "t": 713.10400390625,
+              "page_width": null,
+              "page_height": null
+            },
+            "confidence": 1.0
+          }
+        ],
+        "extraction_method": "native_pdf",
+        "processor_name": "native_pdf",
+        "processor_version": "1.0.0",
+        "confidence": 1.0,
+        "uncertainty_flags": []
+      }
+    ],
+    "content_hash": "02f3093a6e43c5052736af9dc0cc79269a44b52aca824a81c801cc20f3c78635",
+    "total_fragments": 1
+  },
+  "reconstruction": {
+    "pages": [
+      {
+        "page_number": 1,
+        "width_pts": 612.0,
+        "height_pts": 792.0,
+        "rotation": 0,
+        "modality": "DIGITAL",
+        "header_margin_pts": 72.0,
+        "footer_margin_pts": 72.0,
+        "column_count": 1,
+        "sequence_element_ids": [],
+        "table_ids": [],
+        "figure_ids": [],
+        "provenance_strategy": "clean_digital",
+        "fidelity_score": 1.0,
+        "quality_warnings": [],
+        "provenance": "native_pdf",
+        "status": "success",
+        "errors": [],
+        "warnings": [],
+        "reading_order_blocks": [
+          "blk_p1_1"
+        ],
+        "classification": [
+          {
+            "taxonomy_id": "corporate.shareholders_agreement",
+            "domain": "corporate",
+            "document_type": "shareholders_agreement",
+            "subtype": "promoter_investor_sha",
+            "confidence": 0.93,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          },
+          {
+            "taxonomy_id": "legal.agreement",
+            "domain": "legal",
+            "document_type": "agreement",
+            "subtype": "commercial_agreement",
+            "confidence": 0.877,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          }
+        ],
+        "sections": [
+          "sec_1",
+          "sec_2"
+        ],
+        "geometry": {},
+        "layout_regions": [],
+        "visual_hierarchy": null,
+        "processing_plan": null,
+        "quality_assessment": null,
+        "evidence_ref": "page:1"
+      }
+    ],
+    "elements": [],
+    "tables": [],
+    "figures": [],
+    "sections": [
+      {
+        "section_id": "sec_1",
+        "title": "1. Definitions and Parties",
+        "level": 1,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "blk_p1_1"
+        ],
+        "parent_section_id": null,
+        "subsections": [],
+        "evidence_ref": "page:1#rect:0",
+        "classification_label": null,
+        "page_number": null,
+        "bbox": null,
+        "confidence": null
+      },
+      {
+        "section_id": "sec_2",
+        "title": "Section 1.1 Scope",
+        "level": 2,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "blk_p1_1"
+        ],
+        "parent_section_id": "sec_1",
+        "subsections": [],
+        "evidence_ref": "page:1#rect:0",
+        "classification_label": null,
+        "page_number": null,
+        "bbox": null,
+        "confidence": null
+      }
+    ],
+    "headings": [
+      {
+        "heading_id": "hdg_1_1",
+        "page_number": 1,
+        "text": "1. Definitions and Parties",
+        "level": 1,
+        "bbox": {
+          "l": 51.961997985839844,
+          "b": 696.2379760742188,
+          "r": 1498.62353515625,
+          "t": 713.10400390625,
+          "page_width": null,
+          "page_height": null
+        },
+        "evidence_ref": "page:1#rect:0"
+      },
+      {
+        "heading_id": "hdg_1_2",
+        "page_number": 1,
+        "text": "Section 1.1 Scope",
+        "level": 2,
+        "bbox": {
+          "l": 51.961997985839844,
+          "b": 696.2379760742188,
+          "r": 1498.62353515625,
+          "t": 713.10400390625,
+          "page_width": null,
+          "page_height": null
+        },
+        "evidence_ref": "page:1#rect:0"
+      }
+    ],
+    "clauses": [
+      {
+        "clause_id": "cls_1_1",
+        "section_id": null,
+        "page_number": 1,
+        "clause_number": "1.1",
+        "title": "Scope",
+        "text": "Section 1.1 Scope",
+        "bbox": {
+          "l": 51.961997985839844,
+          "b": 696.2379760742188,
+          "r": 1498.62353515625,
+          "t": 713.10400390625,
+          "page_width": null,
+          "page_height": null
+        },
+        "evidence_ref": "page:1#rect:0"
+      }
+    ],
+    "total_pages": 1,
+    "total_tables": 0
+  },
+  "derived_data": {
+    "values": [
+      {
+        "value_id": "val_1_1",
+        "raw_text": "USD 10 million",
+        "normalized_value": 10000000.0,
+        "value_type": "monetary",
+        "currency": "USD",
+        "unit": "currency",
+        "period": null,
+        "label_context": "1. Definitions and Parties\nThis Shareholders Agreement (SHA) is entered into bet",
+        "evidence_ref": "page:1#rect:0",
+        "extraction_method": "regex_monetary",
+        "confidence": 0.95,
+        "result_classification": "extracted",
+        "validation_status": "valid",
+        "field_name": null,
+        "page_number": null,
+        "bbox": null
+      }
+    ],
+    "entities": [
+      {
+        "entity_id": "ent_aed11fcc",
+        "name": "Acme Corp",
+        "entity_type": "company",
+        "mentions": [
+          {
+            "mention_id": "mnt_a54d793c",
+            "page_number": 1,
+            "bbox": {
+              "l": 51.961997985839844,
+              "b": 696.2379760742188,
+              "r": 1498.62353515625,
+              "t": 713.10400390625,
+              "page_width": null,
+              "page_height": null
+            },
+            "text": "Acme Corp",
+            "evidence_ref": "page:1#rect:0",
+            "confidence": 0.95
+          }
+        ],
+        "aliases": [
+          "Acme Corp"
+        ],
+        "attributes": {},
+        "result_classification": "extracted",
+        "category": null,
+        "page_number": null,
+        "bbox": null,
+        "confidence": null,
+        "evidence_ref": null
+      },
+      {
+        "entity_id": "ent_d1a6ea99",
+        "name": "Beta LLC",
+        "entity_type": "company",
+        "mentions": [
+          {
+            "mention_id": "mnt_6ee864b5",
+            "page_number": 1,
+            "bbox": {
+              "l": 51.961997985839844,
+              "b": 696.2379760742188,
+              "r": 1498.62353515625,
+              "t": 713.10400390625,
+              "page_width": null,
+              "page_height": null
+            },
+            "text": "Beta LLC",
+            "evidence_ref": "page:1#rect:0",
+            "confidence": 0.95
+          }
+        ],
+        "aliases": [
+          "Beta LLC"
+        ],
+        "attributes": {},
+        "result_classification": "extracted",
+        "category": null,
+        "page_number": null,
+        "bbox": null,
+        "confidence": null,
+        "evidence_ref": null
+      }
+    ],
+    "relationships": [],
+    "metadata_facts": {}
+  },
+  "interpretation": {
+    "primary_domain": "corporate",
+    "document_type": "corporate.shareholders_agreement",
+    "subtype": "promoter_investor_sha",
+    "classification_confidence": 0.99,
+    "annotations": [],
+    "inconsistencies": [],
+    "analytical_summary": null,
+    "classification": {
+      "primary_label": {
+        "taxonomy_id": "corporate.shareholders_agreement",
+        "domain": "corporate",
+        "document_type": "shareholders_agreement",
+        "subtype": "promoter_investor_sha",
+        "confidence": 0.99,
+        "evidence_ref": "page:1#text",
+        "method": "deterministic_rule",
+        "evidence": null
+      },
+      "secondary_labels": [
+        {
+          "taxonomy_id": "legal.agreement",
+          "domain": "legal",
+          "document_type": "agreement",
+          "subtype": "commercial_agreement",
+          "confidence": 0.702,
+          "evidence_ref": "page:1#text",
+          "method": "multi_label_match",
+          "evidence": null
+        }
+      ],
+      "page_classifications": {
+        "1": [
+          {
+            "taxonomy_id": "corporate.shareholders_agreement",
+            "domain": "corporate",
+            "document_type": "shareholders_agreement",
+            "subtype": "promoter_investor_sha",
+            "confidence": 0.93,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          },
+          {
+            "taxonomy_id": "legal.agreement",
+            "domain": "legal",
+            "document_type": "agreement",
+            "subtype": "commercial_agreement",
+            "confidence": 0.877,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          }
+        ]
+      },
+      "segment_classifications": [
+        {
+          "segment_id": "seg_1",
+          "start_page": 1,
+          "end_page": 1,
+          "label": {
+            "taxonomy_id": "corporate.shareholders_agreement",
+            "domain": "corporate",
+            "document_type": "shareholders_agreement",
+            "subtype": "promoter_investor_sha",
+            "confidence": 0.93,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          },
+          "title": "Shareholders Agreement Section",
+          "block_ids": []
+        }
+      ],
+      "is_mixed_document": false,
+      "classification_method": "deterministic_taxonomy",
+      "taxonomy_version": "2.0.0"
+    }
+  },
+  "validation_report": {
+    "overall_status": "valid",
+    "total_checks": 10,
+    "passed_checks": 10,
+    "failed_checks": 0,
+    "warning_checks": 0,
+    "issues": [],
+    "validated_at": "2026-11-07T06:25:16.672793Z"
+  },
+  "processing_history": [
+    {
+      "stage": "processing_strategy_selection",
+      "route": "deterministic_native_vector",
+      "reasoning": "Document contains standard digital vector text. Selected native vector parsing and hierarchical structure analysis.",
+      "capabilities_invoked": [
+        "parse_digital_pdf",
+        "identify_sections",
+        "extract_entities_and_values",
+        "validate_layered_cdo"
+      ],
+      "capabilities_skipped": [
+        "datalab_chandra_v2",
+        "datalab_surya_layout",
+        "tesseract_full_ocr"
+      ],
+      "selected_at": "2026-11-07T06:25:16.672690+00:00"
+    },
+    {
+      "stage": "document_understanding",
+      "duration_ms": 1.4780419878661633,
+      "completed_at": "2026-11-07T06:25:16.672706+00:00",
+      "sections_count": 2,
+      "entities_count": 2,
+      "values_count": 1,
+      "tables_count": 0,
+      "figures_count": 0
+    }
+  ],
+  "revision_number": 1,
+  "parent_cdo_hash": null,
+  "schema_version": "1.2.0"
+}

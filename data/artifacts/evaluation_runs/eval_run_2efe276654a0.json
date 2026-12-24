@@ -1,0 +1,213 @@
+{
+  "run_id": "eval_run_2efe276654a0",
+  "dataset_id": "dataset_financial_filings",
+  "dataset_version": "1.0.0",
+  "pipeline_id": null,
+  "pipeline_version": null,
+  "evaluated_at": "2026-11-05T17:48:52.112884Z",
+  "duration_seconds": 0.00036679202457889915,
+  "document_count": 4,
+  "overall_score": 1.0,
+  "metric_results": {
+    "character_error_rate": {
+      "metric_name": "character_error_rate",
+      "category": "text",
+      "score": 1.0,
+      "raw_value": 0.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "word_error_rate": {
+      "metric_name": "word_error_rate",
+      "category": "text",
+      "score": 1.0,
+      "raw_value": 0.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "text_completeness": {
+      "metric_name": "text_completeness",
+      "category": "text",
+      "score": 1.0,
+      "raw_value": 1.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "classification_accuracy": {
+      "metric_name": "classification_accuracy",
+      "category": "classification",
+      "score": 1.0,
+      "raw_value": 1.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "table_detection_score": {
+      "metric_name": "table_detection_score",
+      "category": "table",
+      "score": 1.0,
+      "raw_value": 0.75,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "table_cell_accuracy": {
+      "metric_name": "table_cell_accuracy",
+      "category": "table",
+      "score": 1.0,
+      "raw_value": 1.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "value_extraction_precision": {
+      "metric_name": "value_extraction_precision",
+      "category": "structured",
+      "score": 1.0,
+      "raw_value": 1.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "value_extraction_recall": {
+      "metric_name": "value_extraction_recall",
+      "category": "structured",
+      "score": 1.0,
+      "raw_value": 1.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "value_extraction_f1": {
+      "metric_name": "value_extraction_f1",
+      "category": "structured",
+      "score": 1.0,
+      "raw_value": 1.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    },
+    "evidence_reference_validity": {
+      "metric_name": "evidence_reference_validity",
+      "category": "evidence",
+      "score": 1.0,
+      "raw_value": 1.0,
+      "interpretation": "Mean score across 4 items: 100.00%",
+      "sample_count": 4,
+      "details": {}
+    }
+  },
+  "confusion_matrix": {
+    "labels": [
+      "financial.annual_report",
+      "financial.audit_report",
+      "financial.balance_sheet",
+      "financial.quarterly_filing"
+    ],
+    "matrix": [
+      [
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        1
+      ]
+    ],
+    "precision_per_class": {
+      "financial.annual_report": 1.0,
+      "financial.audit_report": 1.0,
+      "financial.balance_sheet": 1.0,
+      "financial.quarterly_filing": 1.0
+    },
+    "recall_per_class": {
+      "financial.annual_report": 1.0,
+      "financial.audit_report": 1.0,
+      "financial.balance_sheet": 1.0,
+      "financial.quarterly_filing": 1.0
+    },
+    "f1_per_class": {
+      "financial.annual_report": 1.0,
+      "financial.audit_report": 1.0,
+      "financial.balance_sheet": 1.0,
+      "financial.quarterly_filing": 1.0
+    }
+  },
+  "entry_scores": {
+    "doc_fin_001": {
+      "character_error_rate": 1.0,
+      "word_error_rate": 1.0,
+      "text_completeness": 1.0,
+      "classification_accuracy": 1.0,
+      "table_detection_score": 1.0,
+      "table_cell_accuracy": 1.0,
+      "value_extraction_precision": 1.0,
+      "value_extraction_recall": 1.0,
+      "value_extraction_f1": 1.0,
+      "evidence_reference_validity": 1.0
+    },
+    "doc_audit_001": {
+      "character_error_rate": 1.0,
+      "word_error_rate": 1.0,
+      "text_completeness": 1.0,
+      "classification_accuracy": 1.0,
+      "table_detection_score": 1.0,
+      "table_cell_accuracy": 1.0,
+      "value_extraction_precision": 1.0,
+      "value_extraction_recall": 1.0,
+      "value_extraction_f1": 1.0,
+      "evidence_reference_validity": 1.0
+    },
+    "doc_scanned_001": {
+      "character_error_rate": 1.0,
+      "word_error_rate": 1.0,
+      "text_completeness": 1.0,
+      "classification_accuracy": 1.0,
+      "table_detection_score": 1.0,
+      "table_cell_accuracy": 1.0,
+      "value_extraction_precision": 1.0,
+      "value_extraction_recall": 1.0,
+      "value_extraction_f1": 1.0,
+      "evidence_reference_validity": 1.0
+    },
+    "doc_mixed_001": {
+      "character_error_rate": 1.0,
+      "word_error_rate": 1.0,
+      "text_completeness": 1.0,
+      "classification_accuracy": 1.0,
+      "table_detection_score": 1.0,
+      "table_cell_accuracy": 1.0,
+      "value_extraction_precision": 1.0,
+      "value_extraction_recall": 1.0,
+      "value_extraction_f1": 1.0,
+      "evidence_reference_validity": 1.0
+    }
+  },
+  "warnings": [],
+  "environment": {
+    "python_version": "3.13.17",
+    "platform": "macOS-27.0.1-arm64-arm-64bit-Mach-O",
+    "machine": "arm64"
+  },
+  "metadata": {},
+  "git_commit": "294403cc66a26e69d3b642dc33d167fa6eacdc40"
+}

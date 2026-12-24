@@ -1,0 +1,63 @@
+{
+  "document_id": "doc_52251c9accce95f5",
+  "sha256": "52251c9accce95f5ba6815d83834bbacf3689e1a872a16600ff575fd5e9ac833",
+  "original_filename": "52251c9accce95f5ba6815d83834bbacf3689e1a872a16600ff575fd5e9ac833.pdf",
+  "file_format": "pdf",
+  "page_count": 1,
+  "schema_version": "1.0.0",
+  "status": "success",
+  "started_at": "2026-11-07T06:25:57.436963Z",
+  "completed_at": "2026-11-07T06:25:57.436754Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.48,
+      "rotation": 0,
+      "modality": "SCANNED",
+      "extraction_method": "ocr",
+      "engine_name": "tesseract",
+      "engine_version": "5.5.3",
+      "blocks": [],
+      "tables": [],
+      "figures": [
+        {
+          "figure_id": "fig_1_0_841288",
+          "page_number": 1,
+          "figure_type": "image",
+          "bbox": {
+            "l": 50.0,
+            "b": 600.0,
+            "r": 150.0,
+            "t": 700.0,
+            "page_width": 612.0,
+            "page_height": 792.0
+          },
+          "caption": null,
+          "artifact_path": null,
+          "content_hash": null,
+          "image_format": null,
+          "width_px": 10,
+          "height_px": 10,
+          "is_embedded_image": true,
+          "extraction_method": "pdfium_object",
+          "confidence": 0.7
+        }
+      ],
+      "header_candidates": [],
+      "footer_candidates": [],
+      "duration_ms": 152.22299995366484,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "total_blocks": 0,
+  "total_tables": 0,
+  "total_figures": 1,
+  "metadata": {
+    "overall_modality": "SCANNED",
+    "duration_ms": 153.22466602083296,
+    "ocr_adapter": "TesseractOCRAdapter",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

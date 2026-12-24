@@ -1,0 +1,422 @@
+{
+  "benchmark_timestamp": "2026-11-05T22:50:12",
+  "hardware": "Apple M5, 16 GB unified memory",
+  "documents": {
+    "jio_fy25_26": {
+      "label": "Jio Platforms FY 2025-26 Annual Report",
+      "pages": {
+        "1": {
+          "page_dims_pts": [
+            595.2760009765625,
+            841.8900146484375
+          ],
+          "processors": {
+            "native_pdfium": {
+              "processor": "native_pdfium",
+              "status": "executed",
+              "duration_ms": 445.1,
+              "peak_memory_mb": 13.9,
+              "blocks_detected": 7,
+              "tables_detected": 0,
+              "chars_extracted": 80,
+              "errors": null
+            },
+            "chandra_ocr_2": {
+              "processor": "chandra_ocr_2",
+              "status": "unavailable",
+              "limitation": "Chandra OCR 2 requires a running vLLM endpoint at $VLLM_API_BASE (default: http://localhost:8000/v1). No local vLLM server detected. This is expected on Apple Silicon without explicit vLLM deployment. To enable: set VLLM_API_BASE env variable to a running vLLM endpoint.",
+              "errors": null
+            },
+            "surya": {
+              "processor": "surya",
+              "status": "executed",
+              "duration_ms": 8318.4,
+              "peak_memory_mb": 43.0,
+              "layout_regions_detected": 1,
+              "blocks_detected": 0,
+              "tables_detected": 0,
+              "execution_notes": [
+                "Surya operations executed: ['layout_analysis', 'table_recognition']",
+                "Layout regions detected: 1",
+                "Tables detected: 0"
+              ],
+              "errors": null
+            },
+            "marker": {
+              "processor": "marker",
+              "status": "executed",
+              "duration_ms": 1689.1,
+              "peak_memory_mb": 3.0,
+              "blocks_detected": 1,
+              "tables_detected": 0,
+              "markdown_chars": 68,
+              "execution_notes": [
+                "Marker mode: balanced",
+                "Output blocks: 1"
+              ],
+              "errors": null
+            }
+          },
+          "routing_decision": {
+            "case_type": "Case A: Clean Digital PDF",
+            "primary_processor": "native_pdfium",
+            "secondary_processors": [],
+            "operations": [
+              "full_page_extraction",
+              "layout_analysis"
+            ],
+            "routing_reason": "High-quality native digital text stream; zero OCR or VLM overhead required",
+            "escalation_policy": "deterministic_native_only",
+            "estimated_memory_mb": 64,
+            "routing_duration_ms": 0.005
+          }
+        },
+        "12": {
+          "page_dims_pts": [
+            595.2760009765625,
+            841.8900146484375
+          ],
+          "processors": {
+            "native_pdfium": {
+              "processor": "native_pdfium",
+              "status": "executed",
+              "duration_ms": 448.4,
+              "peak_memory_mb": 13.9,
+              "blocks_detected": 191,
+              "tables_detected": 0,
+              "chars_extracted": 2163,
+              "errors": null
+            },
+            "chandra_ocr_2": {
+              "processor": "chandra_ocr_2",
+              "status": "unavailable",
+              "limitation": "Chandra OCR 2 requires a running vLLM endpoint at $VLLM_API_BASE (default: http://localhost:8000/v1). No local vLLM server detected. This is expected on Apple Silicon without explicit vLLM deployment. To enable: set VLLM_API_BASE env variable to a running vLLM endpoint.",
+              "errors": null
+            },
+            "surya": {
+              "processor": "surya",
+              "status": "executed",
+              "duration_ms": 12499.5,
+              "peak_memory_mb": 18.3,
+              "layout_regions_detected": 6,
+              "blocks_detected": 0,
+              "tables_detected": 0,
+              "execution_notes": [
+                "Surya operations executed: ['layout_analysis', 'table_recognition']",
+                "Layout regions detected: 6",
+                "Tables detected: 0"
+              ],
+              "errors": null
+            },
+            "marker": {
+              "processor": "marker",
+              "status": "executed",
+              "duration_ms": 82520.3,
+              "peak_memory_mb": 34.3,
+              "blocks_detected": 82,
+              "tables_detected": 0,
+              "markdown_chars": 7252,
+              "execution_notes": [
+                "Marker mode: balanced",
+                "Output blocks: 82"
+              ],
+              "errors": null
+            }
+          },
+          "routing_decision": {
+            "case_type": "Case C: Complex Financial Statements",
+            "primary_processor": "native_pdfium",
+            "secondary_processors": [
+              "surya_table"
+            ],
+            "operations": [
+              "table_recognition",
+              "layout_analysis"
+            ],
+            "routing_reason": "Complex tabular financial statement with 26 vector ruling lines; uses native C++ geometry with Surya table recognition verification",
+            "escalation_policy": "deterministic_with_surya_verification",
+            "estimated_memory_mb": 512,
+            "routing_duration_ms": 0.007
+          }
+        },
+        "13": {
+          "page_dims_pts": [
+            595.2760009765625,
+            841.8900146484375
+          ],
+          "processors": {
+            "native_pdfium": {
+              "processor": "native_pdfium",
+              "status": "executed",
+              "duration_ms": 585.7,
+              "peak_memory_mb": 13.9,
+              "blocks_detected": 141,
+              "tables_detected": 0,
+              "chars_extracted": 1932,
+              "errors": null
+            },
+            "chandra_ocr_2": {
+              "processor": "chandra_ocr_2",
+              "status": "unavailable",
+              "limitation": "Chandra OCR 2 requires a running vLLM endpoint at $VLLM_API_BASE (default: http://localhost:8000/v1). No local vLLM server detected. This is expected on Apple Silicon without explicit vLLM deployment. To enable: set VLLM_API_BASE env variable to a running vLLM endpoint.",
+              "errors": null
+            },
+            "surya": {
+              "processor": "surya",
+              "status": "executed",
+              "duration_ms": 60453.4,
+              "peak_memory_mb": 34.7,
+              "layout_regions_detected": 0,
+              "blocks_detected": 0,
+              "tables_detected": 0,
+              "execution_notes": [
+                "Surya operations executed: ['layout_analysis', 'table_recognition']",
+                "Layout regions detected: 0",
+                "Tables detected: 0"
+              ],
+              "errors": null
+            },
+            "marker": {
+              "processor": "marker",
+              "status": "executed",
+              "duration_ms": 5050.8,
+              "peak_memory_mb": 12.8,
+              "blocks_detected": 31,
+              "tables_detected": 0,
+              "markdown_chars": 5709,
+              "execution_notes": [
+                "Marker mode: balanced",
+                "Output blocks: 31"
+              ],
+              "errors": null
+            }
+          },
+          "routing_decision": {
+            "case_type": "Case C: Complex Financial Statements",
+            "primary_processor": "native_pdfium",
+            "secondary_processors": [
+              "surya_table"
+            ],
+            "operations": [
+              "table_recognition",
+              "layout_analysis"
+            ],
+            "routing_reason": "Complex tabular financial statement with 22 vector ruling lines; uses native C++ geometry with Surya table recognition verification",
+            "escalation_policy": "deterministic_with_surya_verification",
+            "estimated_memory_mb": 512,
+            "routing_duration_ms": 0.006
+          }
+        }
+      }
+    },
+    "startup_sha": {
+      "label": "Startup India Founders SHA",
+      "pages": {
+        "1": {
+          "page_dims_pts": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "processors": {
+            "native_pdfium": {
+              "processor": "native_pdfium",
+              "status": "executed",
+              "duration_ms": 76.5,
+              "peak_memory_mb": 2.0,
+              "blocks_detected": 94,
+              "tables_detected": 0,
+              "chars_extracted": 1847,
+              "errors": null
+            },
+            "chandra_ocr_2": {
+              "processor": "chandra_ocr_2",
+              "status": "unavailable",
+              "limitation": "Chandra OCR 2 requires a running vLLM endpoint at $VLLM_API_BASE (default: http://localhost:8000/v1). No local vLLM server detected. This is expected on Apple Silicon without explicit vLLM deployment. To enable: set VLLM_API_BASE env variable to a running vLLM endpoint.",
+              "errors": null
+            },
+            "surya": {
+              "processor": "surya",
+              "status": "executed",
+              "duration_ms": 14483.4,
+              "peak_memory_mb": 13.9,
+              "layout_regions_detected": 12,
+              "blocks_detected": 0,
+              "tables_detected": 0,
+              "execution_notes": [
+                "Surya operations executed: ['layout_analysis', 'table_recognition']",
+                "Layout regions detected: 12",
+                "Tables detected: 0"
+              ],
+              "errors": null
+            },
+            "marker": {
+              "processor": "marker",
+              "status": "executed",
+              "duration_ms": 6853.3,
+              "peak_memory_mb": 12.6,
+              "blocks_detected": 17,
+              "tables_detected": 0,
+              "markdown_chars": 2082,
+              "execution_notes": [
+                "Marker mode: balanced",
+                "Output blocks: 17"
+              ],
+              "errors": null
+            }
+          },
+          "routing_decision": {
+            "case_type": "Case C: Complex Financial Statements",
+            "primary_processor": "native_pdfium",
+            "secondary_processors": [
+              "surya_table"
+            ],
+            "operations": [
+              "table_recognition",
+              "layout_analysis"
+            ],
+            "routing_reason": "Complex tabular financial statement with 31 vector ruling lines; uses native C++ geometry with Surya table recognition verification",
+            "escalation_policy": "deterministic_with_surya_verification",
+            "estimated_memory_mb": 512,
+            "routing_duration_ms": 0.007
+          }
+        },
+        "12": {
+          "page_dims_pts": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "processors": {
+            "native_pdfium": {
+              "processor": "native_pdfium",
+              "status": "executed",
+              "duration_ms": 265.6,
+              "peak_memory_mb": 2.0,
+              "blocks_detected": 85,
+              "tables_detected": 0,
+              "chars_extracted": 1332,
+              "errors": null
+            },
+            "chandra_ocr_2": {
+              "processor": "chandra_ocr_2",
+              "status": "unavailable",
+              "limitation": "Chandra OCR 2 requires a running vLLM endpoint at $VLLM_API_BASE (default: http://localhost:8000/v1). No local vLLM server detected. This is expected on Apple Silicon without explicit vLLM deployment. To enable: set VLLM_API_BASE env variable to a running vLLM endpoint.",
+              "errors": null
+            },
+            "surya": {
+              "processor": "surya",
+              "status": "executed",
+              "duration_ms": 17989.4,
+              "peak_memory_mb": 21.2,
+              "layout_regions_detected": 14,
+              "blocks_detected": 0,
+              "tables_detected": 0,
+              "execution_notes": [
+                "Surya operations executed: ['layout_analysis', 'table_recognition']",
+                "Layout regions detected: 14",
+                "Tables detected: 0"
+              ],
+              "errors": null
+            },
+            "marker": {
+              "processor": "marker",
+              "status": "executed",
+              "duration_ms": 5137.0,
+              "peak_memory_mb": 7.6,
+              "blocks_detected": 16,
+              "tables_detected": 0,
+              "markdown_chars": 1359,
+              "execution_notes": [
+                "Marker mode: balanced",
+                "Output blocks: 16"
+              ],
+              "errors": null
+            }
+          },
+          "routing_decision": {
+            "case_type": "Case E: Legal Agreement / Signatures / Annexures",
+            "primary_processor": "native_pdfium",
+            "secondary_processors": [
+              "marker_pdf"
+            ],
+            "operations": [
+              "layout_analysis",
+              "reading_order"
+            ],
+            "routing_reason": "Structured legal agreement; requires clause hierarchy, signatory isolation, and exhibit extraction",
+            "escalation_policy": "legal_clause_hierarchy",
+            "estimated_memory_mb": 400,
+            "routing_duration_ms": 0.01
+          }
+        },
+        "13": {
+          "page_dims_pts": [
+            595.3200073242188,
+            841.9199829101562
+          ],
+          "processors": {
+            "native_pdfium": {
+              "processor": "native_pdfium",
+              "status": "executed",
+              "duration_ms": 105.2,
+              "peak_memory_mb": 2.0,
+              "blocks_detected": 21,
+              "tables_detected": 0,
+              "chars_extracted": 269,
+              "errors": null
+            },
+            "chandra_ocr_2": {
+              "processor": "chandra_ocr_2",
+              "status": "unavailable",
+              "limitation": "Chandra OCR 2 requires a running vLLM endpoint at $VLLM_API_BASE (default: http://localhost:8000/v1). No local vLLM server detected. This is expected on Apple Silicon without explicit vLLM deployment. To enable: set VLLM_API_BASE env variable to a running vLLM endpoint.",
+              "errors": null
+            },
+            "surya": {
+              "processor": "surya",
+              "status": "executed",
+              "duration_ms": 9704.5,
+              "peak_memory_mb": 9.4,
+              "layout_regions_detected": 0,
+              "blocks_detected": 0,
+              "tables_detected": 0,
+              "execution_notes": [
+                "Surya operations executed: ['layout_analysis', 'table_recognition']",
+                "Layout regions detected: 0",
+                "Tables detected: 0"
+              ],
+              "errors": null
+            },
+            "marker": {
+              "processor": "marker",
+              "status": "executed",
+              "duration_ms": 2878.5,
+              "peak_memory_mb": 3.2,
+              "blocks_detected": 3,
+              "tables_detected": 0,
+              "markdown_chars": 214,
+              "execution_notes": [
+                "Marker mode: balanced",
+                "Output blocks: 3"
+              ],
+              "errors": null
+            }
+          },
+          "routing_decision": {
+            "case_type": "Case E: Legal Agreement / Signatures / Annexures",
+            "primary_processor": "native_pdfium",
+            "secondary_processors": [
+              "marker_pdf"
+            ],
+            "operations": [
+              "layout_analysis",
+              "reading_order"
+            ],
+            "routing_reason": "Structured legal agreement; requires clause hierarchy, signatory isolation, and exhibit extraction",
+            "escalation_policy": "legal_clause_hierarchy",
+            "estimated_memory_mb": 400,
+            "routing_duration_ms": 0.01
+          }
+        }
+      }
+    }
+  }
+}

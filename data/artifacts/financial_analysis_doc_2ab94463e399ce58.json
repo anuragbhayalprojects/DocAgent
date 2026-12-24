@@ -1,0 +1,26 @@
+{
+  "report_id": "rep_doc_2ab94463e399ce58",
+  "report_type": "general_summary",
+  "template_name": "standard",
+  "template_version": "1.0.0",
+  "generated_at": "2026-11-07T06:25:24.379368Z",
+  "title": "Financial Analysis Report",
+  "document_ids": [],
+  "source_hashes": [],
+  "sections": [],
+  "tables": [],
+  "findings": [],
+  "citations": [],
+  "metadata": {
+    "title": "Financial Analysis Summary",
+    "author": "DocAgent",
+    "organization": null,
+    "document_types": [],
+    "domains": [],
+    "page_count": 0,
+    "reporting_period": null,
+    "custom_attributes": {}
+  },
+  "limitations": [],
+  "validation_summary": {}
+}

@@ -1,0 +1,652 @@
+{
+  "document_id": "doc_7aacda323e5d",
+  "sha256": "182831535d082db9a17d74c9aaf58b675ba5ab806efa62a61ac466976a24aac2",
+  "original_filename": "doc_struct.pdf",
+  "file_format": "pdf",
+  "page_count": 2,
+  "schema_version": "1.0.0",
+  "status": "success",
+  "started_at": "2026-11-01T05:34:10.955283Z",
+  "completed_at": "2026-11-01T05:34:10.955120Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "extraction_method": "native_pdf",
+      "engine_name": "pypdfium2",
+      "engine_version": "5.14.0",
+      "blocks": [
+        {
+          "block_id": "blk_p1_1",
+          "page_number": 1,
+          "block_type": "header",
+          "text": "DocAgent Architecture Report",
+          "bbox": {
+            "l": 50.77000045776367,
+            "b": 747.9099731445312,
+            "r": 182.75999450683594,
+            "t": 757.1599731445312,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 0,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_1",
+              "text": "DocAgent Architecture Report",
+              "bbox": {
+                "l": 50.77000045776367,
+                "b": 747.9099731445312,
+                "r": 182.75999450683594,
+                "t": 757.1599731445312,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:0"
+        },
+        {
+          "block_id": "blk_p1_2",
+          "page_number": 1,
+          "block_type": "list_item",
+          "text": "1. Overview",
+          "bbox": {
+            "l": 51.74399948120117,
+            "b": 699.823974609375,
+            "r": 134.33599853515625,
+            "t": 711.6640014648438,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 1,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_2",
+              "text": "1. Overview",
+              "bbox": {
+                "l": 51.74399948120117,
+                "b": 699.823974609375,
+                "r": 134.33599853515625,
+                "t": 711.6640014648438,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:1"
+        },
+        {
+          "block_id": "blk_p1_3",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "This is the primary overview paragraph for the document intelligence platform.",
+          "bbox": {
+            "l": 50.22999954223633,
+            "b": 657.9099731445312,
+            "r": 393.6999206542969,
+            "t": 667.280029296875,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 2,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_3",
+              "text": "This is the primary overview paragraph for the document intelligence platform.",
+              "bbox": {
+                "l": 50.22999954223633,
+                "b": 657.9099731445312,
+                "r": 393.6999206542969,
+                "t": 667.280029296875,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:2"
+        },
+        {
+          "block_id": "blk_p1_4",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "Quarter Revenue Expenses",
+          "bbox": {
+            "l": 50.43000030517578,
+            "b": 578.02001953125,
+            "r": 206.35997009277344,
+            "t": 587.2899780273438,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 3,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_4",
+              "text": "Quarter Revenue Expenses",
+              "bbox": {
+                "l": 50.43000030517578,
+                "b": 578.02001953125,
+                "r": 206.35997009277344,
+                "t": 587.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:3"
+        },
+        {
+          "block_id": "blk_p1_5",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "Q1 1000 750",
+          "bbox": {
+            "l": 50.43000030517578,
+            "b": 559.4500122070312,
+            "r": 162.9399871826172,
+            "t": 567.2899780273438,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 4,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_5",
+              "text": "Q1 1000 750",
+              "bbox": {
+                "l": 50.43000030517578,
+                "b": 559.4500122070312,
+                "r": 162.9399871826172,
+                "t": 567.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:4"
+        },
+        {
+          "block_id": "blk_p1_6",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "Q2 1200 800",
+          "bbox": {
+            "l": 50.43000030517578,
+            "b": 539.4500122070312,
+            "r": 162.9399871826172,
+            "t": 547.2899780273438,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 5,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_6",
+              "text": "Q2 1200 800",
+              "bbox": {
+                "l": 50.43000030517578,
+                "b": 539.4500122070312,
+                "r": 162.9399871826172,
+                "t": 547.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:5"
+        },
+        {
+          "block_id": "blk_p1_7",
+          "page_number": 1,
+          "block_type": "footer",
+          "text": "Page 1 of 2",
+          "bbox": {
+            "l": 280.6929931640625,
+            "b": 38.11899948120117,
+            "r": 325.5579833984375,
+            "t": 46.551998138427734,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 6,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_7",
+              "text": "Page 1 of 2",
+              "bbox": {
+                "l": 280.6929931640625,
+                "b": 38.11899948120117,
+                "r": 325.5579833984375,
+                "t": 46.551998138427734,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:6"
+        }
+      ],
+      "tables": [
+        {
+          "table_id": "tbl_rows_1_0b3a40c9",
+          "page_number": 1,
+          "bbox": {
+            "l": 50.43000030517578,
+            "b": 539.4500122070312,
+            "r": 206.35997009277344,
+            "t": 587.2899780273438,
+            "page_width": null,
+            "page_height": null
+          },
+          "row_count": 3,
+          "col_count": 3,
+          "cells": [
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r0_c0",
+              "row_index": 0,
+              "col_index": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Quarter",
+              "bbox": {
+                "l": 50.43000030517578,
+                "b": 578.02001953125,
+                "r": 102.40665690104166,
+                "t": 587.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r0_c1",
+              "row_index": 0,
+              "col_index": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Revenue",
+              "bbox": {
+                "l": 102.40665690104166,
+                "b": 578.02001953125,
+                "r": 154.38331349690753,
+                "t": 587.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r0_c2",
+              "row_index": 0,
+              "col_index": 2,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Expenses",
+              "bbox": {
+                "l": 154.38331349690753,
+                "b": 578.02001953125,
+                "r": 206.35997009277344,
+                "t": 587.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": true
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r1_c0",
+              "row_index": 1,
+              "col_index": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Q1",
+              "bbox": {
+                "l": 50.43000030517578,
+                "b": 559.4500122070312,
+                "r": 87.93332926432291,
+                "t": 567.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r1_c1",
+              "row_index": 1,
+              "col_index": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "1000",
+              "bbox": {
+                "l": 87.93332926432291,
+                "b": 559.4500122070312,
+                "r": 125.43665822347005,
+                "t": 567.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r1_c2",
+              "row_index": 1,
+              "col_index": 2,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "750",
+              "bbox": {
+                "l": 125.43665822347005,
+                "b": 559.4500122070312,
+                "r": 162.9399871826172,
+                "t": 567.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r2_c0",
+              "row_index": 2,
+              "col_index": 0,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "Q2",
+              "bbox": {
+                "l": 50.43000030517578,
+                "b": 539.4500122070312,
+                "r": 87.93332926432291,
+                "t": 547.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r2_c1",
+              "row_index": 2,
+              "col_index": 1,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "1200",
+              "bbox": {
+                "l": 87.93332926432291,
+                "b": 539.4500122070312,
+                "r": 125.43665822347005,
+                "t": 547.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            },
+            {
+              "cell_id": "tbl_rows_1_0b3a40c9_r2_c2",
+              "row_index": 2,
+              "col_index": 2,
+              "row_span": 1,
+              "col_span": 1,
+              "text": "800",
+              "bbox": {
+                "l": 125.43665822347005,
+                "b": 539.4500122070312,
+                "r": 162.9399871826172,
+                "t": 547.2899780273438,
+                "page_width": null,
+                "page_height": null
+              },
+              "confidence": 1.0,
+              "is_header": false
+            }
+          ],
+          "caption": null,
+          "extraction_status": "EXTRACTED",
+          "extraction_method": "rule_based",
+          "confidence": 0.85,
+          "csv_repr": "Quarter,Revenue,Expenses\r\nQ1,1000,750\r\nQ2,1200,800\r\n"
+        }
+      ],
+      "figures": [],
+      "header_candidates": [
+        "DocAgent Architecture Report",
+        "docagent architecture report"
+      ],
+      "footer_candidates": [
+        "Page 1 of 2",
+        "page # of #"
+      ],
+      "duration_ms": 2.1290839940775186,
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "page_number": 2,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "extraction_method": "native_pdf",
+      "engine_name": "pypdfium2",
+      "engine_version": "5.14.0",
+      "blocks": [
+        {
+          "block_id": "blk_p2_1",
+          "page_number": 2,
+          "block_type": "header",
+          "text": "DocAgent Architecture Report",
+          "bbox": {
+            "l": 50.77000045776367,
+            "b": 747.9099731445312,
+            "r": 182.75999450683594,
+            "t": 757.1599731445312,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 0,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p2_1",
+              "text": "DocAgent Architecture Report",
+              "bbox": {
+                "l": 50.77000045776367,
+                "b": 747.9099731445312,
+                "r": 182.75999450683594,
+                "t": 757.1599731445312,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:2#rect:0"
+        },
+        {
+          "block_id": "blk_p2_2",
+          "page_number": 2,
+          "block_type": "list_item",
+          "text": "2. Technical Performance",
+          "bbox": {
+            "l": 50.4640007019043,
+            "b": 699.823974609375,
+            "r": 231.63198852539062,
+            "t": 711.6480102539062,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 1,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p2_2",
+              "text": "2. Technical Performance",
+              "bbox": {
+                "l": 50.4640007019043,
+                "b": 699.823974609375,
+                "r": 231.63198852539062,
+                "t": 711.6480102539062,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:2#rect:1"
+        },
+        {
+          "block_id": "blk_p2_3",
+          "page_number": 2,
+          "block_type": "paragraph",
+          "text": "Second page body text evaluating throughput and latency.",
+          "bbox": {
+            "l": 50.45000076293945,
+            "b": 657.9099731445312,
+            "r": 307.0699462890625,
+            "t": 667.280029296875,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 2,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p2_3",
+              "text": "Second page body text evaluating throughput and latency.",
+              "bbox": {
+                "l": 50.45000076293945,
+                "b": 657.9099731445312,
+                "r": 307.0699462890625,
+                "t": 667.280029296875,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:2#rect:2"
+        },
+        {
+          "block_id": "blk_p2_4",
+          "page_number": 2,
+          "block_type": "footer",
+          "text": "Page 2 of 2",
+          "bbox": {
+            "l": 280.6929931640625,
+            "b": 38.11899948120117,
+            "r": 325.5579833984375,
+            "t": 46.551998138427734,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 3,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p2_4",
+              "text": "Page 2 of 2",
+              "bbox": {
+                "l": 280.6929931640625,
+                "b": 38.11899948120117,
+                "r": 325.5579833984375,
+                "t": 46.551998138427734,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:2#rect:3"
+        }
+      ],
+      "tables": [],
+      "figures": [],
+      "header_candidates": [
+        "DocAgent Architecture Report",
+        "docagent architecture report"
+      ],
+      "footer_candidates": [
+        "Page 2 of 2",
+        "page # of #"
+      ],
+      "duration_ms": 1.4945410075597465,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "total_blocks": 11,
+  "total_tables": 1,
+  "total_figures": 0,
+  "metadata": {
+    "overall_modality": "DIGITAL",
+    "duration_ms": 7.509957998991013,
+    "ocr_adapter": "MockOCRAdapter",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

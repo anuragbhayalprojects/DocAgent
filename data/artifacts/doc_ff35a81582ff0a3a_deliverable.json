@@ -1,0 +1,104 @@
+{
+  "report_id": "rep_analytic_3aaf2591",
+  "report_type": "analytical_report",
+  "template_name": "analytical_report",
+  "template_version": "1.0.0",
+  "generated_at": "2026-11-07T06:26:01.938850Z",
+  "title": "Document Analysis Report",
+  "document_ids": [
+    "doc_ff35a81582ff0a3a"
+  ],
+  "source_hashes": [
+    "ff35a81582ff0a3aa8c4984725813e4e1f922cf285fa29736697a9f78c08fe49"
+  ],
+  "sections": [
+    {
+      "section_id": "analysis_framework",
+      "title": "Analytical Framework & Scope",
+      "order": 1,
+      "content": "### Analytical Framework & Domain Context\n\n- **Target Document:** Document Content\n- **Domain Context:** `general` (general.other_unknown)\n- **Issuing Jurisdiction:** Global / Not Specified\n- **Analytical Scope:** Complete multi-page structural, tabular, and entity analysis.",
+      "content_json": null,
+      "required": true,
+      "element_types": [
+        "metadata",
+        "scope"
+      ],
+      "citations": []
+    },
+    {
+      "section_id": "structured_breakdown",
+      "title": "Structural & Thematic Analysis",
+      "order": 2,
+      "content": "### Structural & Thematic Synthesis\n\n#### Section: Document Content (Pages 1–1)\n- **Evidence Anchor:** `page:1#text`\n- **Block Count:** 1\n",
+      "content_json": null,
+      "required": true,
+      "element_types": [
+        "sections",
+        "themes"
+      ],
+      "citations": []
+    },
+    {
+      "section_id": "tabular_analytics",
+      "title": "Tabular Data & Numerical Analysis",
+      "order": 3,
+      "content": "### Tabular Analytics & Numerical Checks\n\nNo tabular datasets identified for numeric reconciliation.",
+      "content_json": null,
+      "required": true,
+      "element_types": [
+        "tables",
+        "values"
+      ],
+      "citations": []
+    },
+    {
+      "section_id": "risks_and_limitations",
+      "title": "Risks, Sensitivities & Limitations",
+      "order": 4,
+      "content": "### Risk Sensitivity & Analytical Constraints\n\n- Analysis is deterministic and grounded strictly in extracted text and table values.\n- Inferences from incomplete tables or ambiguous section boundaries require human validation.",
+      "content_json": null,
+      "required": true,
+      "element_types": [
+        "limitations",
+        "risks"
+      ],
+      "citations": []
+    }
+  ],
+  "tables": [],
+  "findings": [],
+  "citations": [
+    {
+      "citation_id": "cit_1",
+      "source_element_id": "sec_root",
+      "evidence_ref": "page:1#text",
+      "page_number": 1,
+      "snippet": "Document Content"
+    }
+  ],
+  "metadata": {
+    "title": "Document Analysis Report",
+    "author": "DocAgent",
+    "organization": null,
+    "document_types": [
+      "general.other_unknown"
+    ],
+    "domains": [
+      "general"
+    ],
+    "page_count": 1,
+    "reporting_period": null,
+    "custom_attributes": {}
+  },
+  "limitations": [
+    "Analyses assume fidelity of underlying source document representations.",
+    "External market benchmarks are outside the scope of single-document analysis."
+  ],
+  "validation_summary": {
+    "valid": true,
+    "errors": [],
+    "warnings": [],
+    "checks_passed": 20,
+    "checks_failed": 0
+  }
+}

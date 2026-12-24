@@ -1,0 +1,258 @@
+{
+  "communities": {
+    "0": [
+      "pathlib",
+      "re",
+      "scripts_verify_phase0",
+      "scripts_verify_phase0_check",
+      "scripts_verify_phase0_main",
+      "scripts_verify_phase0_rationale_2",
+      "scripts_verify_phase0_verify_adrs",
+      "scripts_verify_phase0_verify_config_files",
+      "scripts_verify_phase0_verify_files_and_directories",
+      "scripts_verify_phase0_verify_git_and_gitignore",
+      "scripts_verify_phase0_verify_pyproject_toml",
+      "scripts_verify_phase0_verify_sqlite_wal_and_fts5",
+      "sqlite3",
+      "subprocess",
+      "sys",
+      "tempfile",
+      "tests_unit_test_config_schemas_rationale_353",
+      "tests_unit_test_config_schemas_test_no_secrets_in_config_files",
+      "tests_unit_test_phase0_foundation",
+      "tests_unit_test_phase0_foundation_rationale_1",
+      "tomllib",
+      "unittest"
+    ],
+    "1": [
+      "basemodel",
+      "tests_unit_test_config_schemas_autonomylevelmodel",
+      "tests_unit_test_config_schemas_capabilitymodel",
+      "tests_unit_test_config_schemas_constitutionroot",
+      "tests_unit_test_config_schemas_knowledgegovernance",
+      "tests_unit_test_config_schemas_knowledgemodel",
+      "tests_unit_test_config_schemas_looplimitsmodel",
+      "tests_unit_test_config_schemas_modeldefaultsmodel",
+      "tests_unit_test_config_schemas_preferredmodel",
+      "tests_unit_test_config_schemas_principlemodel",
+      "tests_unit_test_config_schemas_resourcelimitsmodel",
+      "tests_unit_test_config_schemas_retrypolicymodel",
+      "tests_unit_test_config_schemas_serversettingsmodel",
+      "tests_unit_test_config_schemas_skillmodel",
+      "tests_unit_test_config_schemas_skillstep",
+      "tests_unit_test_config_schemas_storagesettingsmodel",
+      "tests_unit_test_config_schemas_taxonomydomain",
+      "tests_unit_test_config_schemas_taxonomymodality",
+      "tests_unit_test_config_schemas_toolmodel"
+    ],
+    "2": [
+      "pydantic",
+      "tests_unit_test_config_schemas",
+      "tests_unit_test_config_schemas_applicationsettingsmodel",
+      "tests_unit_test_config_schemas_constitutionmodel",
+      "tests_unit_test_config_schemas_identitymodel",
+      "tests_unit_test_config_schemas_knowledgetemplateroot",
+      "tests_unit_test_config_schemas_limitssettingsmodel",
+      "tests_unit_test_config_schemas_modelregistryroot",
+      "tests_unit_test_config_schemas_providerconfigmodel",
+      "tests_unit_test_config_schemas_rationale_1",
+      "tests_unit_test_config_schemas_runtimelimitsroot",
+      "tests_unit_test_config_schemas_settingsroot",
+      "tests_unit_test_config_schemas_skilltemplateroot",
+      "tests_unit_test_config_schemas_taxonomydomaintype",
+      "tests_unit_test_config_schemas_taxonomyroot",
+      "tests_unit_test_config_schemas_toollimitsmodel",
+      "tests_unit_test_config_schemas_toolregistryroot",
+      "typing"
+    ],
+    "3": [
+      "tests_unit_test_phase0_foundation_rationale_102",
+      "tests_unit_test_phase0_foundation_rationale_148",
+      "tests_unit_test_phase0_foundation_rationale_17",
+      "tests_unit_test_phase0_foundation_rationale_183",
+      "tests_unit_test_phase0_foundation_rationale_20",
+      "tests_unit_test_phase0_foundation_rationale_29",
+      "tests_unit_test_phase0_foundation_rationale_58",
+      "tests_unit_test_phase0_foundation_rationale_96",
+      "tests_unit_test_phase0_foundation_testphase0foundation",
+      "tests_unit_test_phase0_foundation_testphase0foundation_test_all_15_adrs_exist",
+      "tests_unit_test_phase0_foundation_testphase0foundation_test_configuration_yaml_files_structure",
+      "tests_unit_test_phase0_foundation_testphase0foundation_test_core_package_directories_exist",
+      "tests_unit_test_phase0_foundation_testphase0foundation_test_external_resource_directories_exist",
+      "tests_unit_test_phase0_foundation_testphase0foundation_test_project_root_files_exist",
+      "tests_unit_test_phase0_foundation_testphase0foundation_test_pyproject_toml_valid",
+      "tests_unit_test_phase0_foundation_testphase0foundation_test_sqlite_wal_and_fts5_capability"
+    ],
+    "4": [
+      "any",
+      "path",
+      "tests_unit_test_config_schemas_load_yaml",
+      "tests_unit_test_config_schemas_rationale_323",
+      "tests_unit_test_config_schemas_test_constitution_schema",
+      "tests_unit_test_config_schemas_test_cross_config_consistency",
+      "tests_unit_test_config_schemas_test_document_taxonomy_schema",
+      "tests_unit_test_config_schemas_test_knowledge_template_schema",
+      "tests_unit_test_config_schemas_test_model_registry_schema",
+      "tests_unit_test_config_schemas_test_runtime_limits_schema",
+      "tests_unit_test_config_schemas_test_settings_schema",
+      "tests_unit_test_config_schemas_test_skills_template_schema",
+      "tests_unit_test_config_schemas_test_tool_registry_schema",
+      "yaml"
+    ],
+    "5": [
+      "src_docagent_agent_core_init",
+      "src_docagent_agent_core_init_rationale_1"
+    ],
+    "6": [
+      "src_docagent_agent_governance_init",
+      "src_docagent_agent_governance_init_rationale_1"
+    ],
+    "7": [
+      "src_docagent_api_init",
+      "src_docagent_api_init_rationale_1"
+    ],
+    "8": [
+      "src_docagent_document_intelligence_init",
+      "src_docagent_document_intelligence_init_rationale_1"
+    ],
+    "9": [
+      "src_docagent_init",
+      "src_docagent_init_rationale_1"
+    ],
+    "10": [
+      "src_docagent_knowledge_init",
+      "src_docagent_knowledge_init_rationale_1"
+    ],
+    "11": [
+      "src_docagent_learning_init",
+      "src_docagent_learning_init_rationale_1"
+    ],
+    "12": [
+      "src_docagent_memory_init",
+      "src_docagent_memory_init_rationale_1"
+    ],
+    "13": [
+      "src_docagent_models_init",
+      "src_docagent_models_init_rationale_1"
+    ],
+    "14": [
+      "src_docagent_observability_init",
+      "src_docagent_observability_init_rationale_1"
+    ],
+    "15": [
+      "src_docagent_persistence_init",
+      "src_docagent_persistence_init_rationale_1"
+    ],
+    "16": [
+      "src_docagent_skills_init",
+      "src_docagent_skills_init_rationale_1"
+    ],
+    "17": [
+      "src_docagent_tools_init",
+      "src_docagent_tools_init_rationale_1"
+    ],
+    "18": [
+      "src_docagent_workflows_init",
+      "src_docagent_workflows_init_rationale_1"
+    ],
+    "19": [
+      "tests_init",
+      "tests_init_rationale_1"
+    ],
+    "20": [
+      "pkg_docagent"
+    ]
+  },
+  "cohesion": {
+    "0": 0.1774891774891775,
+    "1": 0.10526315789473684,
+    "2": 0.1111111111111111,
+    "3": 0.125,
+    "4": 0.14285714285714285,
+    "5": 1.0,
+    "6": 1.0,
+    "7": 1.0,
+    "8": 1.0,
+    "9": 1.0,
+    "10": 1.0,
+    "11": 1.0,
+    "12": 1.0,
+    "13": 1.0,
+    "14": 1.0,
+    "15": 1.0,
+    "16": 1.0,
+    "17": 1.0,
+    "18": 1.0,
+    "19": 1.0,
+    "20": 1.0
+  },
+  "gods": [
+    {
+      "id": "tests_unit_test_config_schemas_load_yaml",
+      "label": "load_yaml()",
+      "degree": 13
+    },
+    {
+      "id": "tests_unit_test_phase0_foundation_testphase0foundation",
+      "label": "TestPhase0Foundation",
+      "degree": 9
+    },
+    {
+      "id": "scripts_verify_phase0_check",
+      "label": "check()",
+      "degree": 7
+    },
+    {
+      "id": "scripts_verify_phase0_main",
+      "label": "main()",
+      "degree": 7
+    },
+    {
+      "id": "scripts_verify_phase0_verify_sqlite_wal_and_fts5",
+      "label": "verify_sqlite_wal_and_fts5()",
+      "degree": 5
+    },
+    {
+      "id": "scripts_verify_phase0_verify_config_files",
+      "label": "verify_config_files()",
+      "degree": 4
+    },
+    {
+      "id": "scripts_verify_phase0_verify_git_and_gitignore",
+      "label": "verify_git_and_gitignore()",
+      "degree": 4
+    },
+    {
+      "id": "scripts_verify_phase0_verify_pyproject_toml",
+      "label": "verify_pyproject_toml()",
+      "degree": 4
+    },
+    {
+      "id": "scripts_verify_phase0_verify_adrs",
+      "label": "verify_adrs()",
+      "degree": 3
+    },
+    {
+      "id": "scripts_verify_phase0_verify_files_and_directories",
+      "label": "verify_files_and_directories()",
+      "degree": 3
+    }
+  ],
+  "surprises": [
+    {
+      "source": "ApplicationSettingsModel",
+      "target": "BaseModel",
+      "source_files": [
+        "tests/unit/test_config_schemas.py",
+        ""
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "inherits",
+      "note": "Bridges community 2 \u2192 community 1"
+    }
+  ],
+  "tokens": {
+    "input": 0,
+    "output": 0
+  }
+}

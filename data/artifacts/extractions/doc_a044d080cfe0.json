@@ -1,0 +1,40 @@
+{
+  "document_id": "doc_a044d080cfe0",
+  "sha256": "c597f3834af5046959220b6b447d7e6765b714e1d42f64775e142a23d685827b",
+  "original_filename": "routing_test.pdf",
+  "file_format": "pdf",
+  "page_count": 1,
+  "schema_version": "1.0.0",
+  "status": "success",
+  "started_at": "2026-11-06T11:12:44.762945Z",
+  "completed_at": "2026-11-06T11:12:44.762939Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "SCANNED",
+      "extraction_method": "ocr",
+      "engine_name": "mock_tesseract",
+      "engine_version": "1.0.0",
+      "blocks": [],
+      "tables": [],
+      "figures": [],
+      "header_candidates": [],
+      "footer_candidates": [],
+      "duration_ms": 0.3962500486522913,
+      "warnings": [],
+      "errors": []
+    }
+  ],
+  "total_blocks": 0,
+  "total_tables": 0,
+  "total_figures": 0,
+  "metadata": {
+    "overall_modality": "DIGITAL",
+    "duration_ms": 0.89404103346169,
+    "ocr_adapter": "TesseractOCRAdapter",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

@@ -1,0 +1,170 @@
+{
+  "identity": {
+    "document_id": "doc_wf_cdo_01",
+    "original_filename": "doc_wf_cdo_01.pdf",
+    "content_hash": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "mime_type": "application/pdf",
+    "detected_format": "pdf",
+    "file_size_bytes": 1024,
+    "ingested_at": "2026-11-07T06:26:21.192252Z",
+    "storage_ref": "data/raw/doc_wf_cdo_01.pdf",
+    "schema_version": "1.2.0",
+    "processing_version": "2.4.0",
+    "overall_status": "success",
+    "source_path": null,
+    "created_at": null
+  },
+  "metadata": {
+    "title": "Q1 Operating Report (Enriched)",
+    "document_type": "general.other_unknown",
+    "subtype": null,
+    "domain": "general",
+    "jurisdiction": null,
+    "issuing_entity": null,
+    "author": null,
+    "relevant_dates": [],
+    "reporting_period": null,
+    "currency": null,
+    "units": null,
+    "language": "en",
+    "confidence": null,
+    "evidence_ref": null,
+    "legacy_payload_archive": null,
+    "filename": null,
+    "page_count": null,
+    "modality": null,
+    "mime_type": null
+  },
+  "evidence": {
+    "fragments": [
+      {
+        "evidence_id": "doc:doc_wf_cdo_01#p1_frag_1",
+        "page_number": 1,
+        "raw_text": "Q1 Operating Report",
+        "bbox": {
+          "l": 50.0,
+          "b": 700.0,
+          "r": 400.0,
+          "t": 720.0,
+          "page_width": null,
+          "page_height": null
+        },
+        "word_boxes": [],
+        "extraction_method": "native_pdf",
+        "processor_name": "pdfium",
+        "processor_version": "1.0.0",
+        "confidence": 0.99,
+        "uncertainty_flags": []
+      }
+    ],
+    "content_hash": "",
+    "total_fragments": 1
+  },
+  "reconstruction": {
+    "pages": [
+      {
+        "page_number": 1,
+        "width_pts": 612.0,
+        "height_pts": 792.0,
+        "rotation": 0,
+        "modality": "DIGITAL",
+        "header_margin_pts": 72.0,
+        "footer_margin_pts": 72.0,
+        "column_count": 1,
+        "sequence_element_ids": [
+          "doc:doc_wf_cdo_01#p1_frag_1"
+        ],
+        "table_ids": [],
+        "figure_ids": [],
+        "provenance_strategy": "clean_digital",
+        "fidelity_score": 1.0,
+        "quality_warnings": [],
+        "provenance": "native_pdf",
+        "status": "success",
+        "errors": [],
+        "warnings": [],
+        "reading_order_blocks": [],
+        "classification": [],
+        "sections": [],
+        "geometry": {},
+        "layout_regions": [],
+        "visual_hierarchy": null,
+        "processing_plan": null,
+        "quality_assessment": null,
+        "evidence_ref": ""
+      }
+    ],
+    "elements": [],
+    "tables": [],
+    "figures": [],
+    "sections": [
+      {
+        "section_id": "sec_1",
+        "title": "Q1 Operating Report",
+        "level": 1,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "doc:doc_wf_cdo_01#p1_frag_1"
+        ],
+        "parent_section_id": null,
+        "subsections": [],
+        "evidence_ref": "",
+        "classification_label": null,
+        "page_number": 1,
+        "bbox": null,
+        "confidence": null
+      }
+    ],
+    "headings": [],
+    "clauses": [],
+    "total_pages": 1,
+    "total_tables": 0
+  },
+  "derived_data": {
+    "values": [],
+    "entities": [],
+    "relationships": [],
+    "metadata_facts": {}
+  },
+  "interpretation": {
+    "primary_domain": "general",
+    "document_type": "document",
+    "subtype": null,
+    "classification_confidence": 1.0,
+    "annotations": [],
+    "inconsistencies": [],
+    "analytical_summary": null,
+    "classification": {
+      "primary_label": {
+        "taxonomy_id": "general",
+        "domain": "general",
+        "document_type": "doc",
+        "subtype": null,
+        "confidence": 1.0,
+        "evidence_ref": null,
+        "method": "deterministic_rule",
+        "evidence": null
+      },
+      "secondary_labels": [],
+      "page_classifications": {},
+      "segment_classifications": [],
+      "is_mixed_document": false,
+      "classification_method": "deterministic_rule",
+      "taxonomy_version": "2.0.0"
+    }
+  },
+  "validation_report": null,
+  "processing_history": [
+    {
+      "step": "snapshot_revision_2",
+      "timestamp": "2026-11-07T06:26:21.209260+00:00",
+      "parent_hash": "3cb3f92e1d3f4c24066bcc5034555134cd434056da9ad09bdb4035cdb8c4188a"
+    }
+  ],
+  "revision_number": 2,
+  "parent_cdo_hash": "3cb3f92e1d3f4c24066bcc5034555134cd434056da9ad09bdb4035cdb8c4188a",
+  "schema_version": "1.2.0"
+}

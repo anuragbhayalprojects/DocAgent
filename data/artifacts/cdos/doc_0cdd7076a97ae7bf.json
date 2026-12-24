@@ -1,0 +1,209 @@
+{
+  "identity": {
+    "document_id": "doc_0cdd7076a97ae7bf",
+    "original_filename": "0cdd7076a97ae7bf925f5eb8ecf03dc5cad080866a818794a13bc8182985a082.pdf",
+    "content_hash": "0cdd7076a97ae7bf925f5eb8ecf03dc5cad080866a818794a13bc8182985a082",
+    "mime_type": "application/pdf",
+    "detected_format": "pdf",
+    "file_size_bytes": 666,
+    "ingested_at": "2026-11-01T20:31:43.693835Z",
+    "storage_ref": "/Users/anurag/Projects/DocAgent/data/processed/0c/0cdd7076a97ae7bf925f5eb8ecf03dc5cad080866a818794a13bc8182985a082.pdf",
+    "schema_version": "1.0.0",
+    "processing_version": "2.3.0",
+    "overall_status": "success"
+  },
+  "metadata": {
+    "title": "Document Content",
+    "document_type": "financial.annual_report",
+    "subtype": "integrated_report",
+    "domain": "financial",
+    "jurisdiction": null,
+    "issuing_entity": null,
+    "author": null,
+    "relevant_dates": [],
+    "reporting_period": {
+      "period_type": "fiscal_year",
+      "start_date": null,
+      "end_date": null,
+      "fiscal_year": "FY25",
+      "quarter": null,
+      "raw_text": "FY25"
+    },
+    "currency": null,
+    "units": null,
+    "language": "en",
+    "confidence": 0.64,
+    "evidence_ref": "page:1#text"
+  },
+  "classification": {
+    "primary_label": {
+      "taxonomy_id": "financial.annual_report",
+      "domain": "financial",
+      "document_type": "annual_report",
+      "subtype": "integrated_report",
+      "confidence": 0.64,
+      "evidence_ref": "page:1#text",
+      "method": "deterministic_rule"
+    },
+    "secondary_labels": [],
+    "page_classifications": {
+      "1": [
+        {
+          "taxonomy_id": "financial.annual_report",
+          "domain": "financial",
+          "document_type": "annual_report",
+          "subtype": "integrated_report",
+          "confidence": 0.8,
+          "evidence_ref": "page:1#text",
+          "method": "deterministic_alias_match"
+        }
+      ]
+    },
+    "segment_classifications": [
+      {
+        "segment_id": "seg_1",
+        "start_page": 1,
+        "end_page": 1,
+        "label": {
+          "taxonomy_id": "financial.annual_report",
+          "domain": "financial",
+          "document_type": "annual_report",
+          "subtype": "integrated_report",
+          "confidence": 0.8,
+          "evidence_ref": "page:1#text",
+          "method": "deterministic_alias_match"
+        },
+        "title": "Annual Report Section",
+        "block_ids": []
+      }
+    ],
+    "is_mixed_document": false,
+    "classification_method": "deterministic_taxonomy",
+    "taxonomy_version": "2.0.0"
+  },
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "provenance": "native_pdf",
+      "status": "success",
+      "errors": [],
+      "warnings": [],
+      "reading_order_blocks": [
+        "blk_p1_1"
+      ],
+      "classification": [
+        {
+          "taxonomy_id": "financial.annual_report",
+          "domain": "financial",
+          "document_type": "annual_report",
+          "subtype": "integrated_report",
+          "confidence": 0.8,
+          "evidence_ref": "page:1#text",
+          "method": "deterministic_alias_match"
+        }
+      ],
+      "sections": [
+        "sec_root"
+      ],
+      "evidence_ref": "page:1"
+    }
+  ],
+  "structure": {
+    "sections": [
+      {
+        "section_id": "sec_root",
+        "title": "Document Content",
+        "level": 1,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "blk_p1_1"
+        ],
+        "parent_section_id": null,
+        "subsections": [],
+        "evidence_ref": "page:1#text",
+        "classification_label": null
+      }
+    ],
+    "headings": [],
+    "clauses": [],
+    "paragraphs_count": 1,
+    "lists_count": 0,
+    "captions_count": 0,
+    "footnotes_count": 0
+  },
+  "tables": [],
+  "figures": [],
+  "entities": [
+    {
+      "entity_id": "ent_b7b23f67",
+      "name": "Audit Horizons Ltd",
+      "entity_type": "company",
+      "mentions": [
+        {
+          "mention_id": "mnt_12ba400e",
+          "page_number": 1,
+          "bbox": {
+            "l": 50.0,
+            "b": 696.2379760742188,
+            "r": 789.7280883789062,
+            "t": 713.10400390625,
+            "page_width": null,
+            "page_height": null
+          },
+          "text": "Audit Horizons Ltd",
+          "evidence_ref": "page:1#rect:0",
+          "confidence": 0.95
+        }
+      ],
+      "aliases": [
+        "Audit Horizons Ltd"
+      ],
+      "attributes": {},
+      "result_classification": "extracted"
+    }
+  ],
+  "relationships": [],
+  "values": [
+    {
+      "value_id": "val_1_1",
+      "raw_text": "INR 12,34,567.89",
+      "normalized_value": 1234567.89,
+      "value_type": "monetary",
+      "currency": "INR",
+      "unit": "currency",
+      "period": null,
+      "label_context": "Audit Horizons Ltd. Annual Report FY25. Revenue INR 12,34,567.89 Net Profit (1,2",
+      "evidence_ref": "page:1#rect:0",
+      "extraction_method": "regex_monetary",
+      "confidence": 0.95,
+      "result_classification": "extracted",
+      "validation_status": "valid"
+    }
+  ],
+  "validation_report": {
+    "overall_status": "valid",
+    "total_checks": 5,
+    "passed_checks": 5,
+    "failed_checks": 0,
+    "warning_checks": 0,
+    "issues": [],
+    "validated_at": "2026-11-01T20:31:43.694520Z"
+  },
+  "processing_history": [
+    {
+      "stage": "document_understanding",
+      "duration_ms": 0.3234580217394978,
+      "completed_at": "2026-11-01T20:31:43.694480+00:00",
+      "sections_count": 1,
+      "entities_count": 1,
+      "values_count": 1
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "document_id": "doc_77fcee27fa98",
+  "sha256": "503e6d920a3004f66745eb9928f7cd1230d4a8e5f3e7c90247fabc3bb2e6eeec",
+  "original_filename": "mixed.pdf",
+  "file_format": "pdf",
+  "page_count": 2,
+  "schema_version": "1.0.0",
+  "status": "partial",
+  "started_at": "2026-11-02T05:13:36.595160Z",
+  "completed_at": "2026-11-02T05:13:36.595146Z",
+  "pages": [
+    {
+      "page_number": 1,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "DIGITAL",
+      "extraction_method": "native_pdf",
+      "engine_name": "pypdfium2",
+      "engine_version": "5.14.0",
+      "blocks": [
+        {
+          "block_id": "blk_p1_1",
+          "page_number": 1,
+          "block_type": "paragraph",
+          "text": "Page 1 Digital",
+          "bbox": {
+            "l": 51.38600158691406,
+            "b": 696.2379760742188,
+            "r": 160.79000854492188,
+            "t": 712.9420166015625,
+            "page_width": null,
+            "page_height": null
+          },
+          "reading_order": 0,
+          "extraction_method": "native_pdf",
+          "confidence": 1.0,
+          "spans": [
+            {
+              "span_id": "spn_p1_1",
+              "text": "Page 1 Digital",
+              "bbox": {
+                "l": 51.38600158691406,
+                "b": 696.2379760742188,
+                "r": 160.79000854492188,
+                "t": 712.9420166015625,
+                "page_width": null,
+                "page_height": null
+              },
+              "font_name": null,
+              "font_size": null,
+              "is_bold": false,
+              "is_italic": false
+            }
+          ],
+          "evidence_ref": "page:1#rect:0"
+        }
+      ],
+      "tables": [],
+      "figures": [],
+      "header_candidates": [
+        "Page 1 Digital"
+      ],
+      "footer_candidates": [],
+      "duration_ms": 0.4994999908376485,
+      "warnings": [],
+      "errors": []
+    },
+    {
+      "page_number": 2,
+      "width_pts": 612.0,
+      "height_pts": 792.0,
+      "rotation": 0,
+      "modality": "SCANNED",
+      "extraction_method": "fallback",
+      "engine_name": "error_handler",
+      "engine_version": "1.0",
+      "blocks": [],
+      "tables": [],
+      "figures": [],
+      "header_candidates": [],
+      "footer_candidates": [],
+      "duration_ms": 0.0,
+      "warnings": [],
+      "errors": [
+        "Simulated Tesseract worker crash"
+      ]
+    }
+  ],
+  "total_blocks": 1,
+  "total_tables": 0,
+  "total_figures": 0,
+  "metadata": {
+    "overall_modality": "MIXED",
+    "duration_ms": 1.1196669947821647,
+    "ocr_adapter": "MockOCRAdapter",
+    "table_extractor": "RuleBasedTableExtractor"
+  }
+}

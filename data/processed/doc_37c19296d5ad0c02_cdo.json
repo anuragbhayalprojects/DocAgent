@@ -1,0 +1,257 @@
+{
+  "identity": {
+    "document_id": "doc_37c19296d5ad0c02",
+    "original_filename": "37c19296d5ad0c02c7540a972a617b6fcbf153c98e0e55fb4b1f2da0fbc4b3b5.pdf",
+    "content_hash": "37c19296d5ad0c02c7540a972a617b6fcbf153c98e0e55fb4b1f2da0fbc4b3b5",
+    "mime_type": "application/pdf",
+    "detected_format": "pdf",
+    "file_size_bytes": 624,
+    "ingested_at": "2026-11-07T06:25:53.575160Z",
+    "storage_ref": "/Users/anurag/Projects/DocAgent/data/processed/37/37c19296d5ad0c02c7540a972a617b6fcbf153c98e0e55fb4b1f2da0fbc4b3b5.pdf",
+    "schema_version": "1.2.0",
+    "processing_version": "2.4.0",
+    "overall_status": "success",
+    "source_path": null,
+    "created_at": null
+  },
+  "metadata": {
+    "title": "Document Content",
+    "document_type": "general.other_unknown",
+    "subtype": "unclassified_document",
+    "domain": "general",
+    "jurisdiction": null,
+    "issuing_entity": null,
+    "author": null,
+    "relevant_dates": [],
+    "reporting_period": null,
+    "currency": null,
+    "units": null,
+    "language": "en",
+    "confidence": 0.0,
+    "evidence_ref": null,
+    "legacy_payload_archive": null,
+    "filename": null,
+    "page_count": null,
+    "modality": null,
+    "mime_type": null
+  },
+  "evidence": {
+    "fragments": [
+      {
+        "evidence_id": "doc:doc_37c19296d5ad0c02#p1_bblk_p1_1",
+        "page_number": 1,
+        "raw_text": "Testing default runner with subprocess isolation",
+        "bbox": {
+          "l": 50.41400146484375,
+          "b": 696.2379760742188,
+          "r": 428.9179382324219,
+          "t": 713.10400390625,
+          "page_width": null,
+          "page_height": null
+        },
+        "word_boxes": [
+          {
+            "text": "Testing default runner with subprocess isolation",
+            "bbox": {
+              "l": 50.41400146484375,
+              "b": 696.2379760742188,
+              "r": 428.9179382324219,
+              "t": 713.10400390625,
+              "page_width": null,
+              "page_height": null
+            },
+            "confidence": 1.0
+          }
+        ],
+        "extraction_method": "native_pdf",
+        "processor_name": "native_pdf",
+        "processor_version": "1.0.0",
+        "confidence": 1.0,
+        "uncertainty_flags": []
+      }
+    ],
+    "content_hash": "37c19296d5ad0c02c7540a972a617b6fcbf153c98e0e55fb4b1f2da0fbc4b3b5",
+    "total_fragments": 1
+  },
+  "reconstruction": {
+    "pages": [
+      {
+        "page_number": 1,
+        "width_pts": 612.0,
+        "height_pts": 792.0,
+        "rotation": 0,
+        "modality": "DIGITAL",
+        "header_margin_pts": 72.0,
+        "footer_margin_pts": 72.0,
+        "column_count": 1,
+        "sequence_element_ids": [],
+        "table_ids": [],
+        "figure_ids": [],
+        "provenance_strategy": "clean_digital",
+        "fidelity_score": 1.0,
+        "quality_warnings": [],
+        "provenance": "native_pdf",
+        "status": "success",
+        "errors": [],
+        "warnings": [],
+        "reading_order_blocks": [
+          "blk_p1_1"
+        ],
+        "classification": [
+          {
+            "taxonomy_id": "general.other_unknown",
+            "domain": "general",
+            "document_type": "other_unknown",
+            "subtype": "unclassified_page",
+            "confidence": 0.0,
+            "evidence_ref": "page:1",
+            "method": "no_alias_match",
+            "evidence": null
+          }
+        ],
+        "sections": [
+          "sec_root"
+        ],
+        "geometry": {},
+        "layout_regions": [],
+        "visual_hierarchy": null,
+        "processing_plan": null,
+        "quality_assessment": null,
+        "evidence_ref": "page:1"
+      }
+    ],
+    "elements": [],
+    "tables": [],
+    "figures": [],
+    "sections": [
+      {
+        "section_id": "sec_root",
+        "title": "Document Content",
+        "level": 1,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "blk_p1_1"
+        ],
+        "parent_section_id": null,
+        "subsections": [],
+        "evidence_ref": "page:1#text",
+        "classification_label": null,
+        "page_number": null,
+        "bbox": null,
+        "confidence": null
+      }
+    ],
+    "headings": [],
+    "clauses": [],
+    "total_pages": 1,
+    "total_tables": 0
+  },
+  "derived_data": {
+    "values": [],
+    "entities": [],
+    "relationships": [],
+    "metadata_facts": {}
+  },
+  "interpretation": {
+    "primary_domain": "general",
+    "document_type": "general.other_unknown",
+    "subtype": "unclassified_document",
+    "classification_confidence": 0.0,
+    "annotations": [],
+    "inconsistencies": [],
+    "analytical_summary": null,
+    "classification": {
+      "primary_label": {
+        "taxonomy_id": "general.other_unknown",
+        "domain": "general",
+        "document_type": "other_unknown",
+        "subtype": "unclassified_document",
+        "confidence": 0.0,
+        "evidence_ref": null,
+        "method": "fallback_unknown",
+        "evidence": null
+      },
+      "secondary_labels": [],
+      "page_classifications": {
+        "1": [
+          {
+            "taxonomy_id": "general.other_unknown",
+            "domain": "general",
+            "document_type": "other_unknown",
+            "subtype": "unclassified_page",
+            "confidence": 0.0,
+            "evidence_ref": "page:1",
+            "method": "no_alias_match",
+            "evidence": null
+          }
+        ]
+      },
+      "segment_classifications": [
+        {
+          "segment_id": "seg_1",
+          "start_page": 1,
+          "end_page": 1,
+          "label": {
+            "taxonomy_id": "general.other_unknown",
+            "domain": "general",
+            "document_type": "other_unknown",
+            "subtype": "unclassified_page",
+            "confidence": 0.0,
+            "evidence_ref": "page:1",
+            "method": "no_alias_match",
+            "evidence": null
+          },
+          "title": "Other Unknown Section",
+          "block_ids": []
+        }
+      ],
+      "is_mixed_document": false,
+      "classification_method": "deterministic_taxonomy",
+      "taxonomy_version": "2.0.0"
+    }
+  },
+  "validation_report": {
+    "overall_status": "valid",
+    "total_checks": 2,
+    "passed_checks": 2,
+    "failed_checks": 0,
+    "warning_checks": 0,
+    "issues": [],
+    "validated_at": "2026-11-07T06:25:53.577399Z"
+  },
+  "processing_history": [
+    {
+      "stage": "processing_strategy_selection",
+      "route": "deterministic_native_vector",
+      "reasoning": "Document contains standard digital vector text. Selected native vector parsing and hierarchical structure analysis.",
+      "capabilities_invoked": [
+        "parse_digital_pdf",
+        "identify_sections",
+        "extract_entities_and_values",
+        "validate_layered_cdo"
+      ],
+      "capabilities_skipped": [
+        "datalab_chandra_v2",
+        "datalab_surya_layout",
+        "tesseract_full_ocr"
+      ],
+      "selected_at": "2026-11-07T06:25:53.577289+00:00"
+    },
+    {
+      "stage": "document_understanding",
+      "duration_ms": 1.0417920420877635,
+      "completed_at": "2026-11-07T06:25:53.577308+00:00",
+      "sections_count": 1,
+      "entities_count": 0,
+      "values_count": 0,
+      "tables_count": 0,
+      "figures_count": 0
+    }
+  ],
+  "revision_number": 1,
+  "parent_cdo_hash": null,
+  "schema_version": "1.2.0"
+}

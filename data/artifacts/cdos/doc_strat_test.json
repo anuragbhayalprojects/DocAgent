@@ -1,0 +1,302 @@
+{
+  "identity": {
+    "document_id": "doc_strat_test",
+    "original_filename": "financial_statement.pdf",
+    "content_hash": "abc123sha",
+    "mime_type": "application/pdf",
+    "detected_format": "pdf",
+    "file_size_bytes": 0,
+    "ingested_at": "2026-11-07T06:25:50.613403Z",
+    "storage_ref": "",
+    "schema_version": "1.2.0",
+    "processing_version": "2.4.0",
+    "overall_status": "success",
+    "source_path": null,
+    "created_at": null
+  },
+  "metadata": {
+    "title": "Document Content",
+    "document_type": "financial.financial_statements",
+    "subtype": "standalone_financials",
+    "domain": "financial",
+    "jurisdiction": null,
+    "issuing_entity": null,
+    "author": null,
+    "relevant_dates": [
+      {
+        "date_type": "document_date",
+        "raw_text": "March 31, 2026",
+        "iso_date": "2026-03-31",
+        "confidence": 0.95,
+        "evidence_ref": ""
+      }
+    ],
+    "reporting_period": null,
+    "currency": null,
+    "units": null,
+    "language": "en",
+    "confidence": 0.64,
+    "evidence_ref": "page:1#text",
+    "legacy_payload_archive": null,
+    "filename": null,
+    "page_count": null,
+    "modality": null,
+    "mime_type": null
+  },
+  "evidence": {
+    "fragments": [
+      {
+        "evidence_id": "doc:doc_strat_test#p1_bb1",
+        "page_number": 1,
+        "raw_text": "Balance Sheet as of March 31, 2026",
+        "bbox": {
+          "l": 50.0,
+          "b": 700.0,
+          "r": 300.0,
+          "t": 720.0,
+          "page_width": null,
+          "page_height": null
+        },
+        "word_boxes": [],
+        "extraction_method": "native_pdf",
+        "processor_name": "native_pdf",
+        "processor_version": "1.0.0",
+        "confidence": 1.0,
+        "uncertainty_flags": []
+      },
+      {
+        "evidence_id": "doc:doc_strat_test#p1_bb2",
+        "page_number": 1,
+        "raw_text": "Assets | Liabilities | Equity\n1000 | 500 | 500",
+        "bbox": {
+          "l": 50.0,
+          "b": 500.0,
+          "r": 500.0,
+          "t": 680.0,
+          "page_width": null,
+          "page_height": null
+        },
+        "word_boxes": [],
+        "extraction_method": "native_pdf",
+        "processor_name": "native_pdf",
+        "processor_version": "1.0.0",
+        "confidence": 1.0,
+        "uncertainty_flags": []
+      }
+    ],
+    "content_hash": "abc123sha",
+    "total_fragments": 2
+  },
+  "reconstruction": {
+    "pages": [
+      {
+        "page_number": 1,
+        "width_pts": 612.0,
+        "height_pts": 792.0,
+        "rotation": 0,
+        "modality": "DIGITAL",
+        "header_margin_pts": 72.0,
+        "footer_margin_pts": 72.0,
+        "column_count": 1,
+        "sequence_element_ids": [],
+        "table_ids": [],
+        "figure_ids": [],
+        "provenance_strategy": "clean_digital",
+        "fidelity_score": 1.0,
+        "quality_warnings": [],
+        "provenance": "native_pdf",
+        "status": "success",
+        "errors": [],
+        "warnings": [],
+        "reading_order_blocks": [
+          "b1",
+          "b2"
+        ],
+        "classification": [
+          {
+            "taxonomy_id": "financial.financial_statements",
+            "domain": "financial",
+            "document_type": "financial_statements",
+            "subtype": "standalone_financials",
+            "confidence": 0.8,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          }
+        ],
+        "sections": [
+          "sec_root"
+        ],
+        "geometry": {},
+        "layout_regions": [],
+        "visual_hierarchy": null,
+        "processing_plan": null,
+        "quality_assessment": null,
+        "evidence_ref": "page:1"
+      }
+    ],
+    "elements": [],
+    "tables": [],
+    "figures": [],
+    "sections": [
+      {
+        "section_id": "sec_root",
+        "title": "Document Content",
+        "level": 1,
+        "page_range": [
+          1,
+          1
+        ],
+        "block_ids": [
+          "b1",
+          "b2"
+        ],
+        "parent_section_id": null,
+        "subsections": [],
+        "evidence_ref": "page:1#text",
+        "classification_label": null,
+        "page_number": null,
+        "bbox": null,
+        "confidence": null
+      }
+    ],
+    "headings": [],
+    "clauses": [],
+    "total_pages": 1,
+    "total_tables": 0
+  },
+  "derived_data": {
+    "values": [
+      {
+        "value_id": "val_1_1",
+        "raw_text": "March 31, 2026",
+        "normalized_value": "2026-03-31",
+        "value_type": "date",
+        "currency": null,
+        "unit": "date",
+        "period": null,
+        "label_context": null,
+        "evidence_ref": "",
+        "extraction_method": "regex_date",
+        "confidence": 0.96,
+        "result_classification": "extracted",
+        "validation_status": "valid",
+        "field_name": null,
+        "page_number": null,
+        "bbox": null
+      }
+    ],
+    "entities": [],
+    "relationships": [],
+    "metadata_facts": {}
+  },
+  "interpretation": {
+    "primary_domain": "financial",
+    "document_type": "financial.financial_statements",
+    "subtype": "standalone_financials",
+    "classification_confidence": 0.64,
+    "annotations": [],
+    "inconsistencies": [],
+    "analytical_summary": null,
+    "classification": {
+      "primary_label": {
+        "taxonomy_id": "financial.financial_statements",
+        "domain": "financial",
+        "document_type": "financial_statements",
+        "subtype": "standalone_financials",
+        "confidence": 0.64,
+        "evidence_ref": "page:1#text",
+        "method": "deterministic_rule",
+        "evidence": null
+      },
+      "secondary_labels": [],
+      "page_classifications": {
+        "1": [
+          {
+            "taxonomy_id": "financial.financial_statements",
+            "domain": "financial",
+            "document_type": "financial_statements",
+            "subtype": "standalone_financials",
+            "confidence": 0.8,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          }
+        ]
+      },
+      "segment_classifications": [
+        {
+          "segment_id": "seg_1",
+          "start_page": 1,
+          "end_page": 1,
+          "label": {
+            "taxonomy_id": "financial.financial_statements",
+            "domain": "financial",
+            "document_type": "financial_statements",
+            "subtype": "standalone_financials",
+            "confidence": 0.8,
+            "evidence_ref": "page:1#text",
+            "method": "deterministic_alias_match",
+            "evidence": null
+          },
+          "title": "Financial Statements Section",
+          "block_ids": []
+        }
+      ],
+      "is_mixed_document": false,
+      "classification_method": "deterministic_taxonomy",
+      "taxonomy_version": "2.0.0"
+    }
+  },
+  "validation_report": {
+    "overall_status": "invalid",
+    "total_checks": 4,
+    "passed_checks": 3,
+    "failed_checks": 1,
+    "warning_checks": 0,
+    "issues": [
+      {
+        "layer": "source_grounding",
+        "severity": "error",
+        "code": "ERR_INVALID_EVIDENCE_REF",
+        "message": "Value 'March 31, 2026' has invalid or ungrounded evidence ref ''",
+        "evidence_ref": "",
+        "field_name": "val_1_1"
+      }
+    ],
+    "validated_at": "2026-11-07T06:25:50.620883Z"
+  },
+  "processing_history": [
+    {
+      "stage": "processing_strategy_selection",
+      "route": "deterministic_native_vector_with_table_reconstruction",
+      "reasoning": "Document contains tabular financial structures and native vector text streams. Selected deterministic parser with spatial alignment and rule-based table reconstruction.",
+      "capabilities_invoked": [
+        "parse_digital_pdf",
+        "extract_table_data",
+        "identify_sections",
+        "extract_entities_and_values",
+        "validate_layered_cdo"
+      ],
+      "capabilities_skipped": [
+        "datalab_chandra_v2",
+        "datalab_surya_layout",
+        "tesseract_full_ocr"
+      ],
+      "selected_at": "2026-11-07T06:25:50.620833+00:00"
+    },
+    {
+      "stage": "document_understanding",
+      "duration_ms": 0.362291990313679,
+      "completed_at": "2026-11-07T06:25:50.620843+00:00",
+      "sections_count": 1,
+      "entities_count": 0,
+      "values_count": 1,
+      "tables_count": 0,
+      "figures_count": 0
+    }
+  ],
+  "revision_number": 1,
+  "parent_cdo_hash": null,
+  "schema_version": "1.2.0"
+}
